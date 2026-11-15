@@ -14,7 +14,9 @@ import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.testing.ANIMATION_SETTLE_MARGIN_MILLIS
 import eg.bahr.feature.map.data.FakeTripMapRepository
 import eg.bahr.feature.map.data.MapFixtures
+import eg.bahr.feature.map.presentation.components.GeoBounds
 import eg.bahr.feature.map.presentation.components.TripMapCanvas
+import eg.bahr.feature.map.presentation.components.TripMapEvents
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -191,6 +193,28 @@ class TripMapMotionTest {
         assertTrue(pin.bottom <= card.top, "$case: the whole pin is above its card: pin $pin, card $card")
     }
 
+    /**
+     * M5-M3: a cluster tapped (the map zooms in on it), then one of the pins it parted into picked: the
+     * card opens for it and the whole pin stays above the card (revealed if it had to be), after the
+     * zoom has moved the map.
+     */
+    @Test
+    fun `a pin picked after a cluster's zoom is still clear of its card`() {
+        show(AppLanguage.ENGLISH, clustered = true)
+        assertNull(pinBounds(DAWN_PIN), "at country zoom Dawn is inside the Burullus cluster")
+
+        onUi { vm.zoomToCluster(BURULLUS) }
+        settle()
+        assertNotNull(pinBounds(DAWN_PIN), "the zoom parted it from the cluster")
+
+        pick(DAWN)
+        settle()
+
+        val pin = assertNotNull(pinBounds(DAWN_PIN))
+        val card = assertNotNull(cardBounds(DAWN_TITLE))
+        assertTrue(pin.bottom <= card.top, "the whole pin is above its card: pin $pin, card $card")
+    }
+
     @Test
     fun `under reduce motion the card and the pin are at rest at once`() {
         show(AppLanguage.ENGLISH, reducedMotion = true)
@@ -210,6 +234,7 @@ class TripMapMotionTest {
     private fun show(
         language: AppLanguage,
         reducedMotion: Boolean = false,
+        clustered: Boolean = false,
     ) {
         vm =
             TripMapViewModel(
@@ -225,13 +250,26 @@ class TripMapMotionTest {
                         onBack = null,
                         onTripClick = {},
                         viewModel = vm,
-                        map = { scene, onPin, onMap, padding, modifier -> TripMapCanvas(scene, onPin, onMap, padding, modifier) },
+                        map = if (clustered) withClusters else unclustered,
                     )
                 }
             }
         }
         settle()
     }
+
+    /**
+     * The canvas without its zoom reported: no pin is grouped (M5-M3), so each pin stands on its own
+     * at country zoom and these tests follow the M4-M9 motion of one pin and its card. Clusters have
+     * their own tests (`TripMapScreenshotTest`).
+     */
+    private val unclustered: MapContent = { scene, events, padding, modifier ->
+        val unzoomed = TripMapEvents(events.onPinClick, events.onMapClick, events.onClusterClick, onCameraIdle = {})
+        TripMapCanvas(scene, unzoomed, padding, modifier)
+    }
+
+    /** The canvas as the screen tests draw it: its zoom reported, so overlapping pins are one cluster. */
+    private val withClusters: MapContent = { scene, events, padding, modifier -> TripMapCanvas(scene, events, padding, modifier) }
 
     private fun pick(slug: String) {
         onUi { vm.selectPin(slug) }
@@ -316,6 +354,9 @@ class TripMapMotionTest {
 
     private companion object {
         const val DAWN = "burullus-dawn"
+
+        /** The box around the three Burullus pins, as the cluster's tap hands it to the view model. */
+        val BURULLUS = GeoBounds(south = 31.503, west = 30.804, north = 31.5905, east = 30.9905)
         const val BEACH = "ain-sokhna-beach-day"
         const val DESERT = "white-desert-overnight"
         const val DAWN_TITLE = "Dawn on Lake Burullus"

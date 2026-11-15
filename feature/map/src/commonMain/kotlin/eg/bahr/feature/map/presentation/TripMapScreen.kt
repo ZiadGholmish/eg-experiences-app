@@ -53,6 +53,7 @@ import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.map.presentation.components.MapOverlay
 import eg.bahr.feature.map.presentation.components.PinReveal
 import eg.bahr.feature.map.presentation.components.TripMap
+import eg.bahr.feature.map.presentation.components.TripMapEvents
 import eg.bahr.feature.map.presentation.components.TripMapScene
 import eg.bahr.feature.map.presentation.components.mapGround
 import eg.bahr.feature.map.presentation.components.rememberTripMapScene
@@ -65,8 +66,7 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 internal typealias MapContent = @Composable (
     scene: TripMapScene,
-    onPinClick: (String) -> Unit,
-    onMapClick: () -> Unit,
+    events: TripMapEvents,
     contentPadding: PaddingValues,
     modifier: Modifier,
 ) -> Unit
@@ -94,7 +94,7 @@ internal fun TripMapScreen(
     onList: () -> Unit = { onBack?.invoke() },
     onSearch: (() -> Unit)? = null,
     viewModel: TripMapViewModel = koinViewModel(),
-    map: MapContent = { scene, onPin, onMap, padding, mod -> TripMap(scene, onPin, onMap, padding, mod) },
+    map: MapContent = { scene, events, padding, mod -> TripMap(scene, events, padding, mod) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -174,9 +174,18 @@ private fun MapPanel(
             }
         }
     val scene = built.copy(reveal = reveal)
+    val events =
+        remember(viewModel) {
+            TripMapEvents(
+                onPinClick = viewModel::selectPin,
+                onMapClick = viewModel::clearSelection,
+                onClusterClick = viewModel::zoomToCluster,
+                onCameraIdle = viewModel::onCameraIdle,
+            )
+        }
     Box(Modifier.fillMaxSize().background(mapGround())) {
         if (bottomChrome > 0) {
-            map(scene, viewModel::selectPin, viewModel::clearSelection, padding, Modifier.fillMaxSize())
+            map(scene, events, padding, Modifier.fillMaxSize())
         }
         MapOverlay(
             state = state,

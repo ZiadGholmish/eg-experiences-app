@@ -36,10 +36,23 @@ import kotlin.math.tan
 @Composable
 internal expect fun TripMap(
     scene: TripMapScene,
-    onPinClick: (id: String) -> Unit,
-    onMapClick: () -> Unit,
+    events: TripMapEvents,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+)
+
+/**
+ * What a map reports back. [onPinClick]: a trip's pin. [onMapClick]: the map itself, away from any
+ * marker. [onClusterClick]: a cluster (M5-M3), with the box around its pins, to zoom in on.
+ * [onCameraIdle]: the camera came to rest (and once when the map is created), at this zoom: the pins
+ * are grouped again for it (M5-M3), not on every frame of a gesture.
+ */
+@Immutable
+internal class TripMapEvents(
+    val onPinClick: (id: String) -> Unit,
+    val onMapClick: () -> Unit,
+    val onClusterClick: (GeoBounds) -> Unit,
+    val onCameraIdle: (zoom: Float) -> Unit,
 )
 
 /**
@@ -55,6 +68,10 @@ internal data class TripMapScene(
     val motion: Boolean = true,
     /** The picked pin to keep clear of its own card, once that card's height is known (M4-M9). */
     val reveal: PinReveal? = null,
+    /** The zoom the map last came to rest at, as it reported it (M5-M3); null before its first report. */
+    val zoom: Float? = null,
+    /** The latest cluster tapped, to zoom in on (M5-M3); a new [ClusterZoom.id] is a new request. */
+    val clusterZoom: ClusterZoom? = null,
 )
 
 /**
@@ -102,9 +119,16 @@ internal fun revealShift(
 
 /**
  * The camera shift (x, y; positive moves the camera right and down, the content left and up) that
- * cancels a padding change from [before] to [after]: a Google map re-centres its camera target in the
- * padded area, which moves it by half the change; shifting the camera by that half keeps every pin
- * where it was (M4-M9: nothing under the card moves). Physical sides, one unit throughout.
+ * cancels a padding change from [before] to [after], for a map whose content moves when its padding
+ * changes (it re-centres its camera target in the padded area, by half the change): shifting the
+ * camera by that half keeps every pin where it was (M4-M9: nothing under the card moves). Physical
+ * sides, one unit throughout.
+ *
+ * Used on iOS only since M5-M3. Android dropped it: in the M4 integration run (2026-10-13, finding
+ * #5), one tap on the uncovered Sinai pin moved the content north, down toward the card. With
+ * [revealShift] never below 0, only this shift's `scrollBy` could do that, and only if `setPadding`
+ * alone does not move Android's content. An inference from that one tap, not yet re-checked on a
+ * device.
  */
 internal fun keepStillShift(
     before: MapInsets,
@@ -133,6 +157,8 @@ internal data class MapMarker(
     val clickable: Boolean,
     val description: String,
     val growFrom: Float = 1f,
+    /** A cluster's (M5-M3): the box around its pins, which a tap zooms in on. Null for a trip's pin. */
+    val zoomTo: GeoBounds? = null,
 )
 
 /**
@@ -225,16 +251,16 @@ internal fun cameraToFit(
 }
 
 /** A longitude as a share of the world's width, 0 at the antimeridian's west side. */
-private fun mercatorX(lng: Double): Double = (lng + HALF_TURN) / FULL_TURN
+internal fun mercatorX(lng: Double): Double = (lng + HALF_TURN) / FULL_TURN
 
 /** A latitude as a share of the world's height, 0 at the top (Web Mercator). */
-private fun mercatorY(lat: Double): Double {
+internal fun mercatorY(lat: Double): Double {
     val radians = lat * PI / HALF_TURN
     return .5 - ln(tan(PI / 4 + radians / 2)) / (2 * PI)
 }
 
 /** The latitude at a share of the world's height: the inverse of [mercatorY]. */
-private fun latitudeAt(y: Double): Double = (2 * atan(exp((.5 - y) * 2 * PI)) - PI / 2) * HALF_TURN / PI
+internal fun latitudeAt(y: Double): Double = (2 * atan(exp((.5 - y) * 2 * PI)) - PI / 2) * HALF_TURN / PI
 
 /** Google's world at zoom 0: one 256 dp (Android) or 256 pt (iOS) tile. */
 internal const val WORLD_SIZE_AT_ZOOM_0 = 256.0

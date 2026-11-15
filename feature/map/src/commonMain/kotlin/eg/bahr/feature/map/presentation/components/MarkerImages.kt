@@ -70,6 +70,7 @@ internal class MarkerPainter(
     private val dotRadius = with(density) { BahrSize.pinDot.toPx() } / 2
     private val ringWidth = with(density) { BahrBorder.selected.toPx() }
     private val hairline = with(density) { BahrBorder.hairline.toPx() }
+    private val stack = with(density) { BahrSpacing.xs.toPx() }
 
     /**
      * Pictures already drawn, by what they show. A tap changes two pins (the old and new selection), so
@@ -85,6 +86,8 @@ internal class MarkerPainter(
         val colors: PinColors,
         val selected: Boolean,
         val scale: Float = 1f,
+        /** A cluster's count ([cluster]); null for a trip's pin. */
+        val count: String? = null,
     )
 
     /**
@@ -133,6 +136,71 @@ internal class MarkerPainter(
         return MarkerImage(bitmap, anchorX = .5f, anchorY = dotCenterY * scale / bitmap.height)
     }
 
+    /**
+     * A cluster (M5-M3): one pin's anatomy (a pill over a stem and a dot, anchored on the dot) so it
+     * stands among the pins it replaces, with [count] in a round badge at the reading start and [label]
+     * (its lowest price, "From 380 EGP") after it. A second pill peeks out above it, so it reads as a
+     * stack of pins rather than one more trip; the front pill is ringed in the page colour to part the
+     * two. The badge is the pill's colours turned around.
+     */
+    fun cluster(
+        count: String,
+        label: String,
+        colors: PinColors,
+    ): MarkerImage = drawn.getOrPut(DrawnKey(label, colors, selected = false, count = count)) { drawCluster(count, label, colors) }
+
+    private fun drawCluster(
+        count: String,
+        label: String,
+        colors: PinColors,
+    ): MarkerImage {
+        val text = measurer.measure(label, style.copy(color = colors.content), layoutDirection = direction, density = density)
+        val number = measurer.measure(count, style.copy(color = colors.fill), layoutDirection = direction, density = density)
+        val inset = ringWidth
+        val pillH = text.size.height + 2 * padV
+        // The badge sits inside the pill with half its vertical padding around it: round for one
+        // digit, a capsule for more.
+        val badgeH = pillH - padV
+        val badgeW = maxOf(badgeH, number.size.width + padV)
+        val pillW = padV / 2 + badgeW + padV + text.size.width + padH
+        val dotOuter = dotRadius + ringWidth
+        val width = pillW + 2 * inset
+        val height = stack + inset + pillH + inset + stemHeight + 2 * dotOuter
+        val bitmap = ImageBitmap(ceil(width).toInt(), ceil(height).toInt())
+        val centerX = bitmap.width / 2f
+        val pillTop = stack + inset
+        val dotCenterY = pillTop + pillH + inset + stemHeight + dotOuter
+        val rtl = direction == LayoutDirection.Rtl
+
+        // Laid out from the reading start: x measured from the start edge, mirrored in Arabic.
+        fun fromStart(
+            x: Float,
+            w: Float,
+        ) = if (rtl) width - x - w else x
+        draw(bitmap) {
+            val corner = CornerRadius(pillH / 2)
+            // The pin behind: narrower, its top edge showing above the front one.
+            val backW = pillW - 2 * padH
+            drawRoundRect(ring, Offset((width - backW) / 2 - inset, 0f), Size(backW + 2 * inset, pillH), CornerRadius(pillH / 2 + inset))
+            drawRoundRect(colors.fill, Offset((width - backW) / 2, inset), Size(backW, pillH - inset), corner)
+            drawRect(colors.fill, Offset(centerX - stemWidth / 2, pillTop + pillH), Size(stemWidth, inset + stemHeight))
+            drawCircle(ring, dotOuter, Offset(centerX, dotCenterY))
+            drawCircle(colors.fill, dotRadius, Offset(centerX, dotCenterY))
+            drawRoundRect(ring, Offset(0f, pillTop - inset), Size(width, pillH + 2 * inset), CornerRadius(pillH / 2 + inset))
+            drawRoundRect(colors.fill, Offset(inset, pillTop), Size(pillW, pillH), corner)
+            colors.outline?.let { drawRoundRect(it, Offset(inset, pillTop), Size(pillW, pillH), corner, style = Stroke(hairline)) }
+            val badgeX = fromStart(inset + padV / 2, badgeW)
+            val badgeY = pillTop + padV / 2
+            drawRoundRect(colors.content, Offset(badgeX, badgeY), Size(badgeW, badgeH), CornerRadius(badgeH / 2))
+            drawText(
+                number,
+                topLeft = Offset(badgeX + (badgeW - number.size.width) / 2, badgeY + (badgeH - number.size.height) / 2),
+            )
+            drawText(text, topLeft = Offset(fromStart(inset + padV / 2 + badgeW + padV, text.size.width.toFloat()), pillTop + padV))
+        }
+        return MarkerImage(bitmap, anchorX = .5f, anchorY = dotCenterY / bitmap.height)
+    }
+
     /** Draws [block] into [bitmap], [scale]d from its top-left corner (the picture is sized for it). */
     private fun draw(
         bitmap: ImageBitmap,
@@ -149,6 +217,8 @@ internal class MarkerPainter(
 internal data class MapPalette(
     val tints: Map<Tint, PinColors>,
     val soldOut: PinColors,
+    /** A cluster of pins (M5-M3): neutral, so it is not read as one more trip's tone. */
+    val cluster: PinColors,
 ) {
     /**
      * A pin in the contract's `Tone`, through core:catalog's [toneTint] (the one `Tone` mapping, shared
@@ -173,6 +243,7 @@ internal fun rememberMapPalette(): MapPalette {
         MapPalette(
             tints = tints.mapValues { (_, tint) -> PinColors(fill = tint.content, content = tint.container) },
             soldOut = PinColors(c.surfaceContainer, c.onSurfaceVariant, outline = c.outline),
+            cluster = PinColors(fill = c.inverseSurface, content = c.inverseOnSurface),
         )
     }
 }

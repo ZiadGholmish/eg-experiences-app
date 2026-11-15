@@ -353,6 +353,12 @@
     <string name="map_view_trip">View trip</string>
     <string name="map_card_close">Close</string>
     <string name="map_empty">No trips on the map yet. Check back soon.</string>
+    <!-- A cluster of pins on the map (M5-M3), drawn where pins would overlap: its lowest price
+         (%1$s, the formatted amount with its currency, e.g. "380 EGP"), beside a badge with the count. -->
+    <string name="map_cluster_from">From %1$s</string>
+    <!-- What a screen reader says for a cluster (M5-M3). %1$s is trips_count ("6 trips"), %2$s the
+         lowest price, e.g. "380 EGP". A tap zooms the map in on them. -->
+    <string name="map_cluster_description">%1$s here, from %2$s. Zoom in to see each one.</string>
 
     <!-- The bottom bar (M4-M8; since M3-M0b Home · Map · My trips · Alerts · Profile, one Compose bar on
          both platforms): one label per tab. -->

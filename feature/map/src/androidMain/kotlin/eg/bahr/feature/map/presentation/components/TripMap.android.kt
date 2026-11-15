@@ -8,9 +8,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -48,8 +52,7 @@ import kotlin.math.roundToInt
 @Composable
 internal actual fun TripMap(
     scene: TripMapScene,
-    onPinClick: (id: String) -> Unit,
-    onMapClick: () -> Unit,
+    events: TripMapEvents,
     contentPadding: PaddingValues,
     modifier: Modifier,
 ) {
@@ -57,7 +60,7 @@ internal actual fun TripMap(
     val hasKey = remember(context) { context.hasMapsApiKey() }
     if (!hasKey) {
         MissingKey.warnOnce()
-        TripMapCanvas(scene, onPinClick, onMapClick, contentPadding, modifier)
+        TripMapCanvas(scene, events, contentPadding, modifier)
         return
     }
 
@@ -79,8 +82,14 @@ internal actual fun TripMap(
                 position =
                     cameraToFit(scene.camera.bounds, maxWidth.value, maxHeight.value, contentPadding.toInsets(direction), edge).toPosition()
             }
-        // The padding the map is created with; later changes keep the map still (below).
+        // The padding the map is created with; later changes follow it (below).
         val createdWith = remember { contentPadding }
+        // The zoom it comes to rest at, once created and after every gesture or zoom (M5-M3): the pins
+        // are grouped again for it then, not on every frame of a pinch.
+        val idle by rememberUpdatedState(events.onCameraIdle)
+        LaunchedEffect(camera) {
+            snapshotFlow { camera.isMoving }.collect { moving -> if (!moving) idle(camera.position.zoom) }
+        }
         val properties = remember(scene.style) { MapProperties(mapStyleOptions = MapStyleOptions(scene.style)) }
         val settings =
             remember {
@@ -102,11 +111,12 @@ internal actual fun TripMap(
             properties = properties,
             uiSettings = settings,
             contentPadding = createdWith,
-            onMapClick = { onMapClick() },
+            onMapClick = { events.onMapClick() },
         ) {
             PadAndReveal(contentPadding, createdWith, scene.reveal, scene.motion, constraints.maxHeight)
+            ZoomToCluster(scene.clusterZoom, scene.motion, contentPadding, maxWidth.value, maxHeight.value, edge)
             scene.markers.forEach { marker ->
-                key(marker.id) { PinMarker(marker, scene.motion, onPinClick) }
+                key(marker.id) { PinMarker(marker, scene.motion, events) }
             }
         }
     }
@@ -115,10 +125,12 @@ internal actual fun TripMap(
 /**
  * After the map was created (framed once, at creation), in one effect: the chrome's space changing
  * (the card opening or closing, M4-M9), and the picked pin kept clear of its card. The map's padding
- * follows the chrome, so Google's logo stays clear of the card, and the camera shifts by half the
- * change: padding alone re-centres the map in the new padded area and would move everything under the
- * card; with the shift, nothing on the map moves ([keepStillShift]). Then, once the picked pin's card
- * is measured ([reveal]), a pin the card would cover is panned just clear of it ([revealShift]) over
+ * follows the chrome, so Google's logo stays clear of the card; on Android that alone moves nothing
+ * on the map, so, unlike iOS, the camera is not shifted to compensate ([keepStillShift], M5-M3). The
+ * evidence is one tap in the M4 integration run (finding #5): on the uncovered Sinai pin the content
+ * moved north, down toward the card, which with [revealShift] never below 0 only the shift's
+ * `scrollBy` could do. Not yet re-checked on a device. Then, once the picked pin's card is measured
+ * ([reveal]), a pin the card would cover is panned just clear of it ([revealShift]) over
  * [BahrMotion.Medium] (the SDK's own easing), or at once under reduce motion ([motion] false); a pin
  * already clear does not move.
  */
@@ -138,12 +150,9 @@ private fun PadAndReveal(
     val revealed = remember { mutableStateOf<PinReveal?>(null) }
     MapEffect(padding, reveal) { map ->
         val now = padding.toPx(density, direction)
-        val before = applied.value
-        if (now != before) {
+        if (now != applied.value) {
             map.setPadding(now.left, now.top, now.right, now.bottom)
             applied.value = now
-            val (dx, dy) = keepStillShift(before.toInsets(), now.toInsets())
-            map.moveCamera(CameraUpdateFactory.scrollBy(dx, dy))
         }
         if (reveal != null && shouldReveal(reveal, revealed.value)) {
             val anchor = map.projection.toScreenLocation(reveal.point.toLatLng())
@@ -157,13 +166,43 @@ private fun PadAndReveal(
     }
 }
 
+/**
+ * A tapped cluster's pins zoomed in on (M5-M3): framed inside the map's chrome ([padding], read after
+ * [PadAndReveal] has applied it, so a card closing with the tap is already gone) and at least one
+ * level closer ([clusterCamera]), over [BahrMotion.Medium], or at once under reduce motion. Each
+ * request is acted on once. [width], [height] and [edge] are in dp, as Google's zoom is.
+ */
+@OptIn(MapsComposeExperimentalApi::class)
+@Composable
+@GoogleMapComposable
+private fun ZoomToCluster(
+    request: ClusterZoom?,
+    motion: Boolean,
+    padding: PaddingValues,
+    width: Float,
+    height: Float,
+    edge: Float,
+) {
+    val direction = LocalLayoutDirection.current
+    // A request already there when the map is created (it was recreated, e.g. on rotation) was acted on
+    // by the map before: this one starts framed on the pins and does not zoom for it again.
+    val handled = remember { mutableStateOf(request) }
+    MapEffect(request) { map ->
+        if (request == null || request == handled.value) return@MapEffect
+        handled.value = request
+        val pose = clusterCamera(request.bounds, width, height, padding.toInsets(direction), edge, map.cameraPosition.zoom)
+        val update = CameraUpdateFactory.newCameraPosition(pose.toPosition())
+        if (motion) map.animateCamera(update, BahrMotion.Medium, null) else map.moveCamera(update)
+    }
+}
+
 /** A marker; the selected pin springs to its grown size ([animatedPinScale]) in cached steps. */
 @Composable
 @GoogleMapComposable
 private fun PinMarker(
     marker: MapMarker,
     motion: Boolean,
-    onPinClick: (id: String) -> Unit,
+    events: TripMapEvents,
 ) {
     // A Google marker has no scale: each step of the spring is the grown picture drawn smaller (or a
     // touch larger at the overshoot), in steps of [SCALE_STEP]. The steps are kept per picture, so the
@@ -185,7 +224,12 @@ private fun PinMarker(
         zIndex = marker.zIndex,
         contentDescription = marker.description,
         onClick = {
-            if (marker.clickable) onPinClick(marker.id)
+            val cluster = marker.zoomTo
+            when {
+                !marker.clickable -> Unit
+                cluster != null -> events.onClusterClick(cluster)
+                else -> events.onPinClick(marker.id)
+            }
             // Consumed: no info window, and the camera stays where the user put it.
             true
         },
@@ -205,9 +249,7 @@ private data class PaddingPx(
     val top: Int,
     val right: Int,
     val bottom: Int,
-) {
-    fun toInsets() = MapInsets(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
-}
+)
 
 private fun PaddingValues.toPx(
     density: Density,

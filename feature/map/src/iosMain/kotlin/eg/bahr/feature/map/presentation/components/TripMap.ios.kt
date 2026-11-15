@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
@@ -49,14 +50,14 @@ import platform.UIKit.UIView
  * selected pin's spring runs natively there (a UIKit spring on the marker's view, M4-M9), on the
  * shared [BahrMotion] numbers: Kotlin cannot animate a GMSMarker frame by frame without re-encoding
  * its picture each frame. The map is created already framed and on the map's placeholder ground, and
- * keeps still when the chrome's padding changes under an open card.
+ * keeps still when the chrome's padding changes under an open card. It reports where its camera comes
+ * to rest, and zooms in on a tapped cluster (M5-M3).
  */
 @OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal actual fun TripMap(
     scene: TripMapScene,
-    onPinClick: (id: String) -> Unit,
-    onMapClick: () -> Unit,
+    events: TripMapEvents,
     contentPadding: PaddingValues,
     modifier: Modifier,
 ) {
@@ -64,43 +65,53 @@ internal actual fun TripMap(
     val views = remember(koin) { koin.getOrNull<TripMapNativeViews>() }
     if (views == null) {
         MissingKey.warnOnce()
-        TripMapCanvas(scene, onPinClick, onMapClick, contentPadding, modifier)
+        TripMapCanvas(scene, events, contentPadding, modifier)
         return
     }
 
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
-    val pinClick by rememberUpdatedState(onPinClick)
-    val mapClick by rememberUpdatedState(onMapClick)
-    val events =
+    val current by rememberUpdatedState(events)
+    // The bridge reports a marker by id; a cluster's taps zoom in (M5-M3), a trip's pin opens its card.
+    val markers by rememberUpdatedState(scene.markers)
+    val nativeEvents =
         remember {
             object : TripMapNativeEvents {
-                override fun onMarkerTap(id: String) = pinClick(id)
+                override fun onMarkerTap(id: String) {
+                    val cluster = markers.firstOrNull { it.id == id }?.zoomTo
+                    if (cluster != null) current.onClusterClick(cluster) else current.onPinClick(id)
+                }
 
-                override fun onMapTap() = mapClick()
+                override fun onMapTap() = current.onMapClick()
+
+                override fun onCameraIdle(zoom: Double) = current.onCameraIdle(zoom.toFloat())
             }
         }
     var map by remember { mutableStateOf<UIView?>(null) }
     val icons = remember { IconCache(density.density.toDouble()) }
     val placeholder = mapGround().toUIColor()
 
-    val applied = remember { Applied() }
+    val applied = remember { Applied(clusterZoom = scene.clusterZoom) }
     BoxWithConstraints(modifier) {
         // After a successful composition, not during one that may be discarded (Compose audit L10).
+        val width = maxWidth.value
         val height = maxHeight.value
-        SideEffect(height) { applied.height = height }
+        SideEffect(width, height) {
+            applied.width = width
+            applied.height = height
+        }
         // Created already framed on the pins (M4-M9), in points (the dp of this layout): no world view first.
         val start =
             remember {
                 val camera = scene.camera
-                val insets =
-                    MapInsets(
-                        left = contentPadding.calculateLeftPadding(direction).value,
-                        top = contentPadding.calculateTopPadding().value,
-                        right = contentPadding.calculateRightPadding(direction).value,
-                        bottom = contentPadding.calculateBottomPadding().value,
+                val pose =
+                    cameraToFit(
+                        camera.bounds,
+                        maxWidth.value,
+                        maxHeight.value,
+                        contentPadding.toInsets(direction),
+                        camera.edgePaddingPx / density.density,
                     )
-                val pose = cameraToFit(camera.bounds, maxWidth.value, maxHeight.value, insets, camera.edgePaddingPx / density.density)
                 TripMapNativeStart(
                     lat = pose.target.lat,
                     lng = pose.target.lng,
@@ -115,7 +126,7 @@ internal actual fun TripMap(
                 )
             }
         UIKitView(
-            factory = { views.createMap(scene.style, events, start).also { map = it } },
+            factory = { views.createMap(scene.style, nativeEvents, start).also { map = it } },
             modifier = Modifier.fillMaxSize(),
             properties =
                 UIKitInteropProperties(
@@ -127,16 +138,10 @@ internal actual fun TripMap(
     }
 
     val view = map ?: return
-    // Padding: the keep-still shift is worked out here ([keepStillShift], the same as Android's) and
-    // the bridge applies it once the map is framed (M4-M9 review #10).
+    // Padding: the keep-still shift is worked out here ([keepStillShift], iOS-only since M5-M3, when
+    // Android dropped it) and the bridge applies it once the map is framed (M4-M9 review #10).
     LaunchedEffect(view, contentPadding, direction) {
-        val now =
-            MapInsets(
-                left = contentPadding.calculateLeftPadding(direction).value,
-                top = contentPadding.calculateTopPadding().value,
-                right = contentPadding.calculateRightPadding(direction).value,
-                bottom = contentPadding.calculateBottomPadding().value,
-            )
+        val now = contentPadding.toInsets(direction)
         val (dx, dy) = applied.padding?.let { keepStillShift(it, now) } ?: (0f to 0f)
         applied.padding = now
         views.setPadding(
@@ -181,17 +186,51 @@ internal actual fun TripMap(
         }
         applied.reveal = reveal
     }
+    // A tapped cluster's pins zoomed in on (M5-M3), framed inside the chrome as it is then (a card
+    // closing with the tap is already gone from the padding, which the effect above applied first),
+    // and at least one level closer ([clusterCamera]); at once under reduce motion. A request already
+    // there when the map was created was acted on by the map before it: the new one does not zoom.
+    LaunchedEffect(view, scene.clusterZoom) {
+        val request = scene.clusterZoom
+        // A cluster is drawn only once the map has reported a zoom, so a tapped one always has it.
+        val zoom = scene.zoom
+        if (request != null && request != applied.clusterZoom && zoom != null) {
+            val edge = scene.camera.edgePaddingPx / density.density
+            val pose = clusterCamera(request.bounds, applied.width, applied.height, contentPadding.toInsets(direction), edge, zoom)
+            views.moveCamera(
+                view,
+                lat = pose.target.lat,
+                lng = pose.target.lng,
+                zoom = pose.zoom.toDouble(),
+                durationSeconds = if (scene.motion) BahrMotion.Medium / MILLIS_PER_SECOND else 0.0,
+            )
+        }
+        applied.clusterZoom = request
+    }
 }
 
 /**
  * What this map last handed the bridge, kept across effects and not state (nothing redraws on it):
- * the padding (for the keep-still shift), the picked pin's request, and the map's height in points.
+ * the padding (for the keep-still shift), the picked pin's request, the cluster zoomed in on (seeded
+ * with the request already there when the map was created), and the map's size in points.
  */
-private class Applied {
+private class Applied(
+    var clusterZoom: ClusterZoom?,
+) {
     var padding: MapInsets? = null
     var reveal: PinReveal? = null
+    var width: Float = 0f
     var height: Float = 0f
 }
+
+/** The chrome's space, in points (physical sides: the map has no reading direction). */
+private fun PaddingValues.toInsets(direction: LayoutDirection) =
+    MapInsets(
+        left = calculateLeftPadding(direction).value,
+        top = calculateTopPadding().value,
+        right = calculateRightPadding(direction).value,
+        bottom = calculateBottomPadding().value,
+    )
 
 private const val MILLIS_PER_SECOND = 1000.0
 

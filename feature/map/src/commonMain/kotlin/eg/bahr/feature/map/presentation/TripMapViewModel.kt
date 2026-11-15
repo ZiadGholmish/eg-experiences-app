@@ -7,6 +7,8 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.feature.map.data.TripMapRepository
 import eg.bahr.feature.map.model.MapPinDto
 import eg.bahr.feature.map.model.TripMapDto
+import eg.bahr.feature.map.presentation.components.ClusterZoom
+import eg.bahr.feature.map.presentation.components.GeoBounds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +23,10 @@ import kotlinx.coroutines.launch
  * pin, asked for once per read of the map (on load, and after a Retry that reads it). Picking a pin
  * never re-frames the map (M4-M9; the "Show the drive" and "All trips" toggles were removed by user
  * decision 2026-10-12).
+ *
+ * M5-M3: [zoom] is the zoom the map last came to rest at (null before it first reports one); pins
+ * whose pictures would overlap there are drawn as one cluster. [clusterZoom] is the latest cluster
+ * tapped, for the map to zoom in on.
  */
 internal data class TripMapUiState(
     val loading: Boolean = true,
@@ -28,6 +34,8 @@ internal data class TripMapUiState(
     val map: TripMapDto? = null,
     val selectedSlug: String? = null,
     val camera: CameraRequest = CameraRequest(id = 0),
+    val zoom: Float? = null,
+    val clusterZoom: ClusterZoom? = null,
 ) {
     val selectedPin: MapPinDto? get() = selectedSlug?.let { slug -> map?.pins?.firstOrNull { it.slug == slug } }
 
@@ -49,6 +57,9 @@ internal class TripMapViewModel(
 
     private var loadJob: Job? = null
 
+    /** Cluster zoom requests so far: each tap is a new one, even on the same cluster after a reload. */
+    private var clusterZooms = 0
+
     init {
         load()
     }
@@ -67,6 +78,21 @@ internal class TripMapViewModel(
         }
     }
 
+    /**
+     * A cluster was tapped (M5-M3): the map zooms in on its pins' [bounds]. Any open card goes first, as
+     * on a tap on the map itself, so the zoom frames them above the legend, not above a card about
+     * another trip.
+     */
+    fun zoomToCluster(bounds: GeoBounds) {
+        clusterZooms++
+        _uiState.update { it.copy(selectedSlug = null, clusterZoom = ClusterZoom(id = clusterZooms, bounds = bounds)) }
+    }
+
+    /** The map came to rest at [zoom] (M5-M3): the pins are grouped again for it. */
+    fun onCameraIdle(zoom: Float) {
+        _uiState.update { it.copy(zoom = zoom) }
+    }
+
     /** The map itself (not a pin) or the card's close button: the card goes. */
     fun clearSelection() {
         _uiState.update { it.copy(selectedSlug = null) }
@@ -80,7 +106,7 @@ internal class TripMapViewModel(
                     is AppResult.Success ->
                         _uiState.update {
                             // A fresh read starts framed on every pin, as on first open.
-                            it.copy(loading = false, map = result.data, selectedSlug = null).requestCamera()
+                            it.copy(loading = false, map = result.data, selectedSlug = null, clusterZoom = null).requestCamera()
                         }
 
                     is AppResult.Failure -> _uiState.update { it.copy(loading = false, error = result.error) }

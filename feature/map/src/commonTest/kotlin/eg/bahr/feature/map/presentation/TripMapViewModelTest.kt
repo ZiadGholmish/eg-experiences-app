@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -134,6 +135,52 @@ class TripMapViewModelTest {
             )
         }
 
+    // ---------- Clusters (M5-M3) ----------
+
+    @Test
+    fun `the zoom the map rests at is kept for grouping the pins`() =
+        runViewModelTest {
+            val vm = TripMapViewModel(loaded())
+            advanceUntilIdle()
+            assertNull(vm.uiState.value.zoom, "no zoom before the map reports one")
+
+            vm.onCameraIdle(5.5f)
+
+            assertEquals(5.5f, vm.uiState.value.zoom)
+        }
+
+    @Test
+    fun `tapping a cluster asks the map to zoom in and closes an open card`() =
+        runViewModelTest {
+            val vm = TripMapViewModel(loaded())
+            advanceUntilIdle()
+            vm.selectPin("ain-sokhna-beach-day")
+
+            vm.zoomToCluster(BURULLUS)
+
+            val first = vm.uiState.value.clusterZoom
+            assertEquals(BURULLUS, first?.bounds)
+            assertNull(vm.uiState.value.selectedSlug)
+            assertEquals(1, vm.uiState.value.camera.id, "a cluster's zoom is not a re-framing")
+
+            vm.zoomToCluster(BURULLUS)
+
+            assertNotEquals(first, vm.uiState.value.clusterZoom, "the same cluster tapped again is a new request")
+        }
+
+    @Test
+    fun `a fresh read of the map drops the cluster zoom`() =
+        runViewModelTest {
+            val vm = TripMapViewModel(loaded())
+            advanceUntilIdle()
+            vm.zoomToCluster(BURULLUS)
+
+            vm.retry()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.clusterZoom)
+        }
+
     // ---------- Camera bounds ----------
 
     @Test
@@ -159,5 +206,6 @@ class TripMapViewModelTest {
 
     private companion object {
         const val TOLERANCE = 1e-9
+        val BURULLUS = GeoBounds(south = 31.503, west = 30.804, north = 31.5905, east = 30.9905)
     }
 }

@@ -383,6 +383,10 @@
     <string name="map_view_trip">شوف الرحلة</string>
     <string name="map_card_close">اقفل</string>
     <string name="map_empty">مفيش رحلات على الخريطة لسه. ارجع تاني قريب.</string>
+    <!-- M5-M3: مجموعة دبابيس متداخلة على الخريطة: أقل سعر فيها جنب عددها. -->
+    <string name="map_cluster_from">من %1$s</string>
+    <!-- M5-M3: اللي بيقوله قارئ الشاشة للمجموعة. %1$s من trips_count ("6 رحلات")، و%2$s أقل سعر. -->
+    <string name="map_cluster_description">%1$s هنا، من %2$s. قرّب علشان تشوف كل واحدة.</string>
 
     <string name="error_network">لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.</string>
     <string name="error_timeout">استغرق الأمر وقتًا طويلًا. حاول مرة أخرى.</string>

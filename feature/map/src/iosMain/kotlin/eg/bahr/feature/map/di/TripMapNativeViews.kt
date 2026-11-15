@@ -63,6 +63,19 @@ interface TripMapNativeViews : TripMapNativePanning {
         east: Double,
         edgePadding: Double,
     )
+
+    /**
+     * Moves [map]'s camera to [lat], [lng] at [zoom] (Google's zoom; M5-M3, a tapped cluster zoomed in
+     * on): over [durationSeconds] on [start]'s easing curve, or at once when it is 0. Kotlin works out
+     * where ([clusterCamera][eg.bahr.feature.map.presentation.components.clusterCamera]).
+     */
+    fun moveCamera(
+        map: UIView,
+        lat: Double,
+        lng: Double,
+        zoom: Double,
+        durationSeconds: Double,
+    )
 }
 
 /**
@@ -88,13 +101,19 @@ interface TripMapNativePanning {
     )
 }
 
-/** Taps on the map, reported by the Swift bridge. */
+/** Taps on the map and where its camera came to rest, reported by the Swift bridge. */
 interface TripMapNativeEvents {
     /** A tappable marker; [id] is the one it was given. */
     fun onMarkerTap(id: String)
 
     /** The map itself, away from any marker. */
     fun onMapTap()
+
+    /**
+     * The camera came to rest at [zoom] (Google's zoom), after its framing and after every gesture or
+     * move (M5-M3): the pins are grouped again for it, not on every frame of a pinch.
+     */
+    fun onCameraIdle(zoom: Double)
 }
 
 /**

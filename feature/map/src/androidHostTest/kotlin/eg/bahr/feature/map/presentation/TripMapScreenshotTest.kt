@@ -7,13 +7,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
@@ -25,6 +23,7 @@ import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.map.data.FakeTripMapRepository
 import eg.bahr.feature.map.data.MapFixtures
 import eg.bahr.feature.map.model.TripMapDto
+import eg.bahr.feature.map.presentation.components.GeoBounds
 import eg.bahr.feature.map.presentation.components.TripMapCanvas
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Before
@@ -38,7 +37,8 @@ import kotlin.test.assertEquals
 
 /**
  * M4-M2: the map screen × {ar, en} × {loading, legend, a sold-out
- * overnight pin's card, error, empty}, through the real view model on a fake repository.
+ * overnight pin's card, error, empty}, through the real view model on a fake repository; since M5-M3
+ * the loaded map shows a cluster, and a cluster tapped once.
  *
  * The map itself is [TripMapCanvas], the plain-ground fallback a build without a Maps key draws:
  * neither Google map (maps-compose's MapView, the iOS SDK's GMSMapView) can render under Robolectric.
@@ -70,7 +70,10 @@ class TripMapScreenshotTest {
         shoot("map_loading", language, vm)
     }
 
-    /** Every pin framed, the legend with "Sold out"; the panel runs to the bottom (no note since M4-M12). */
+    /**
+     * Every pin framed, the legend with "Sold out"; the panel runs to the bottom (no note since M4-M12).
+     * Since M5-M3 the three Burullus pins, overlapping at this zoom, are one cluster: "3", "From 220 EGP".
+     */
     @Test
     fun loadedArabic() = loaded(AppLanguage.ARABIC)
 
@@ -89,6 +92,23 @@ class TripMapScreenshotTest {
     private fun soldOut(language: AppLanguage) {
         val vm = viewModel(language)
         shoot("map_sold_out", language, vm) { vm.selectPin("white-desert-overnight") }
+    }
+
+    /**
+     * M5-M3: the Burullus cluster tapped once. The map zooms in on its pins: Dawn stands apart, the fish
+     * market and the murals, a few hundred metres apart, are still one cluster ("2 trips, from 220").
+     */
+    @Test
+    fun clusterZoomedArabic() = clusterZoomed(AppLanguage.ARABIC)
+
+    @Test
+    fun clusterZoomedEnglish() = clusterZoomed(AppLanguage.ENGLISH)
+
+    private fun clusterZoomed(language: AppLanguage) {
+        val vm = viewModel(language)
+        shoot("map_cluster_zoomed", language, vm) {
+            vm.zoomToCluster(GeoBounds(south = 31.503, west = 30.804, north = 31.5905, east = 30.9905))
+        }
     }
 
     @Test
@@ -121,9 +141,11 @@ class TripMapScreenshotTest {
         setContent(AppLanguage.ENGLISH) { TripMapScreen(onBack = {}, onTripClick = { opened += it }, viewModel = vm, map = stubMap) }
         settle()
 
-        // The pin's own click action: at country zoom the Burullus pins overlap, so a touch at its centre
-        // could land on a neighbour drawn above it.
-        compose.onNodeWithContentDescription("Dawn on Lake Burullus · 450 EGP").performSemanticsAction(SemanticsActions.OnClick)
+        // At country zoom the three Burullus pins are one cluster (M5-M3): a tap zooms in and parts them.
+        compose.onNodeWithContentDescription("Dawn on Lake Burullus · 450 EGP").assertDoesNotExist()
+        compose.onNodeWithContentDescription(BURULLUS_CLUSTER_EN).performClick()
+        settle()
+        compose.onNodeWithContentDescription("Dawn on Lake Burullus · 450 EGP").performClick()
         settle()
         assertEquals("burullus-dawn", vm.uiState.value.selectedSlug)
         compose.onNodeWithText("View trip").performClick()
@@ -161,7 +183,7 @@ class TripMapScreenshotTest {
     private fun viewModel(language: AppLanguage) =
         TripMapViewModel(FakeTripMapRepository(tripMap = { AppResult.Success(MapFixtures.map(arabic = language == AppLanguage.ARABIC)) }))
 
-    private val stubMap: MapContent = { scene, onPin, onMap, padding, modifier -> TripMapCanvas(scene, onPin, onMap, padding, modifier) }
+    private val stubMap: MapContent = { scene, events, padding, modifier -> TripMapCanvas(scene, events, padding, modifier) }
 
     /** [act] runs once the screen has settled (taps on the view model); the shot is what it settles in. */
     private fun shoot(
@@ -213,5 +235,6 @@ class TripMapScreenshotTest {
 
     private companion object {
         const val SETTLE_FRAMES = 3
+        const val BURULLUS_CLUSTER_EN = "3 trips here, from 220 EGP. Zoom in to see each one."
     }
 }

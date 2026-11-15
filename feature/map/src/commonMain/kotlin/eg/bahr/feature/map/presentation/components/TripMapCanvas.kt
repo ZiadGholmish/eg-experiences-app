@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -27,32 +30,32 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.zIndex
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.bahrTween
 import eg.bahr.feature.map.presentation.GeoPoint
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
  * The map without a map: [scene]'s markers on a plain ground, framed on its camera's bounds.
  * Drawn when the device has no Maps API key (a checkout without one still runs, "pins on a blank
- * map"), and by the screenshot tests, where neither Google map can run. The projection is a simple
- * equirectangular one, scaled by the cosine of the latitude: right enough for a country-sized view.
+ * map"), and by the screenshot tests, where neither Google map can run. It projects as the Google
+ * maps do (Web Mercator, Google's zoom: [cameraToFit]), so it reports the same zoom to
+ * [TripMapEvents.onCameraIdle] and the pins group on it as they would on a real map (M5-M3).
  *
  * Pins are tappable, the ground clears the selection, like the real map. As on the real maps, the
- * chrome's space is read when the camera is asked to frame ([MapCamera.id]), not on every change:
- * the card opening over the map does not move the pins (M4-M9). The selected pin springs to its
- * grown size ([animatedPinScale]), and a picked pin its card would cover is panned clear of it
- * ([PinReveal]).
+ * chrome's space is read when the map is framed, not on every change: the card opening over the map
+ * does not move the pins (M4-M9). The selected pin springs to its grown size ([animatedPinScale]), a
+ * picked pin its card would cover is panned clear of it ([PinReveal]), and a tapped cluster is zoomed
+ * in on ([clusterCamera], M5-M3: at once, this map has no camera animation; it stands in for the real
+ * ones only without a key and in tests).
  */
 @Composable
 internal fun TripMapCanvas(
     scene: TripMapScene,
-    onPinClick: (id: String) -> Unit,
-    onMapClick: () -> Unit,
+    events: TripMapEvents,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -60,10 +63,6 @@ internal fun TripMapCanvas(
     val direction = LocalLayoutDirection.current
     val ground = mapGround()
     val noRipple = remember { MutableInteractionSource() }
-    // The framing and the chrome as they were when this framing was asked for (the screen draws the map
-    // once its chrome is measured); like the platform maps, the canvas moves only on a new request.
-    val camera = remember(scene.camera.id) { scene.camera }
-    val framedIn = remember(scene.camera.id) { contentPadding }
     // Left/top, not start: a map has no reading direction, so nothing on it mirrors in Arabic.
     BoxWithConstraints(
         contentAlignment = AbsoluteAlignment.TopLeft,
@@ -72,29 +71,53 @@ internal fun TripMapCanvas(
                 .fillMaxSize()
                 .clipToBounds()
                 .background(ground)
-                .clickable(interactionSource = noRipple, indication = null, onClick = onMapClick),
+                .clickable(interactionSource = noRipple, indication = null, onClick = events.onMapClick),
     ) {
-        val pad =
-            with(density) {
-                Frame(
-                    left = framedIn.calculateLeftPadding(direction).toPx() + camera.edgePaddingPx,
-                    top = framedIn.calculateTopPadding().toPx() + camera.edgePaddingPx,
-                    right = framedIn.calculateRightPadding(direction).toPx() + camera.edgePaddingPx,
-                    bottom = framedIn.calculateBottomPadding().toPx() + camera.edgePaddingPx,
-                )
+        val width = maxWidth.value
+        val height = maxHeight.value
+        val edge = scene.camera.edgePaddingPx / density.density
+        // Framed once, as the platform maps are created framed: the screen creates the map once its
+        // chrome is measured, and a map is never re-framed while it stands (M4-M9; a new read of the
+        // map comes with a new map), so no key (M4-M9 review #17). The chrome is read with the camera and
+        // kept with it: the card opening or closing changes the padding but moves nothing on the map.
+        val framing =
+            remember {
+                val insets = contentPadding.toInsets(direction)
+                mutableStateOf(CanvasCamera(cameraToFit(scene.camera.bounds, width, height, insets, edge), insets))
             }
-        val projection = Projection(camera.bounds, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), pad)
-        // How far the content has been panned up to keep a picked pin clear of its card; a new framing
+        // A cluster tap (M5-M3) zooms in, framed in the chrome as it is then; a request already there
+        // when this map was created was acted on by the map before it.
+        val handled = remember { CanvasHandled(clusterZoom = scene.clusterZoom) }
+        LaunchedEffect(scene.clusterZoom) {
+            val request = scene.clusterZoom
+            if (request != null && request != handled.clusterZoom) {
+                handled.clusterZoom = request
+                val insets = contentPadding.toInsets(direction)
+                framing.value = CanvasCamera(clusterCamera(request.bounds, width, height, insets, edge, framing.value.pose.zoom), insets)
+            }
+        }
+        // The zoom the pins are grouped for, once framed and after every zoom.
+        val idle by rememberUpdatedState(events.onCameraIdle)
+        val camera = framing.value
+        LaunchedEffect(camera) { idle(camera.pose.zoom) }
+
+        val projection =
+            Projection(camera.pose, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat(), camera.insets, density.density)
+        // How far the content has been panned up to keep a picked pin clear of its card; a new camera
         // starts it over, as on the platform maps, which pan by the same rule ([shouldReveal]).
-        val pan = remember(camera.id) { Animatable(0f) }
-        val height = constraints.maxHeight.toFloat()
+        val pan = remember(camera) { Animatable(0f) }
+        val heightPx = constraints.maxHeight.toFloat()
         val panSpec = bahrTween<Float>()
-        val handled = remember { CanvasHandled() }
-        LaunchedEffect(scene.reveal, camera.id) {
+        LaunchedEffect(scene.reveal, pan) {
             val reveal = scene.reveal
             if (reveal != null && shouldReveal(reveal, handled.reveal)) {
                 val shift =
-                    revealShift(projection.toScreen(reveal.point).y - pan.value, height, reveal.cardHeightPx.toFloat(), reveal.clearancePx)
+                    revealShift(
+                        projection.toScreen(reveal.point).y - pan.value,
+                        heightPx,
+                        reveal.cardHeightPx.toFloat(),
+                        reveal.clearancePx,
+                    )
                 if (shift > 0f) {
                     handled.reveal = reveal
                     pan.animateTo(pan.value + shift, panSpec)
@@ -106,7 +129,7 @@ internal fun TripMapCanvas(
 
         scene.markers.forEach { marker ->
             key(marker.id) {
-                CanvasMarker(marker, at(marker.point), scene.motion, onPinClick)
+                CanvasMarker(marker, at(marker.point), scene.motion, events)
             }
         }
     }
@@ -126,7 +149,7 @@ private fun CanvasMarker(
     marker: MapMarker,
     at: Offset,
     motion: Boolean,
-    onPinClick: (id: String) -> Unit,
+    events: TripMapEvents,
 ) {
     val bitmap = marker.image.bitmap
     val topLeft =
@@ -149,7 +172,10 @@ private fun CanvasMarker(
                 }.semantics { contentDescription = marker.description }
                 .then(
                     if (marker.clickable) {
-                        Modifier.clickable(role = Role.Button) { onPinClick(marker.id) }
+                        Modifier.clickable(role = Role.Button) {
+                            val cluster = marker.zoomTo
+                            if (cluster != null) events.onClusterClick(cluster) else events.onPinClick(marker.id)
+                        }
                     } else {
                         Modifier
                     },
@@ -157,42 +183,50 @@ private fun CanvasMarker(
     )
 }
 
-/** The reveal request the canvas last acted on; not state, nothing redraws on it. */
-private class CanvasHandled {
+/** Where the canvas's camera stands, and the chrome's space ([insets], dp) it was framed in. */
+private data class CanvasCamera(
+    val pose: CameraPose,
+    val insets: MapInsets,
+)
+
+/** The requests the canvas last acted on; not state, nothing redraws on them. */
+private class CanvasHandled(
+    var clusterZoom: ClusterZoom?,
+) {
     var reveal: PinReveal? = null
 }
 
-/** Space kept clear at each side, in pixels (physical sides: the map has no reading direction). */
-private data class Frame(
-    val left: Float,
-    val top: Float,
-    val right: Float,
-    val bottom: Float,
-)
+/** The chrome's space, in dp (physical sides: the map has no reading direction). */
+private fun PaddingValues.toInsets(direction: LayoutDirection) =
+    MapInsets(
+        left = calculateLeftPadding(direction).value,
+        top = calculateTopPadding().value,
+        right = calculateRightPadding(direction).value,
+        bottom = calculateBottomPadding().value,
+    )
 
-/** Lat/lng to pixels: [bounds] fitted, centred, inside the area [frame] leaves free. */
+/**
+ * Lat/lng to pixels as a Google map draws them at [pose] (Web Mercator, [WORLD_SIZE_AT_ZOOM_0] dp
+ * at zoom 0): the target in the middle of the area [insets] (dp) leave free in a [width] x [height]
+ * pixel map.
+ */
 private class Projection(
-    bounds: GeoBounds,
+    pose: CameraPose,
     width: Float,
     height: Float,
-    frame: Frame,
+    insets: MapInsets,
+    private val density: Float,
 ) {
-    private val xScale = cos(bounds.center.lat * PI / HALF_TURN_DEGREES)
-    private val spanX = (bounds.east - bounds.west) * xScale
-    private val spanY = bounds.north - bounds.south
-    private val freeW = (width - frame.left - frame.right).coerceAtLeast(1f)
-    private val freeH = (height - frame.top - frame.bottom).coerceAtLeast(1f)
-    private val scale = min(freeW / spanX, freeH / spanY).toFloat()
-    private val centerX = frame.left + freeW / 2
-    private val centerY = frame.top + freeH / 2
-    private val center = bounds.center
+    private val world = WORLD_SIZE_AT_ZOOM_0 * 2.0.pow(pose.zoom.toDouble()) * density
+    private val targetX = mercatorX(pose.target.lng)
+    private val targetY = mercatorY(pose.target.lat)
+    private val centerX = (insets.left * density + (width - (insets.left + insets.right) * density) / 2)
+    private val centerY = (insets.top * density + (height - (insets.top + insets.bottom) * density) / 2)
 
     fun toScreen(p: GeoPoint): Offset =
         Offset(
-            x = centerX + ((p.lng - center.lng) * xScale).toFloat() * scale,
-            // North is up: a larger latitude is higher on screen.
-            y = centerY - (p.lat - center.lat).toFloat() * scale,
+            x = centerX + ((mercatorX(p.lng) - targetX) * world).toFloat(),
+            // Mercator's y grows southwards, as the screen's does.
+            y = centerY + ((mercatorY(p.lat) - targetY) * world).toFloat(),
         )
 }
-
-private const val HALF_TURN_DEGREES = 180.0

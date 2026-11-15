@@ -56,10 +56,16 @@ final class GoogleMapsBridge: NSObject, MapTripMapNativeViews {
         )
         (map as? TripMapContainer)?.fit(bounds, padding: edgePadding)
     }
+
+    func moveCamera(map: UIView, lat: Double, lng: Double, zoom: Double, durationSeconds: Double) {
+        (map as? TripMapContainer)?.move(
+            to: GMSCameraPosition(latitude: lat, longitude: lng, zoom: Float(zoom)), duration: durationSeconds
+        )
+    }
 }
 
-/// The map in a plain container view: the container knows when it first has a size, so a framing asked
-/// for before layout (the first one always is) waits for it instead of fitting into a zero-sized view.
+/// The map in a plain container view: the container knows when it first has a size, so the framing,
+/// asked for before layout, waits for it instead of fitting into a zero-sized view.
 private final class TripMapContainer: UIView, GMSMapViewDelegate {
     let map: GMSMapView
     private let events: MapTripMapNativeEvents
@@ -71,9 +77,9 @@ private final class TripMapContainer: UIView, GMSMapViewDelegate {
     private let springDamping: Double
     /// How long a marker view whose picture changed is tracked, so the SDK draws the new picture.
     private static let redrawWindow: TimeInterval = 0.1
-    /// Set by the first framing: from then on a padding change keeps the map still.
+    /// Set by the framing: from then on a padding change keeps the map still.
     private var framed = false
-    /// The pan's curve, the shared motion tokens' Standard easing.
+    /// The curve of the pan and of a cluster's zoom, the shared motion tokens' Standard easing.
     private let panTiming: CAMediaTimingFunction
 
     init(styleJson: String, events: MapTripMapNativeEvents, start: MapTripMapNativeStart) {
@@ -133,8 +139,9 @@ private final class TripMapContainer: UIView, GMSMapViewDelegate {
     }
 
     /// The chrome's space at the edges. Once framed, the camera moves by `shift`, which Kotlin works
-    /// out (`keepStillShift`, shared with Android) so the map keeps still under a card that opens or
-    /// closes (M4-M9); Google's logo still moves with the padding, clear of the card.
+    /// out (`keepStillShift`, iOS-only since M5-M3, when Android dropped it) so the map keeps still
+    /// under a card that opens or closes (M4-M9); Google's logo still moves with the padding, clear of
+    /// the card.
     func setPadding(_ padding: UIEdgeInsets, shift: CGPoint) {
         guard padding != map.padding else { return }
         map.padding = padding
@@ -142,7 +149,7 @@ private final class TripMapContainer: UIView, GMSMapViewDelegate {
         map.moveCamera(GMSCameraUpdate.scrollBy(x: shift.x, y: shift.y))
     }
 
-    /// Where a coordinate is drawn, in points from the top; NaN until the first framing.
+    /// Where a coordinate is drawn, in points from the top; NaN until the framing.
     func pointY(_ coordinate: CLLocationCoordinate2D) -> Double {
         guard framed else { return .nan }
         return Double(map.projection.point(for: coordinate).y)
@@ -221,6 +228,27 @@ private final class TripMapContainer: UIView, GMSMapViewDelegate {
         }
         map.moveCamera(GMSCameraUpdate.fit(target, withPadding: padding))
         framed = true
+    }
+
+    /// The camera to `position` (a tapped cluster zoomed in on, M5-M3; Kotlin works out where): over
+    /// `duration` on the shared curve, or at once when it is 0.
+    func move(to position: GMSCameraPosition, duration: Double) {
+        let update = GMSCameraUpdate.setCamera(position)
+        guard duration > 0 else {
+            map.moveCamera(update)
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(duration)
+        CATransaction.setAnimationTimingFunction(panTiming)
+        map.animate(with: update)
+        CATransaction.commit()
+    }
+
+    /// The camera came to rest (after the framing, a gesture or a move): Kotlin groups the pins again
+    /// for its zoom (M5-M3), not on every frame of a pinch.
+    func mapView(_ mapView: GMSMapView, idleAt position: GMSCameraPosition) {
+        events.onCameraIdle(zoom: Double(position.zoom))
     }
 
     func mapView(_ mapView: GMSMapView, didTap marker: GMSMarker) -> Bool {
