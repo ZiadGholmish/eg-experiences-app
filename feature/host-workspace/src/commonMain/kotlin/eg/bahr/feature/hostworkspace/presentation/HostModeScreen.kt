@@ -566,6 +566,7 @@ internal fun HostOutlinedButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    leadingIcon: BahrIcons? = null,
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -573,7 +574,16 @@ internal fun HostOutlinedButton(
         shape = BahrTheme.shapes.full,
         modifier = modifier.fillMaxWidth().heightIn(min = BahrSize.touchTarget),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        leadingIcon?.let {
+            Icon(
+                it.outlined(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = BahrSpacing.sm).size(BahrSize.iconMedium),
+            )
+        }
+        // Wraps rather than clips: two of these share a row on the manifest, and a large font must still read whole.
+        Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
     }
 }
 

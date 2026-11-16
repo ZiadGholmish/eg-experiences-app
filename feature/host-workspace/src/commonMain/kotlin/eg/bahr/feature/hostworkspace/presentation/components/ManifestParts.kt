@@ -42,6 +42,7 @@ import eg.bahr.core.designsystem.theme.BahrSize
 import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.generated.resources.Res
+import eg.bahr.core.localization.generated.resources.host_boarded_at
 import eg.bahr.core.localization.generated.resources.host_call_guest
 import eg.bahr.core.localization.generated.resources.host_mark_paid
 import eg.bahr.core.localization.generated.resources.host_paid
@@ -52,6 +53,7 @@ import eg.bahr.core.localization.generated.resources.host_unpaid
 import eg.bahr.feature.hostworkspace.model.HostTravellerDto
 import eg.bahr.feature.hostworkspace.presentation.parseInstant
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
 
 /**
  * One of the handoff's two stat tiles (§7): an icon, an overline, a big figure and a small one after it, on a tinted
@@ -195,6 +197,7 @@ internal fun TravellerRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                traveller.boardedAt?.let(::parseInstant)?.let { at -> Boarded(at) }
             }
             Text(
                 text = stringResource(Res.string.host_party, traveller.partySize),
@@ -265,6 +268,36 @@ internal fun TravellerRow(
                 }
             }
         }
+    }
+}
+
+/**
+ * A boarded traveller's mark (M5-M5): a green tick and "Boarded 05:12" (Cairo time, left to right). In words as well as
+ * colour, so it does not rest on the green alone.
+ */
+@Composable
+private fun Boarded(at: Instant) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs),
+        modifier =
+            Modifier
+                .clip(BahrTheme.shapes.full)
+                .background(BahrTheme.colors.successContainer)
+                .padding(horizontal = BahrSpacing.sm, vertical = BahrSpacing.xs)
+                .semantics(mergeDescendants = true) {},
+    ) {
+        Icon(
+            BahrIcons.CheckCircle.filled(),
+            contentDescription = null,
+            tint = BahrTheme.colors.success,
+            modifier = Modifier.size(BahrSize.iconSmall),
+        )
+        Text(
+            text = stringResource(Res.string.host_boarded_at, BahrFormat.ltr(cairoTime(at))),
+            style = MaterialTheme.typography.labelMedium,
+            color = BahrTheme.colors.onSuccessContainer,
+        )
     }
 }
 

@@ -73,8 +73,11 @@ import org.jetbrains.compose.resources.stringResource
  * and manual booking (M5-M1).
  */
 interface BahrFormField {
-    /** [Email] and [Password] since M5-M1 (host sign-in): no autocorrect or capitals, and the platform's keyboards. */
-    enum class Keyboard { Name, Phone, Text, Email, Password }
+    /**
+     * [Email] and [Password] since M5-M1 (host sign-in): no autocorrect or capitals, and the platform's keyboards.
+     * [Code] since M5-M5 (a booking reference typed by the host): Latin letters and digits in capitals, no autocorrect.
+     */
+    enum class Keyboard { Name, Phone, Text, Email, Password, Code }
 
     @Immutable
     data class Props(
@@ -247,6 +250,13 @@ private fun BahrFormField.Keyboard.options(ime: ImeAction): KeyboardOptions =
                 keyboardType = KeyboardType.Email,
                 autoCorrectEnabled = false,
                 capitalization = KeyboardCapitalization.None,
+                imeAction = ime,
+            )
+        BahrFormField.Keyboard.Code ->
+            KeyboardOptions(
+                keyboardType = KeyboardType.Ascii,
+                autoCorrectEnabled = false,
+                capitalization = KeyboardCapitalization.Characters,
                 imeAction = ime,
             )
         BahrFormField.Keyboard.Password ->

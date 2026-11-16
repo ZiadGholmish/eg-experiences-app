@@ -3,6 +3,8 @@ package eg.bahr.feature.hostworkspace.data
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.auth.withoutAuth
 import eg.bahr.core.network.callApi
+import eg.bahr.feature.hostworkspace.model.BoardRequest
+import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
 import eg.bahr.feature.hostworkspace.model.BroadcastRequest
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
@@ -14,15 +16,18 @@ import eg.bahr.feature.hostworkspace.model.PasswordChangeRequest
 import eg.bahr.feature.hostworkspace.model.PasswordSignInDto
 import eg.bahr.feature.hostworkspace.model.PasswordSignInRequest
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.http.encodeURLPathPart
 
 /**
  * Host mode's operations of openapi (M5-B0…B3): `signInWithPassword`, `changePassword`, `getHostMe`,
- * `listHostDepartures`, `getHostDeparture`, `broadcastToDeparture`, `createManualBooking`, `markManualBookingPaid`.
+ * `listHostDepartures`, `getHostDeparture`, `broadcastToDeparture`, `createManualBooking`, `markManualBookingPaid`, and
+ * (M5-B6) `boardTraveller` and `undoBoarding`.
  * [client] is core:network's host client: the host's bearer, never the traveller's. Refresh and sign-out belong to
  * `HostSession`. Nothing here is retried on its own; `X-Requested-With` is never sent, so the server always takes the
  * body path for the refresh token.
@@ -79,6 +84,25 @@ internal class HostWorkspaceApiService(
         departureId: String,
         bookingId: String,
     ): AppResult<HostDepartureDto> = callApi { client.post("host/departures/$departureId/manual-bookings/$bookingId/paid") }
+
+    /** [idempotencyKey]: one per scan, the same on a retry of that scan (see HostScanViewModel). */
+    suspend fun board(
+        departureId: String,
+        idempotencyKey: String,
+        request: BoardRequest,
+    ): AppResult<BoardingDto> =
+        callApi {
+            client.post("host/departures/$departureId/board") {
+                header(IDEMPOTENCY_KEY, idempotencyKey)
+                setBody(request)
+            }
+        }
+
+    /** 204 whether or not it was boarded. [ref] comes from the server's answer, escaped all the same. */
+    suspend fun undoBoarding(
+        departureId: String,
+        ref: String,
+    ): AppResult<Unit> = callApi { client.delete("host/departures/$departureId/board/${ref.encodeURLPathPart()}") }
 
     private companion object {
         const val IDEMPOTENCY_KEY = "Idempotency-Key"

@@ -53,6 +53,7 @@ import eg.bahr.core.designsystem.theme.bahrShadow
 import eg.bahr.core.localization.currentAppLanguage
 import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.action_retry
+import eg.bahr.core.localization.generated.resources.host_boarded_count
 import eg.bahr.core.localization.generated.resources.host_broadcast_cta
 import eg.bahr.core.localization.generated.resources.host_broadcast_last
 import eg.bahr.core.localization.generated.resources.host_broadcast_next_at
@@ -77,6 +78,7 @@ import eg.bahr.core.localization.generated.resources.host_mode_subtitle
 import eg.bahr.core.localization.generated.resources.host_not_available_body
 import eg.bahr.core.localization.generated.resources.host_not_available_title
 import eg.bahr.core.localization.generated.resources.host_privacy
+import eg.bahr.core.localization.generated.resources.host_scan_open
 import eg.bahr.core.localization.generated.resources.host_seats_booked
 import eg.bahr.core.localization.generated.resources.host_seats_capacity
 import eg.bahr.core.localization.generated.resources.host_suspended_body
@@ -104,13 +106,14 @@ import kotlin.time.Instant
 /**
  * One of the host's dates (M5-M1, handoff §7 "Host's trip view"): the date and trip, the two stat tiles, the seat bar,
  * who is on the bus (newest first), and the sticky coral "Message all N bookings" with a quiet "Add a booking" under
- * it while the date is open. [onSignedOut]: host mode's sign-in ended while this page was open (back to its sign-in).
+ * it while the date is open, beside "Scan tickets" (M5-M5: [onScan] opens the scanner). [onSignedOut]: host mode's sign-in ended while this page was open (back to its sign-in).
  */
 @Composable
 internal fun HostDepartureScreen(
     departureId: String,
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
+    onScan: () -> Unit,
     viewModel: HostDepartureViewModel = koinViewModel { parametersOf(departureId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -128,6 +131,7 @@ internal fun HostDepartureScreen(
             HostDepartureActions(
                 onBack = onBack,
                 onRetry = viewModel::reload,
+                onScan = onScan,
                 onCall = { call(it) },
                 onBroadcast = viewModel::openBroadcast,
                 onManual = { viewModel.openManualBooking(language.tag) },
@@ -180,6 +184,7 @@ internal class HostDepartureActions(
     val onCall: (String) -> Unit = {},
     val onBroadcast: () -> Unit = {},
     val onManual: () -> Unit = {},
+    val onScan: () -> Unit = {},
     val onMarkPaid: (HostTravellerDto) -> Unit = {},
     val onDismissNotice: () -> Unit = {},
 )
@@ -297,6 +302,7 @@ private fun Manifest(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                BoardedCount(departure)
                 Text(
                     stringResource(Res.string.host_privacy),
                     style = MaterialTheme.typography.bodySmall,
@@ -444,7 +450,20 @@ private fun BottomActions(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        HostOutlinedButton(stringResource(Res.string.host_manual_open), actions.onManual, Modifier.testTag(MANUAL_OPEN_TAG))
+        // Scanning (M5-M5) beside adding a booking: both quiet, so coral stays the broadcast's (one primary action).
+        Row(horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
+            HostOutlinedButton(
+                text = stringResource(Res.string.host_scan_open),
+                onClick = actions.onScan,
+                leadingIcon = BahrIcons.QrCodeScanner,
+                modifier = Modifier.weight(1f).testTag(SCAN_OPEN_TAG),
+            )
+            HostOutlinedButton(
+                stringResource(Res.string.host_manual_open),
+                actions.onManual,
+                Modifier.weight(1f).testTag(MANUAL_OPEN_TAG),
+            )
+        }
     }
 }
 
@@ -460,6 +479,34 @@ private fun broadcastNote(
         locked != null -> stringResource(Res.string.host_broadcast_next_at, BahrFormat.ltr(cairoTime(locked)))
         last != null -> stringResource(Res.string.host_broadcast_last, cairoMoment(last))
         else -> stringResource(Res.string.host_broadcast_note)
+    }
+}
+
+/**
+ * How many are on board (M5-M5): the server's seat counts (`seatsBoarded` of `seatsBooked`), never counted on the
+ * device. Left out when nobody is booked, and by a server before M5-B6 (no count sent).
+ */
+@Composable
+private fun BoardedCount(departure: HostDepartureDto) {
+    val boarded = departure.seatsBoarded ?: return
+    if (departure.seatsBooked <= 0) return
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs),
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+    ) {
+        Icon(
+            BahrIcons.CheckCircle.filled(),
+            contentDescription = null,
+            tint = BahrTheme.colors.success,
+            modifier = Modifier.size(BahrSize.iconMedium),
+        )
+        Text(
+            text = stringResource(Res.string.host_boarded_count, boarded, departure.seatsBooked),
+            style = MaterialTheme.typography.labelLarge,
+            color = BahrTheme.colors.onSuccessContainer,
+            modifier = Modifier.testTag(BOARDED_COUNT_TAG),
+        )
     }
 }
 
@@ -495,6 +542,8 @@ private fun Message(
 internal const val BROADCAST_CTA_TAG = "host_broadcast_cta"
 internal const val MANUAL_OPEN_TAG = "host_manual_open"
 internal const val NOTICE_TAG = "host_notice"
+internal const val SCAN_OPEN_TAG = "host_scan_open"
+internal const val BOARDED_COUNT_TAG = "host_boarded_count"
 private const val KEY_HEADER = "header"
 private const val KEY_NOTICE = "notice"
 private const val KEY_STATS = "stats"

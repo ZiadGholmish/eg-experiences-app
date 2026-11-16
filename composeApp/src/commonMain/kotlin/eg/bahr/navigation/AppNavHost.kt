@@ -56,8 +56,10 @@ import eg.bahr.feature.host.navigation.navigateToHostProfile
 import eg.bahr.feature.host.navigation.navigateToHosts
 import eg.bahr.feature.hostworkspace.navigation.hostDepartureScreen
 import eg.bahr.feature.hostworkspace.navigation.hostModeScreen
+import eg.bahr.feature.hostworkspace.navigation.hostScanScreen
 import eg.bahr.feature.hostworkspace.navigation.navigateToHostDeparture
 import eg.bahr.feature.hostworkspace.navigation.navigateToHostMode
+import eg.bahr.feature.hostworkspace.navigation.navigateToHostScan
 import eg.bahr.feature.hostworkspace.navigation.popToHostMode
 import eg.bahr.feature.map.navigation.TripMapRoute
 import eg.bahr.feature.map.navigation.tripMapScreen
@@ -294,6 +296,12 @@ fun AppNavHost(
                     onOpenDeparture = navController::navigateToHostDeparture,
                 )
                 hostDepartureScreen(
+                    onBack = { navController.popBackStack() },
+                    onSignedOut = navController::popToHostMode,
+                    onScan = navController::navigateToHostScan,
+                )
+                // M5-M5: scanning tickets on that date, over its manifest (read again on the way back).
+                hostScanScreen(
                     onBack = { navController.popBackStack() },
                     onSignedOut = navController::popToHostMode,
                 )

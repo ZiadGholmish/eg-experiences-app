@@ -11,6 +11,7 @@ import eg.bahr.core.testing.TEST_BASE_URL
 import eg.bahr.core.testing.runKoinGraphTest
 import eg.bahr.feature.hostworkspace.presentation.HostDepartureViewModel
 import eg.bahr.feature.hostworkspace.presentation.HostHomeViewModel
+import eg.bahr.feature.hostworkspace.presentation.HostScanViewModel
 import eg.bahr.feature.hostworkspace.presentation.HostSignInViewModel
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.mock.MockEngine
@@ -44,6 +45,7 @@ class HostWorkspaceKoinGraphTest {
             koin.get<HostSignInViewModel>()
             koin.get<HostHomeViewModel>()
             koin.get<HostDepartureViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
+            koin.get<HostScanViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
         }
 }
 

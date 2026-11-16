@@ -234,7 +234,8 @@ private fun ChangeFields(
                 onValueChange = actions.onConfirmPassword,
                 enabled = !state.busy,
                 error =
-                    if (state.checked && !state.newPasswordTooShort &&
+                    if (state.checked &&
+                        !state.newPasswordTooShort &&
                         state.confirmMismatch
                     ) {
                         stringResource(Res.string.host_change_mismatch)

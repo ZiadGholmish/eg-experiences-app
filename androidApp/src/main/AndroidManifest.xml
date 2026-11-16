@@ -6,6 +6,16 @@
     <!-- Android 13+ asks before an app shows notifications (M3-M5): only after the push pre-prompt's "Yes" (after a
          waiting-list join, or a hold just placed for its reminder, M3-M7). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Host mode's ticket scanner (M5-M5): asked for when a host opens "Scan tickets", never before. A device with no
+         camera can still install the app (hosts can type a booking reference instead). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The CAMERA permission implies a required back camera unless both are declared optional. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
 
     <!-- enableOnBackInvokedCallback (M3-M12): predictive back on Android 13-15 too (16 has it by default at
          targetSdk 36), so a back swipe scrubs the NavHost's pop transition and shows the screen underneath. -->

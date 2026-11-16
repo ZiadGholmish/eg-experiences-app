@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import eg.bahr.core.designsystem.theme.BahrDestination
 import eg.bahr.feature.hostworkspace.presentation.HostDepartureScreen
 import eg.bahr.feature.hostworkspace.presentation.HostModeScreen
+import eg.bahr.feature.hostworkspace.presentation.HostScanScreen
 import kotlinx.serialization.Serializable
 
 /**
@@ -22,6 +23,12 @@ data class HostDepartureRoute(
     val departureId: String,
 )
 
+/** Scanning tickets on one of the host's dates (M5-M5): the camera, a typed reference, the result and undo. */
+@Serializable
+data class HostScanRoute(
+    val departureId: String,
+)
+
 /** [onExit] goes back to the traveller app (usually a pop); [onOpenDeparture] opens a date ([navigateToHostDeparture]). */
 fun NavGraphBuilder.hostModeScreen(
     onExit: () -> Unit,
@@ -32,20 +39,44 @@ fun NavGraphBuilder.hostModeScreen(
     }
 }
 
-/** [onSignedOut]: host mode's sign-in ended while the date was open; usually [popToHostMode], which then shows the sign-in. */
+/**
+ * [onSignedOut]: host mode's sign-in ended while the date was open; usually [popToHostMode], which then shows the sign-in.
+ * [onScan]: "Scan tickets" on the date ([navigateToHostScan]); the manifest is read again on the way back.
+ */
 fun NavGraphBuilder.hostDepartureScreen(
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
+    onScan: (departureId: String) -> Unit,
 ) {
     composable<HostDepartureRoute> { entry ->
         val route = entry.toRoute<HostDepartureRoute>()
-        BahrDestination(this) { HostDepartureScreen(departureId = route.departureId, onBack = onBack, onSignedOut = onSignedOut) }
+        BahrDestination(this) {
+            HostDepartureScreen(
+                departureId = route.departureId,
+                onBack = onBack,
+                onSignedOut = onSignedOut,
+                onScan = { onScan(route.departureId) },
+            )
+        }
+    }
+}
+
+/** The ticket scanner of one date. [onSignedOut] as for [hostDepartureScreen]. */
+fun NavGraphBuilder.hostScanScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    composable<HostScanRoute> { entry ->
+        val route = entry.toRoute<HostScanRoute>()
+        BahrDestination(this) { HostScanScreen(departureId = route.departureId, onBack = onBack, onSignedOut = onSignedOut) }
     }
 }
 
 fun NavController.navigateToHostMode() = navigate(HostModeRoute) { launchSingleTop = true }
 
 fun NavController.navigateToHostDeparture(departureId: String) = navigate(HostDepartureRoute(departureId)) { launchSingleTop = true }
+
+fun NavController.navigateToHostScan(departureId: String) = navigate(HostScanRoute(departureId)) { launchSingleTop = true }
 
 /** Back to host mode's shell (its sign-in when signed out); a stack without it just goes back once. */
 fun NavController.popToHostMode() {
