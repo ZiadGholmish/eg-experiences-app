@@ -136,10 +136,19 @@ data class BahrExtendedColors(
      */
     val mediaGround: Color = Color(MEDIA_GROUND),
     val onMediaGround: Color = Color(ON_MEDIA_GROUND),
+    /**
+     * The ticket's boarding QR code (M5-M4): black modules on a white ground in every theme and mode. Scanners read dark
+     * on light most reliably; an inverted code in dark mode fails on some, and a host scans in sun or a dark bus.
+     * Code-only, not tokens (the handoff has no QR).
+     */
+    val qrInk: Color = Color(QR_INK),
+    val qrGround: Color = Color(QR_GROUND),
 )
 
 private const val MEDIA_GROUND = 0xFF000000
 private const val ON_MEDIA_GROUND = 0xFFFFFFFF
+private const val QR_INK = 0xFF000000
+private const val QR_GROUND = 0xFFFFFFFF
 
 /**
  * tokens.json `brand` (`--bahr-brand-*`): "Continue with Google" and "Continue with Apple" as their

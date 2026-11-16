@@ -3,6 +3,7 @@ package eg.bahr.feature.booking.di
 import eg.bahr.feature.booking.data.BookingApiService
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.data.DefaultBookingRepository
+import eg.bahr.feature.booking.data.TicketCodesSignOut
 import eg.bahr.feature.booking.navigation.HoldRoute
 import eg.bahr.feature.booking.presentation.BookingConfirmedViewModel
 import eg.bahr.feature.booking.presentation.BookingViewModel
@@ -17,7 +18,10 @@ import org.koin.dsl.module
 val bookingModule =
     module {
         single { BookingApiService(get()) }
-        single<BookingRepository> { DefaultBookingRepository(get(), get()) }
+        // The boarding codes kept for offline use (M5-M4) are core:datastore's TicketCodeStore.
+        single<BookingRepository> { DefaultBookingRepository(get(), get(), tickets = get()) }
+        // Started by :composeApp at launch: the kept codes go the moment nobody is signed in (M5-M4 review #2).
+        single<BookingSessionCleanup> { TicketCodesSignOut(session = get(), tickets = get()) }
         // The hold reminder (M3-M7): one per app, so the placement, the held seats and Home's card share what was
         // scheduled. The platform's scheduler comes from :composeApp's entry points; a graph without one (tests)
         // schedules nothing.

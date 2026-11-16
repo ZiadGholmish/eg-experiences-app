@@ -15,6 +15,8 @@ kotlin {
             implementation(projects.core.datastore)
             // Logs a failed local save of the hold (M2-M4 review #6); the hold itself still goes on.
             implementation(libs.kermit)
+            // The ticket's boarding QR (M5-M4): qrose's pure-Kotlin encoder; the modules are drawn in Compose here.
+            implementation(libs.qrose.encoder.matrix)
         }
         // The hosted checkout in a Custom Tab (M3-M1); iOS uses AuthenticationServices from the platform.
         androidMain.dependencies {
@@ -23,6 +25,10 @@ kotlin {
         // BookingApiServiceTest runs the real client (core:network's apiHttpClient) on a MockEngine.
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
+        }
+        // Reads the drawn boarding QR back (M5-M4): what a host's camera would decode, checked on every build.
+        getByName("androidHostTest").dependencies {
+            implementation(libs.zxing.core)
         }
     }
 }

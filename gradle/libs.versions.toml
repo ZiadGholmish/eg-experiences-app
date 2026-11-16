@@ -93,6 +93,11 @@ coil = "3.6.3"
 # pulls the dotLottie unzipper in) and plays no expressions.
 compottie = "2.3.3"
 
+# The ticket's boarding QR (M5-M4). Only the encoder (pure Kotlin, stdlib only, every KMP target incl. iosArm64 and
+# iosSimulatorArm64): the app draws the modules itself in Compose. No Google/AndroidX artifact makes QR codes for KMP
+# (ZXing is JVM only, ML Kit Android only and reads codes); same author as compottie, 1.3.1 released 2026-10-05.
+qrose = "1.3.1"
+
 # Serialization
 # 1.9.0 (M3-M8): what Compottie 2.3.3 requires, so every app build resolved it anyway; at the catalog every module
 # compiles against the version it runs with (the kotlinxDatetime lesson below).
@@ -120,6 +125,8 @@ okio = "3.9.1"
 roborazzi = "1.76.0"
 robolectric = "4.17"
 junit = "4.13.2"
+# Android host tests only (M5-M4): reads the ticket's drawn QR back, the stand-in for a camera in CI.
+zxing = "3.5.4"
 # androidx Compose that Compose Multiplatform 1.12.2 maps to on Android (its Libraries table); ui-test must match it.
 androidxCompose = "1.12.1"
 kover = "0.9.11"
@@ -191,6 +198,9 @@ coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.re
 # Lottie
 compottie = { module = "io.github.alexzhirkevich:compottie", version.ref = "compottie" }
 
+# QR codes
+qrose-encoder-matrix = { module = "io.github.alexzhirkevich:qrose-encoder-matrix", version.ref = "qrose" }
+
 # Logging
 kermit = { module = "co.touchlab:kermit", version.ref = "kermit" }
 google-maps-compose = { module = "com.google.maps.android:maps-compose", version.ref = "googleMapsCompose" }
@@ -214,6 +224,7 @@ desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref 
 
 # Testing
 junit = { module = "junit:junit", version.ref = "junit" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -35,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -84,6 +86,15 @@ import eg.bahr.core.localization.generated.resources.ticket_overline_confirmed
 import eg.bahr.core.localization.generated.resources.ticket_overline_expired
 import eg.bahr.core.localization.generated.resources.ticket_overline_unknown
 import eg.bahr.core.localization.generated.resources.ticket_overline_unpaid
+import eg.bahr.core.localization.generated.resources.ticket_qr_description
+import eg.bahr.core.localization.generated.resources.ticket_qr_failed
+import eg.bahr.core.localization.generated.resources.ticket_qr_none_called_off
+import eg.bahr.core.localization.generated.resources.ticket_qr_none_cancelled
+import eg.bahr.core.localization.generated.resources.ticket_qr_none_completed
+import eg.bahr.core.localization.generated.resources.ticket_qr_none_expired
+import eg.bahr.core.localization.generated.resources.ticket_qr_none_unpaid
+import eg.bahr.core.localization.generated.resources.ticket_qr_saved
+import eg.bahr.core.localization.generated.resources.ticket_qr_unavailable
 import eg.bahr.core.localization.generated.resources.ticket_row_date
 import eg.bahr.core.localization.generated.resources.ticket_row_departure
 import eg.bahr.core.localization.generated.resources.ticket_row_host
@@ -110,6 +121,7 @@ import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.laterReturnDate
 import eg.bahr.feature.booking.model.rateable
+import eg.bahr.feature.booking.presentation.components.BoardingQr
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -135,6 +147,10 @@ import kotlin.math.sin
  * the "Trips" button, which there would only repeat Back. Each return to the screen (back from the review page, the
  * calendar, the app brought forward) reads the booking again without a skeleton, so a review just sent takes "Rate
  * your trip" away.
+ *
+ * Since M5-M4 a confirmed ticket carries its boarding QR (`getBookingTicket`) under the header, the reference under
+ * it, the screen at full brightness while it shows. Any other booking says in one line why it has none. A code once
+ * shown is kept on the phone: with no signal (the booking cannot be read) the page still shows it, saying so.
  */
 @Composable
 internal fun BookingConfirmedScreen(
@@ -151,6 +167,9 @@ internal fun BookingConfirmedScreen(
 
     when {
         state.isLoading -> TicketSkeleton(entry, actions.onBack, modifier)
+
+        booking == null && state.boarding is BoardingCode.Shown ->
+            OfflineTicket(state.boarding as BoardingCode.Shown, entry, actions.onBack, viewModel::load, modifier)
 
         booking == null ->
             Column(modifier.fillMaxSize()) {
@@ -176,7 +195,7 @@ internal fun BookingConfirmedScreen(
                 )
             }
 
-        else -> Ticket(booking, entry, actions, calendar, modifier)
+        else -> Ticket(booking, state.boarding, viewModel::retryBoarding, entry, actions, calendar, modifier)
     }
 }
 
@@ -203,6 +222,8 @@ internal class TicketCallbacks(
 @Composable
 private fun Ticket(
     booking: BookingDto,
+    boarding: BoardingCode,
+    onRetryBoarding: () -> Unit,
     entry: TicketEntry,
     actions: TicketCallbacks,
     calendar: CalendarInserter,
@@ -215,6 +236,8 @@ private fun Ticket(
             modifier = Modifier.padding(horizontal = BahrSpacing.gutter).padding(top = BahrSpacing.gutter),
             verticalArrangement = Arrangement.spacedBy(BahrSpacing.md),
         ) {
+            // First under the header: the thing the host scans, before anything else on the page.
+            BoardingSection(ticket, boarding, onRetryBoarding)
             booking.trip?.title?.let { title ->
                 Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             }
@@ -229,6 +252,163 @@ private fun Ticket(
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
+
+/**
+ * The ticket's boarding code (M5-M4): the QR on a confirmed booking (a placeholder while it is read, a line and "Try
+ * again" if it could not be), else one line saying why there is none. Unknown statuses say nothing.
+ */
+@Composable
+private fun BoardingSection(
+    ticket: TicketState,
+    boarding: BoardingCode,
+    onRetry: () -> Unit,
+) {
+    when (boarding) {
+        is BoardingCode.Shown -> BoardingCard(boarding)
+
+        BoardingCode.Loading -> {
+            // The card's room is kept while the code is read (the code, the reference line and the card's padding, as
+            // in [BoardingCard]), so the rows under it do not jump when it lands.
+            val refLine =
+                with(LocalDensity.current) {
+                    MaterialTheme.typography.titleMedium.lineHeight
+                        .toDp()
+                }
+            BahrSkeletonBlock(
+                Modifier
+                    .fillMaxWidth()
+                    .wrapContentWidth()
+                    .size(
+                        width = BahrSize.ticketQr + BahrSpacing.xs * 2,
+                        height = BahrSize.ticketQr + BahrSpacing.xs + refLine + BahrSpacing.md,
+                    ),
+                BahrSkeletonBlock.Props(BahrTheme.shapes.extraLarge),
+            )
+        }
+
+        BoardingCode.Unavailable -> BoardingLine(stringResource(Res.string.ticket_qr_unavailable))
+
+        is BoardingCode.Failed ->
+            Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
+                BoardingLine(stringResource(Res.string.ticket_qr_failed))
+                // No icon, as the app's other "Try again" buttons (BahrErrorView); a ticket icon would say something else.
+                SecondaryButton(icon = null, text = stringResource(Res.string.action_retry), onClick = onRetry, tag = TICKET_QR_RETRY_TAG)
+            }
+
+        BoardingCode.None -> ticket.noCodeReason?.let { BoardingLine(stringResource(it)) }
+    }
+}
+
+/**
+ * The QR on a white card (in every theme: a camera reads dark on light), the reference under it left to right (a host
+ * can type it in by hand), and, for a code kept on the phone, a line saying it is shown offline.
+ */
+@Composable
+private fun BoardingCard(shown: BoardingCode.Shown) {
+    val x = BahrTheme.colors
+    val code = shown.code
+    FullBrightnessWhileShown()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .clip(BahrTheme.shapes.extraLarge)
+                    .background(x.qrGround)
+                    .padding(BahrSpacing.xs)
+                    .padding(bottom = BahrSpacing.md)
+                    .testTag(TICKET_QR_TAG),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            BoardingQr(payload = code.qrPayload, description = stringResource(Res.string.ticket_qr_description, code.ref))
+            Text(
+                text = code.ref,
+                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+                color = x.qrInk,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(TICKET_QR_REF_TAG),
+            )
+        }
+        if (shown.saved) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.testTag(TICKET_QR_SAVED_TAG),
+            ) {
+                Icon(
+                    imageVector = BahrIcons.CloudOff.outlined(),
+                    // The line next to it says it.
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(BahrSize.iconMedium),
+                )
+                Text(
+                    text = stringResource(Res.string.ticket_qr_saved),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Why there is no code, in one short line under the header. */
+@Composable
+private fun BoardingLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag(TICKET_QR_LINE_TAG),
+    )
+}
+
+/**
+ * The booking could not be read (no signal) but its code was kept on the phone: the bar, the code with its reference
+ * and the offline line, and "Try again" for the whole ticket. Nothing else is kept, so nothing else is shown.
+ */
+@Composable
+private fun OfflineTicket(
+    shown: BoardingCode.Shown,
+    entry: TicketEntry,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        TicketBar(
+            entry,
+            onBack,
+            onHero = false,
+            modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = BahrSpacing.gutter),
+        )
+        Column(
+            modifier = Modifier.padding(horizontal = BahrSpacing.gutter).padding(top = BahrSpacing.gutter),
+            verticalArrangement = Arrangement.spacedBy(BahrSpacing.lg),
+        ) {
+            BoardingCard(shown)
+            // No icon, as the app's other "Try again" buttons (BahrErrorView); a ticket icon would say something else.
+            SecondaryButton(icon = null, text = stringResource(Res.string.action_retry), onClick = onRetry, tag = TICKET_QR_RETRY_TAG)
+        }
+        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+/** Why a booking that is not a confirmed ticket has no code; null where the header says enough (an unknown status). */
+private val TicketState.noCodeReason: StringResource?
+    get() =
+        when (this) {
+            TicketState.Completed -> Res.string.ticket_qr_none_completed
+            TicketState.CalledOff -> Res.string.ticket_qr_none_called_off
+            TicketState.Cancelled -> Res.string.ticket_qr_none_cancelled
+            TicketState.Expired -> Res.string.ticket_qr_none_expired
+            TicketState.Unpaid -> Res.string.ticket_qr_none_unpaid
+            TicketState.Confirmed, TicketState.Unknown -> null
+        }
 
 /**
  * The gradient header (`160deg`, the theme's hero stops, a 30dp bottom radius), its content centred (the user,
@@ -606,7 +786,7 @@ private fun TicketActions(
  */
 @Composable
 private fun SecondaryButton(
-    icon: BahrIcons,
+    icon: BahrIcons?,
     text: String,
     onClick: () -> Unit,
     tag: String? = null,
@@ -625,12 +805,14 @@ private fun SecondaryButton(
         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon.outlined(),
-            contentDescription = null,
-            tint = scheme.primary,
-            modifier = Modifier.size(BahrSize.iconMedium),
-        )
+        if (icon != null) {
+            Icon(
+                imageVector = icon.outlined(),
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(BahrSize.iconMedium),
+            )
+        }
         Text(text = text, style = MaterialTheme.typography.titleSmall, color = scheme.primary)
     }
 }
@@ -787,6 +969,13 @@ internal const val TICKET_RATE_TAG = "ticket_rate"
 
 /** For tests (MV-M13): "Add to calendar". */
 internal const val TICKET_CALENDAR_TAG = "ticket_calendar"
+
+/** For tests (M5-M4): the QR card, the reference under the code, the offline line, the why-line and "Try again". */
+internal const val TICKET_QR_TAG = "ticket_qr"
+internal const val TICKET_QR_REF_TAG = "ticket_qr_ref"
+internal const val TICKET_QR_SAVED_TAG = "ticket_qr_saved"
+internal const val TICKET_QR_LINE_TAG = "ticket_qr_line"
+internal const val TICKET_QR_RETRY_TAG = "ticket_qr_retry"
 
 // The handoff's `linear-gradient(160deg, primary, teal-50 60%, teal-60)`.
 private const val GRADIENT_ANGLE_DEGREES = 160.0

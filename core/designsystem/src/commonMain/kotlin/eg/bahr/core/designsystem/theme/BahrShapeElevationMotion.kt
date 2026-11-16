@@ -330,6 +330,13 @@ object BahrSize {
      */
     val lottieCelebration = 136.dp
 
+    /**
+     * The ticket's boarding QR code with its white quiet zone (M5-M4): today's 147-character code is a 49-module QR, so
+     * a module draws at about 3.5dp (9px or more on a phone), big enough for a host's camera at arm's length, and the
+     * code still fits beside the ticket's rows on a 360dp phone.
+     */
+    val ticketQr = 208.dp
+
     /** Profile's initials avatar (account handoff §2: 60px). */
     val avatarProfile = 60.dp
 

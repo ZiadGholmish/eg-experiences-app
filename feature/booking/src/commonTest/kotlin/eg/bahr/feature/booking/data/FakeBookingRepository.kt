@@ -18,6 +18,7 @@ import eg.bahr.feature.booking.model.PaymentActionDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
+import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
 
@@ -33,6 +34,10 @@ internal class FakeBookingRepository(
     var releaseHold: suspend (ref: String, phone: String) -> AppResult<Unit> = { _, _ -> unset() },
     var bookingByRef: suspend (ref: String) -> AppResult<BookingDto> = { unset() },
     var startPayment: suspend (ref: String, request: StartPaymentRequest) -> AppResult<PaymentStartedDto> = { _, _ -> unset() },
+    /** The boarding code (M5-M4): the contract's example by default, so a confirmed ticket draws its QR. */
+    var ticket: suspend (ref: String) -> AppResult<TicketCodeDto> = { AppResult.Success(BookingFixtures.ticketCode()) },
+    /** The code kept on the phone: none by default. */
+    var savedTicket: suspend (ref: String) -> TicketCodeDto? = { null },
     signedIn: Boolean = true,
 ) : BookingRepository {
     /** Signed in by default: most checkout tests are about what happens once paying is allowed. */
@@ -42,6 +47,25 @@ internal class FakeBookingRepository(
     val payments = mutableListOf<Pair<String, StartPaymentRequest>>()
 
     override suspend fun currentSession(): SessionState = session.value
+
+    /** Every boarding-code read, every offline lookup and every code forgotten, by reference, in order. */
+    val ticketReads = mutableListOf<String>()
+    val savedTicketReads = mutableListOf<String>()
+    val forgottenTickets = mutableListOf<String>()
+
+    override suspend fun ticket(ref: String): AppResult<TicketCodeDto> {
+        ticketReads += ref
+        return ticket.invoke(ref)
+    }
+
+    override suspend fun savedTicket(ref: String): TicketCodeDto? {
+        savedTicketReads += ref
+        return savedTicket.invoke(ref)
+    }
+
+    override suspend fun forgetTicket(ref: String) {
+        forgottenTickets += ref
+    }
 
     override suspend fun startPayment(
         ref: String,
@@ -210,6 +234,18 @@ internal object BookingFixtures {
         canReview = canReview,
         review = review,
     )
+
+    /** openapi `getBookingTicket`'s 200 example (M5-B6): a 147-character signed code. */
+    const val QR_PAYLOAD =
+        "AQEBmafCWx58PZ8AGis8TV5vAZmnwlsefD2fAAAAAADQAQAAAAFrAMLgawIUYEQUjDt0gtw18VtKx3xr1kvZJNuOvhCt4xY1pyfySN5sOxaWPxbUkmMbAUmwZlQiHeXhL0jlbpQivNhRY4uvvQg"
+
+    fun ticketCode(ref: String = "BRL-7K4M2X9P") =
+        TicketCodeDto(
+            qrPayload = QR_PAYLOAD,
+            ref = ref,
+            validFrom = "2026-11-21T00:00:00+02:00",
+            validUntil = "2026-11-22T00:00:00+02:00",
+        )
 
     /** openapi `Booking.host` as the local api sends it (seeded host). */
     fun host(name: String = "أشرف البحر") = BookingHostDto(name = name, phone = "+201065124477", whatsappUrl = "https://wa.me/201065124477")

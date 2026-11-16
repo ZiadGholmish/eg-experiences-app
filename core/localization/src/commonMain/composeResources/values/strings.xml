@@ -325,6 +325,16 @@
     <string name="ticket_title_details">Booking details</string>
     <string name="ticket_view_trip">View trip</string>
     <string name="ticket_not_found">We couldn’t find this booking. Check the reference, or that you’re signed in to the account that booked it.</string>
+    <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
+    <string name="ticket_qr_description">Boarding QR code for booking %1$s</string>
+    <string name="ticket_qr_saved">You’re offline. This is the boarding code saved on your phone.</string>
+    <string name="ticket_qr_failed">We couldn’t load your boarding code.</string>
+    <string name="ticket_qr_unavailable">This booking has no boarding code any more.</string>
+    <string name="ticket_qr_none_cancelled">No boarding code: the booking was cancelled.</string>
+    <string name="ticket_qr_none_called_off">No boarding code: the trip on this date was called off.</string>
+    <string name="ticket_qr_none_completed">No boarding code: this trip has already run.</string>
+    <string name="ticket_qr_none_expired">No boarding code: the booking was never paid.</string>
+    <string name="ticket_qr_none_unpaid">Your boarding code shows here once the booking is paid.</string>
     <string name="booking_payer_vf_number">Vodafone Cash number</string>
     <string name="booking_payer_card_name">Name on card</string>
     <string name="booking_payer_card_note">You enter your card on the secure payment page.</string>

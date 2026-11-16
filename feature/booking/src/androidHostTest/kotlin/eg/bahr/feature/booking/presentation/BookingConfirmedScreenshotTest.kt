@@ -7,8 +7,11 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -21,6 +24,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.qrcode.QRCodeReader
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
@@ -36,6 +44,7 @@ import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeBookingRepository
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingReviewDto
+import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Rule
 import org.junit.Test
@@ -58,7 +67,8 @@ import kotlin.time.Instant
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "en-w360dp-h1100dp-xhdpi")
+// 1400dp since M5-M4: the boarding QR under the header made the confirmed ticket longer than the 1100dp before.
+@Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
 class BookingConfirmedScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
@@ -336,6 +346,182 @@ class BookingConfirmedScreenshotTest {
         compose.onNodeWithTag(TICKET_MONEY_TAG).assert(hasText("850", substring = true)).assert(hasText("Card", substring = true))
     }
 
+    // ---------- The boarding code (M5-M4) ----------
+    // A confirmed ticket's QR is in the confirmed, test cash and details-upcoming shots above; the cancelled and past ones
+    // carry the line saying why there is none.
+
+    /** No signal: the booking cannot be read, but its code was kept on the phone. The bar, the code, the offline line. */
+    @Test
+    fun offlineArabic() = shootOffline(AppLanguage.ARABIC)
+
+    @Test
+    fun offlineEnglish() = shootOffline(AppLanguage.ENGLISH)
+
+    @Test
+    fun offlineDarkArabic() = shootOffline(AppLanguage.ARABIC, BahrThemeName.Dark)
+
+    @Test
+    fun offlineDarkEnglish() = shootOffline(AppLanguage.ENGLISH, BahrThemeName.Dark)
+
+    /** The booking read, its code not, and none kept: a line and "Try again" where the code goes. */
+    @Test
+    fun codeFailedArabic() = shootCode(AppLanguage.ARABIC, "ticket_qr_failed") { AppResult.Failure(AppError.Network) }
+
+    @Test
+    fun codeFailedEnglish() = shootCode(AppLanguage.ENGLISH, "ticket_qr_failed") { AppResult.Failure(AppError.Network) }
+
+    @Test
+    fun codeFailedDarkArabic() =
+        shootCode(AppLanguage.ARABIC, "ticket_qr_failed", BahrThemeName.Dark) { AppResult.Failure(AppError.Network) }
+
+    @Test
+    fun codeFailedDarkEnglish() =
+        shootCode(AppLanguage.ENGLISH, "ticket_qr_failed", BahrThemeName.Dark) { AppResult.Failure(AppError.Network) }
+
+    /** Confirmed, but the server has no code for it (its date has passed before the trip was marked done). */
+    @Test
+    fun codeUnavailableArabic() = shootCode(AppLanguage.ARABIC, "ticket_qr_unavailable") { NOT_AVAILABLE }
+
+    @Test
+    fun codeUnavailableEnglish() = shootCode(AppLanguage.ENGLISH, "ticket_qr_unavailable") { NOT_AVAILABLE }
+
+    @Test
+    fun codeUnavailableDarkArabic() = shootCode(AppLanguage.ARABIC, "ticket_qr_unavailable", BahrThemeName.Dark) { NOT_AVAILABLE }
+
+    @Test
+    fun codeUnavailableDarkEnglish() = shootCode(AppLanguage.ENGLISH, "ticket_qr_unavailable", BahrThemeName.Dark) { NOT_AVAILABLE }
+
+    /** A finished trip's why-line ("No boarding code: this trip has already run") in dark (M5-M4 review #3). */
+    @Test
+    fun detailsPastRateDarkArabic() = shoot(AppLanguage.ARABIC, Case.DetailsPastRate, BahrThemeName.Dark)
+
+    @Test
+    fun detailsPastRateDarkEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsPastRate, BahrThemeName.Dark)
+
+    /**
+     * What a host's camera reads: the drawn code, captured off the screen and decoded with ZXing, is the server's payload
+     * exactly, in both languages (RTL must not mirror it) and both modes (dark must not invert it). The stand-in for a
+     * real camera on every build.
+     */
+    @Test
+    fun `the drawn code decodes to the server's payload - Arabic`() = decodesTo(BahrLocale.Arabic, BahrThemeName.LakeBurullus)
+
+    @Test
+    fun `the drawn code decodes to the server's payload - English dark`() = decodesTo(BahrLocale.English, BahrThemeName.Dark)
+
+    private fun decodesTo(
+        locale: BahrLocale,
+        theme: BahrThemeName,
+    ) {
+        val booking = BookingFixtures.heldBooking(status = "CONFIRMED", method = "card")
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            BahrTheme(locale = locale, theme = theme, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithTag(TICKET_QR_REF_TAG).assertTextEquals(REF)
+        val bitmap = compose.onNodeWithTag(TICKET_QR_TAG).captureToImage().asAndroidBitmap()
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val image = BinaryBitmap(HybridBinarizer(RGBLuminanceSource(bitmap.width, bitmap.height, pixels)))
+        // Not PURE_BARCODE: ZXing takes the hint's presence, whatever its value, and the capture has the card round it.
+        val read = QRCodeReader().decode(image, mapOf(DecodeHintType.TRY_HARDER to true))
+        assertEquals(BookingFixtures.QR_PAYLOAD, read.text)
+    }
+
+    /** The QR's node says what it is to a screen reader, with the reference. */
+    @Test
+    fun `the code is described for screen readers`() {
+        val booking = BookingFixtures.heldBooking(status = "CONFIRMED", method = "card")
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            BahrTheme(locale = BahrLocale.English, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithContentDescription("Boarding QR code for booking $REF").assertExists()
+    }
+
+    /** Cancelled: no code is asked for, and the line says why. */
+    @Test
+    fun `cancelled - no code and the line says why`() {
+        val repository = FakeBookingRepository(bookingByRef = { AppResult.Success(BookingFixtures.heldBooking(status = "CANCELLED")) })
+        val viewModel = BookingConfirmedViewModel(REF, repository)
+        compose.setContent {
+            BahrTheme(locale = BahrLocale.English, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithTag(TICKET_QR_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TICKET_QR_LINE_TAG).assertTextEquals("No boarding code: the booking was cancelled.")
+    }
+
+    /** Offline, "Try again" reads the whole ticket again: with the signal back, the full ticket shows. */
+    @Test
+    fun `offline - Try again with the signal back shows the ticket`() {
+        var answer: AppResult<BookingDto> = AppResult.Failure(AppError.Network)
+        val repository =
+            FakeBookingRepository(
+                bookingByRef = { answer },
+                savedTicket = { BookingFixtures.ticketCode() },
+            )
+        val viewModel = BookingConfirmedViewModel(REF, repository)
+        compose.setContent {
+            BahrTheme(locale = BahrLocale.English, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), entry = TicketEntry.Details, viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithTag(TICKET_QR_SAVED_TAG).assertExists()
+        compose.onNodeWithTag(TICKET_MONEY_TAG).assertDoesNotExist()
+
+        answer = AppResult.Success(BookingFixtures.heldBooking(status = "CONFIRMED", method = "card"))
+        compose.onNodeWithTag(TICKET_QR_RETRY_TAG).performClick()
+
+        compose.onNodeWithTag(TICKET_MONEY_TAG).assertExists()
+        compose.onNodeWithTag(TICKET_QR_SAVED_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TICKET_QR_TAG).assertExists()
+    }
+
+    private fun shootOffline(
+        language: AppLanguage,
+        theme: BahrThemeName = BahrThemeName.LakeBurullus,
+    ) {
+        val repository =
+            FakeBookingRepository(
+                bookingByRef = { AppResult.Failure(AppError.Network) },
+                savedTicket = { BookingFixtures.ticketCode() },
+            )
+        setScreen(language, theme, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
+        val dark = if (theme == BahrThemeName.Dark) "_dark" else ""
+        compose.captureScreenshot("ticket_qr_offline${dark}_${language.tag}")
+    }
+
+    private fun shootCode(
+        language: AppLanguage,
+        golden: String,
+        theme: BahrThemeName = BahrThemeName.LakeBurullus,
+        ticket: suspend (String) -> AppResult<TicketCodeDto>,
+    ) {
+        val arabic = language == AppLanguage.ARABIC
+        val booking =
+            BookingFixtures.heldBooking(
+                status = "CONFIRMED",
+                title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+                dayLabel = if (arabic) "السبت 10 أكتوبر" else "Sat 10 Oct",
+                city = if (arabic) "القاهرة" else "Cairo",
+                placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
+                method = "card",
+                host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+            )
+        val repository = FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }, ticket = ticket)
+        setScreen(language, theme, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
+        // A confirmed header: the celebration's file is read off the main thread, as in [shoot].
+        compose.waitUntil(LOTTIE_LOAD_TIMEOUT_MS) { compose.onAllNodesWithTag(BAHR_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
+        val dark = if (theme == BahrThemeName.Dark) "_dark" else ""
+        compose.captureScreenshot("${golden}${dark}_${language.tag}")
+    }
+
     /** While the booking is read: the header's ground with shimmering places, no status text yet (M3-M14). */
     @Test
     fun loadingArabic() = shootLoading(AppLanguage.ARABIC)
@@ -460,6 +646,8 @@ class BookingConfirmedScreenshotTest {
         const val REF = "BRL-7K4M2X9P"
         const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
         const val NOT_FOUND_STATUS = 404
+        val NOT_AVAILABLE =
+            AppResult.Failure(AppError.Api(ApiErrorCodes.CONFLICT, null, httpStatus = 409, reason = "TICKET_NOT_AVAILABLE"))
         const val WHERE_EN =
             "Abdel Moneim Riad terminal, the bus bay behind the Ramses Hilton. The bus is white with a red stripe and a " +
                 "paper sign: البرلس."

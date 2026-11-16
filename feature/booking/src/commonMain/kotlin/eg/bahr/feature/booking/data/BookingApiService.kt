@@ -10,6 +10,7 @@ import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
+import eg.bahr.feature.booking.model.TicketCodeDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
@@ -59,6 +60,16 @@ internal class BookingApiService(
             client.get("bookings/$ref") {
                 phone?.let { parameter("phone", it) }
             }
+        }
+
+    /**
+     * `getBookingTicket` (M5-B6): the booking's boarding QR. Ownership as for [bookingByRef]: the signed-in customer's
+     * token, which the client adds. 409 `TICKET_NOT_AVAILABLE` when the booking has none (not confirmed, past, called
+     * off); 404 as for an unknown reference.
+     */
+    suspend fun ticket(ref: String): AppResult<TicketCodeDto> =
+        callApi {
+            client.get("bookings/$ref/ticket")
         }
 
     /**

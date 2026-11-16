@@ -17,6 +17,7 @@ import eg.bahr.core.network.install.InstallRegistrar
 import eg.bahr.deeplink.DeepLinkParser
 import eg.bahr.feature.auth.di.AuthConfig
 import eg.bahr.feature.auth.di.authModule
+import eg.bahr.feature.booking.di.BookingSessionCleanup
 import eg.bahr.feature.booking.di.bookingModule
 import eg.bahr.feature.home.di.homeModule
 import eg.bahr.feature.host.di.hostModule
@@ -157,9 +158,11 @@ fun initKoin(
 /**
  * After [initKoin] (M3-M5): reads the push permission once and starts this install's registration (`registerDevice`),
  * which runs for the life of the process on [scope]: now, on each sign-in and sign-out, and whenever the token changes.
- * Also starts the signed-in account's language following the app's (M3-M21), on the same scope.
+ * Also starts the signed-in account's language following the app's (M3-M21), on the same scope, and the boarding codes
+ * kept for offline use being forgotten on sign-out (M5-M4).
  */
 fun Koin.startInstallRegistration(scope: CoroutineScope) {
+    get<BookingSessionCleanup>().start(scope)
     getOrNull<PushChannel>()?.refresh()
     get<InstallRegistrar>().start(scope)
     // The store's own flow, not AppLanguageState's: that one starts at the default before the store is read, and an

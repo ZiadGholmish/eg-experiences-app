@@ -11,9 +11,11 @@ import eg.bahr.core.datastore.PreferencesActiveHoldStore
 import eg.bahr.core.datastore.PreferencesDeviceIdStore
 import eg.bahr.core.datastore.PreferencesPushPromptStore
 import eg.bahr.core.datastore.PreferencesRecentSearchesStore
+import eg.bahr.core.datastore.PreferencesTicketCodeStore
 import eg.bahr.core.datastore.PreferencesWaitlistJoinsStore
 import eg.bahr.core.datastore.PushPromptStore
 import eg.bahr.core.datastore.RecentSearchesStore
+import eg.bahr.core.datastore.TicketCodeStore
 import eg.bahr.core.datastore.WaitlistJoinsStore
 import eg.bahr.core.datastore.secureHostSessionStore
 import eg.bahr.core.datastore.secureInstallSecretStore
@@ -31,6 +33,8 @@ val dataStoreModule =
         single<ActiveHoldStore> { PreferencesActiveHoldStore(get()) }
         single<RecentSearchesStore> { PreferencesRecentSearchesStore(get()) }
         single<WaitlistJoinsStore> { PreferencesWaitlistJoinsStore(get()) }
+        // The boarding codes the ticket has shown, for the bus with no signal (M5-M4).
+        single<TicketCodeStore> { PreferencesTicketCodeStore(get()) }
         // The sign-in (M3-M0): secure storage per platform; and the per-install `X-Device-Id`.
         single<SessionStore> { secureSessionStore(get()) }
         // Host mode's sign-in (M5-M1): an item of its own in the same secure storage, never the traveller's.

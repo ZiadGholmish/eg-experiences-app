@@ -290,3 +290,16 @@ internal data class PaymentActionDto(
     val type: String,
     val url: String? = null,
 )
+
+/**
+ * openapi `TicketCode` (`getBookingTicket`, M5-B6): the booking's boarding QR. [qrPayload] is drawn as it is (byte
+ * mode) and opaque to the app; [ref] is shown as text under it. [validFrom] / [validUntil] bound the departure's Cairo
+ * day (ISO-8601 with the Cairo offset): a code kept for offline use is shown only until [validUntil].
+ */
+@Serializable
+internal data class TicketCodeDto(
+    val qrPayload: String,
+    val ref: String,
+    val validFrom: String,
+    val validUntil: String,
+)
