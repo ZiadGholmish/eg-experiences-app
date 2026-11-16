@@ -76,6 +76,9 @@ object ApiErrorReasons {
     /** CONFLICT (since M5-B2): a host broadcast reaches nobody; nothing was sent or recorded. */
     const val NO_RECIPIENTS = "NO_RECIPIENTS"
 
+    /** CONFLICT (since M5-B6): `undoBoarding` on another day than the departure's (Cairo); not worth retrying. */
+    const val BOARDING_UNDO_CLOSED = "BOARDING_UNDO_CLOSED"
+
     /**
      * CONFLICT (since M5-B3 for a manual booking): the `Idempotency-Key` was used for another request; nothing was
      * recorded by this one. Never retry with this key.

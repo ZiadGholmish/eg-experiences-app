@@ -7,6 +7,8 @@ import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.auth.HostSession
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.feature.hostworkspace.model.BoardRequest
+import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
@@ -82,6 +84,36 @@ internal interface HostWorkspaceRepository {
         departureId: String,
         bookingId: String,
     ): AppResult<HostDepartureDto>
+
+    /**
+     * One scan (M5-B6): [scan] is a scanned code or a typed reference. Never retried here: the caller sends the same
+     * [idempotencyKey] again only when the host asks, and a new one for every new scan.
+     */
+    suspend fun board(
+        departureId: String,
+        idempotencyKey: String,
+        scan: BoardingScan,
+    ): AppResult<BoardingDto>
+
+    /** Undoes a mistaken boarding (the departure's day only). */
+    suspend fun undoBoarding(
+        departureId: String,
+        ref: String,
+    ): AppResult<Unit>
+}
+
+/** What the host gave the scanner: a QR code's text as read, or a reference typed by hand. */
+internal sealed interface BoardingScan {
+    data class Code(
+        val payload: String,
+    ) : BoardingScan {
+        // The code is a ticket: never in a log line.
+        override fun toString(): String = "Code(…)"
+    }
+
+    data class Typed(
+        val ref: String,
+    ) : BoardingScan
 }
 
 internal class DefaultHostWorkspaceRepository(
@@ -169,6 +201,25 @@ internal class DefaultHostWorkspaceRepository(
         departureId: String,
         bookingId: String,
     ): AppResult<HostDepartureDto> = api.markPaid(departureId, bookingId)
+
+    override suspend fun board(
+        departureId: String,
+        idempotencyKey: String,
+        scan: BoardingScan,
+    ): AppResult<BoardingDto> =
+        api.board(
+            departureId,
+            idempotencyKey,
+            when (scan) {
+                is BoardingScan.Code -> BoardRequest(qrPayload = scan.payload)
+                is BoardingScan.Typed -> BoardRequest(ref = scan.ref)
+            },
+        )
+
+    override suspend fun undoBoarding(
+        departureId: String,
+        ref: String,
+    ): AppResult<Unit> = api.undoBoarding(departureId, ref)
 
     private fun HostTokensDto.toTokens(): AuthTokens? =
         refreshToken?.let { AuthTokens(accessToken, accessTokenExpiresAt, it, refreshTokenExpiresAt) }

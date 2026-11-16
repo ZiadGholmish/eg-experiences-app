@@ -427,6 +427,15 @@ object BahrSize {
     /** The gap between two cells of the seat bar (HANDOFF §7: 3px). */
     val seatBarGap = 3.dp
 
+    /**
+     * Host mode's ticket scanner (M5-M5; the handoff has no scanner): the square window the QR code is aimed into, its
+     * four corner marks ([scanFrameCorner] long, [scanFrameStroke] thick) and the dim around it. Sized so a phone held
+     * at arm's length fills it with a ticket on another phone.
+     */
+    val scanFrame = 248.dp
+    val scanFrameCorner = 32.dp
+    val scanFrameStroke = 4.dp
+
     /** The logo tile in Home's app bar (HANDOFF Home: 34px, `small` radius, the `sailing` icon on primary). */
     val logoTile = 34.dp
 

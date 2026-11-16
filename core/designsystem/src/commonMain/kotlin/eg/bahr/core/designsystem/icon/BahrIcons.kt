@@ -56,6 +56,10 @@ import eg.bahr.core.designsystem.generated.resources.ic_event_upcoming
 import eg.bahr.core.designsystem.generated.resources.ic_event_upcoming_filled
 import eg.bahr.core.designsystem.generated.resources.ic_favorite
 import eg.bahr.core.designsystem.generated.resources.ic_favorite_filled
+import eg.bahr.core.designsystem.generated.resources.ic_flashlight_off
+import eg.bahr.core.designsystem.generated.resources.ic_flashlight_off_filled
+import eg.bahr.core.designsystem.generated.resources.ic_flashlight_on
+import eg.bahr.core.designsystem.generated.resources.ic_flashlight_on_filled
 import eg.bahr.core.designsystem.generated.resources.ic_flutter_dash
 import eg.bahr.core.designsystem.generated.resources.ic_format_list_bulleted
 import eg.bahr.core.designsystem.generated.resources.ic_groups
@@ -69,6 +73,8 @@ import eg.bahr.core.designsystem.generated.resources.ic_how_to_reg_filled
 import eg.bahr.core.designsystem.generated.resources.ic_info
 import eg.bahr.core.designsystem.generated.resources.ic_info_filled
 import eg.bahr.core.designsystem.generated.resources.ic_ios_share
+import eg.bahr.core.designsystem.generated.resources.ic_keyboard
+import eg.bahr.core.designsystem.generated.resources.ic_keyboard_filled
 import eg.bahr.core.designsystem.generated.resources.ic_local_cafe
 import eg.bahr.core.designsystem.generated.resources.ic_local_cafe_filled
 import eg.bahr.core.designsystem.generated.resources.ic_location_on
@@ -85,6 +91,8 @@ import eg.bahr.core.designsystem.generated.resources.ic_mark_email_read_filled
 import eg.bahr.core.designsystem.generated.resources.ic_mark_email_unread
 import eg.bahr.core.designsystem.generated.resources.ic_mark_email_unread_filled
 import eg.bahr.core.designsystem.generated.resources.ic_more_vert
+import eg.bahr.core.designsystem.generated.resources.ic_no_photography
+import eg.bahr.core.designsystem.generated.resources.ic_no_photography_filled
 import eg.bahr.core.designsystem.generated.resources.ic_notifications
 import eg.bahr.core.designsystem.generated.resources.ic_notifications_active
 import eg.bahr.core.designsystem.generated.resources.ic_notifications_active_filled
@@ -103,6 +111,7 @@ import eg.bahr.core.designsystem.generated.resources.ic_pin_drop
 import eg.bahr.core.designsystem.generated.resources.ic_pin_drop_filled
 import eg.bahr.core.designsystem.generated.resources.ic_play_arrow
 import eg.bahr.core.designsystem.generated.resources.ic_play_arrow_filled
+import eg.bahr.core.designsystem.generated.resources.ic_qr_code_scanner
 import eg.bahr.core.designsystem.generated.resources.ic_rate_review
 import eg.bahr.core.designsystem.generated.resources.ic_rate_review_filled
 import eg.bahr.core.designsystem.generated.resources.ic_remove
@@ -130,6 +139,7 @@ import eg.bahr.core.designsystem.generated.resources.ic_timer
 import eg.bahr.core.designsystem.generated.resources.ic_timer_filled
 import eg.bahr.core.designsystem.generated.resources.ic_translate
 import eg.bahr.core.designsystem.generated.resources.ic_travel_explore
+import eg.bahr.core.designsystem.generated.resources.ic_undo
 import eg.bahr.core.designsystem.generated.resources.ic_verified
 import eg.bahr.core.designsystem.generated.resources.ic_verified_filled
 import eg.bahr.core.designsystem.generated.resources.ic_visibility
@@ -277,6 +287,16 @@ enum class BahrIcons(
     /** The full-screen viewer's video controls and a video's badge in a gallery (MV-M3). Never mirrored (Google's own). */
     PlayArrow(Res.drawable.ic_play_arrow, Res.drawable.ic_play_arrow_filled),
     Pause(Res.drawable.ic_pause, Res.drawable.ic_pause_filled),
+
+    /** Host mode's ticket scanner (M5-M5): the action, the torch, typing a reference, the camera refused. */
+    QrCodeScanner(Res.drawable.ic_qr_code_scanner, Res.drawable.ic_qr_code_scanner),
+    FlashlightOn(Res.drawable.ic_flashlight_on, Res.drawable.ic_flashlight_on_filled),
+    FlashlightOff(Res.drawable.ic_flashlight_off, Res.drawable.ic_flashlight_off_filled),
+    Keyboard(Res.drawable.ic_keyboard, Res.drawable.ic_keyboard_filled),
+    NoPhotography(Res.drawable.ic_no_photography, Res.drawable.ic_no_photography_filled),
+
+    /** Undoing a mistaken boarding (M5-M5). Directional upstream (auto-mirrored): its arrow points back in RTL. */
+    Undo(Res.drawable.ic_undo, Res.drawable.ic_undo),
     ;
 
     /** FILL 0, the prototype's default (`class="ms"`). */

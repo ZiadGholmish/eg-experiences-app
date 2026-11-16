@@ -74,6 +74,12 @@
 		</dict>
 	</dict>
 
+	<!-- Host mode's ticket scanner (M5-M5): the system prompt's reason, asked when a host opens "Scan tickets". Both
+	     languages in one line until the app has InfoPlist.strings (the prompt follows the system language, not the
+	     app's, without them). Without this key iOS ends the app the moment the camera is touched. -->
+	<key>NSCameraUsageDescription</key>
+	<string>بحر بيستخدم الكاميرا عشان يمسح تذاكر المسافرين في وضع المضيف. Bahr uses the camera to scan travellers’ tickets in host mode.</string>
+
 	<key>CFBundleDisplayName</key>
 	<string>$(DISPLAY_NAME)</string>
 

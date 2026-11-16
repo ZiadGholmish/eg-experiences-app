@@ -3,6 +3,9 @@ package eg.bahr.feature.hostworkspace.data
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.feature.hostworkspace.model.BoardedBookingDto
+import eg.bahr.feature.hostworkspace.model.BoardedTripDto
+import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
 import eg.bahr.feature.hostworkspace.model.HostBroadcastDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
@@ -33,6 +36,8 @@ internal class FakeHostWorkspaceRepository(
         ManualBooking,
     ) -> AppResult<HostDepartureDto> = { _, _, _ -> AppResult.Success(sampleDeparture()) },
     var markPaid: (String, String) -> AppResult<HostDepartureDto> = { _, _ -> AppResult.Success(sampleDeparture()) },
+    var board: (String, String, BoardingScan) -> AppResult<BoardingDto> = { _, _, _ -> AppResult.Success(sampleBoarding()) },
+    var undoBoarding: (String, String) -> AppResult<Unit> = { _, _ -> AppResult.Success(Unit) },
 ) : HostWorkspaceRepository {
     val sessionFlow = MutableStateFlow(initial)
     override val session: StateFlow<SessionState> get() = sessionFlow
@@ -45,6 +50,10 @@ internal class FakeHostWorkspaceRepository(
     /** (key, booking) of every manual booking sent. */
     val manualBookings = mutableListOf<Pair<String, ManualBooking>>()
     val markedPaid = mutableListOf<String>()
+
+    /** (key, scan) of every scan sent. */
+    val boardings = mutableListOf<Pair<String, BoardingScan>>()
+    val undone = mutableListOf<String>()
     var signOuts = 0
 
     override suspend fun loadSession(): SessionState = sessionFlow.value
@@ -108,6 +117,23 @@ internal class FakeHostWorkspaceRepository(
     ): AppResult<HostDepartureDto> {
         markedPaid += bookingId
         return markPaid.invoke(departureId, bookingId)
+    }
+
+    override suspend fun board(
+        departureId: String,
+        idempotencyKey: String,
+        scan: BoardingScan,
+    ): AppResult<BoardingDto> {
+        boardings += idempotencyKey to scan
+        return board.invoke(departureId, idempotencyKey, scan)
+    }
+
+    override suspend fun undoBoarding(
+        departureId: String,
+        ref: String,
+    ): AppResult<Unit> {
+        undone += ref
+        return undoBoarding.invoke(departureId, ref)
     }
 }
 
@@ -211,3 +237,23 @@ internal fun sampleDeparture(
     bookings = bookings,
     broadcast = broadcast,
 )
+
+internal fun sampleBoardedBooking(paid: Boolean = true) =
+    BoardedBookingDto(
+        ref = "BAHR-7K2M9QXA",
+        name = "ندى حسن",
+        partySize = 2,
+        paid = paid,
+        date = "2026-11-21",
+        trip = BoardedTripDto(slug = "burullus-dawn-boat", title = "الفجر على بحيرة البرلس"),
+    )
+
+internal fun sampleBoarding(
+    result: String = BoardingDto.BOARDED,
+    reason: String? = null,
+    paid: Boolean = true,
+) = if (result == BoardingDto.BOARDED || result == BoardingDto.ALREADY_BOARDED) {
+    BoardingDto(result = result, booking = sampleBoardedBooking(paid), boardedAt = "2026-11-21T05:12:40+02:00")
+} else {
+    BoardingDto(result = result, reason = reason)
+}

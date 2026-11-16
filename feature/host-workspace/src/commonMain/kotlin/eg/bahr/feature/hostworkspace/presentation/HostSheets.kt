@@ -105,7 +105,7 @@ import org.jetbrains.compose.resources.stringResource
  * screen ([inSheet]) or as the sheet's inside for the screenshot tests, which cannot draw a second window.
  */
 @Composable
-private fun HostSheet(
+internal fun HostSheet(
     inSheet: Boolean,
     props: BahrBottomSheet.Props,
     content: @Composable ColumnScope.() -> Unit,

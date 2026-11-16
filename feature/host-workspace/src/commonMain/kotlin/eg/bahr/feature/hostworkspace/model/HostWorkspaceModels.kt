@@ -115,6 +115,10 @@ internal data class HostDepartureDto(
     val collected: HostMoneyDto,
     val bookings: List<HostTravellerDto>,
     val broadcast: HostBroadcastDto? = null,
+    /** Since M5-B6: how many of [bookings] are boarded. Null from a server before it (the count is then not shown). */
+    val bookingsBoarded: Int? = null,
+    /** Since M5-B6: the seats (people) of the boarded bookings, out of [seatsBooked]; the server's count, never the app's. */
+    val seatsBoarded: Int? = null,
 )
 
 @Serializable
@@ -144,6 +148,8 @@ internal data class HostTravellerDto(
     val paid: Boolean,
     val source: String,
     val bookedAt: String,
+    /** Since M5-B6: when the host marked it boarded; null until then, again after an undo, and from an older server. */
+    val boardedAt: String? = null,
 ) {
     val manual: Boolean get() = source == SOURCE_MANUAL
 
@@ -182,6 +188,53 @@ internal data class ManualBookingRequest(
     val partySize: Int,
     val paid: Boolean,
     val locale: String,
+)
+
+/**
+ * `boardTraveller`'s body (M5-B6): exactly one of [qrPayload] (the scanned code's text, as read) and [ref] (typed by
+ * hand). The other stays null, and the app's `Json` (`explicitNulls = false`) leaves it out of the body.
+ */
+@Serializable
+internal data class BoardRequest(
+    val qrPayload: String? = null,
+    val ref: String? = null,
+)
+
+/** openapi `Boarding`: a scan's result. [booking] and [boardedAt] only with BOARDED / ALREADY_BOARDED. */
+@Serializable
+internal data class BoardingDto(
+    val result: String,
+    val booking: BoardedBookingDto? = null,
+    val boardedAt: String? = null,
+    val reason: String? = null,
+) {
+    companion object {
+        const val BOARDED = "BOARDED"
+        const val ALREADY_BOARDED = "ALREADY_BOARDED"
+        const val WRONG_DEPARTURE = "WRONG_DEPARTURE"
+        const val NOT_VALID = "NOT_VALID"
+
+        const val REASON_UNREADABLE = "UNREADABLE"
+        const val REASON_REVOKED = "REVOKED"
+        const val REASON_NOT_TODAY = "NOT_TODAY"
+    }
+}
+
+/** openapi `BoardedBooking`: who boarded, as the manifest shows them (never the phone). */
+@Serializable
+internal data class BoardedBookingDto(
+    val ref: String,
+    val name: String,
+    val partySize: Int,
+    val paid: Boolean,
+    val date: String,
+    val trip: BoardedTripDto,
+)
+
+@Serializable
+internal data class BoardedTripDto(
+    val slug: String,
+    val title: String,
 )
 
 /** openapi `HostDepartureStatus`. */

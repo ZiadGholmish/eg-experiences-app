@@ -48,6 +48,8 @@ ICONS=(
   sort
   # MV-M3: the full-screen viewer's video controls.
   play_arrow pause
+  # M5-M5: host mode's ticket scanner (the action, the torch, typing a reference, undo, no camera).
+  qr_code_scanner flashlight_on flashlight_off keyboard undo no_photography
 )
 
 TMP="$(mktemp -d)"
