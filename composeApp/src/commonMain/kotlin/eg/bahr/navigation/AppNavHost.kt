@@ -189,6 +189,11 @@ fun AppNavHost(
         LaunchedEffect(pendingHold, pastSplash) {
             if (pastSplash) inbox.takeHold()?.let(navController::navigateToHoldByRef)
         }
+        // A tapped booking push (M6-M1: cancelled, changed, a host's message): its details, read again by reference.
+        val pendingBooking by inbox.pendingBooking.collectAsStateWithLifecycle()
+        LaunchedEffect(pendingBooking, pastSplash) {
+            if (pastSplash) inbox.takeBooking()?.let(navController::navigateToBookingByRef)
+        }
     }
 
     // Shared elements (M4-M6): a Home chip or row title morphs into the page it opens.

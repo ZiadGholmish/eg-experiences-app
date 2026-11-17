@@ -338,7 +338,8 @@ private fun BookingStatus.badge(): Pair<StringResource?, BahrBadge.Tone> =
         BookingStatus.PaymentPending -> Res.string.mytrips_status_paying to BahrBadge.Tone.Secondary
         BookingStatus.Confirmed -> Res.string.mytrips_status_confirmed to BahrBadge.Tone.Success
         BookingStatus.Completed -> Res.string.mytrips_status_completed to BahrBadge.Tone.Primary
-        BookingStatus.Cancelled -> Res.string.mytrips_status_cancelled to BahrBadge.Tone.Quaternary
+        // The error tone (M6-M1, user 2026-11-17): a cancelled booking must stand out from "Done" and a review's tags.
+        BookingStatus.Cancelled -> Res.string.mytrips_status_cancelled to BahrBadge.Tone.Error
         BookingStatus.Expired -> Res.string.mytrips_status_expired to BahrBadge.Tone.Quaternary
         BookingStatus.Other -> null to BahrBadge.Tone.Primary
     }

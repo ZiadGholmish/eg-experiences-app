@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertTextEquals
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -53,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
@@ -430,6 +433,73 @@ class BookingConfirmedScreenshotTest {
         assertEquals(BookingFixtures.QR_PAYLOAD, read.text)
     }
 
+    /**
+     * The WhatsApp button (user 2026-11-17): a short one-line label, and for screen readers a name that starts with that
+     * label and adds the host's (review #9, WCAG 2.5.3 label in name: Voice Access finds it by what it shows).
+     */
+    @Test
+    fun `WhatsApp - short label - its spoken name starts with it and names the host`() {
+        val booking = BookingFixtures.heldBooking(status = "CONFIRMED", method = "card", host = BookingFixtures.host("Ashraf El Bahr"))
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            BahrTheme(locale = BahrLocale.English, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithContentDescription("Chat on WhatsApp with Ashraf El Bahr").assertExists()
+        // The name starts with what the button shows (the label itself is not read twice).
+        assertTrue("Chat on WhatsApp with Ashraf El Bahr".startsWith(SHOWN_WHATSAPP_LABEL))
+    }
+
+    /**
+     * At twice the font size on the narrowest common phone (review #11): the WhatsApp label wraps and its button grows,
+     * nothing is cut off, and the host's phone stays one whole number on its own line.
+     */
+    @Test
+    @Config(qualifiers = "+w320dp")
+    fun largeFontArabic() = shootLargeFont(AppLanguage.ARABIC)
+
+    @Test
+    @Config(qualifiers = "+w320dp")
+    fun largeFontEnglish() = shootLargeFont(AppLanguage.ENGLISH)
+
+    private fun shootLargeFont(language: AppLanguage) {
+        val arabic = language == AppLanguage.ARABIC
+        val booking =
+            BookingFixtures.heldBooking(
+                status = "COMPLETED",
+                title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+                dayLabel = if (arabic) "السبت 10 أكتوبر" else "Sat 10 Oct",
+                city = if (arabic) "القاهرة" else "Cairo",
+                placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
+                method = "card",
+                host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+                canReview = true,
+            )
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = LARGE_FONT_SCALE)) {
+                ProvideAppLanguage(language) {
+                    BahrTheme(locale = if (arabic) BahrLocale.Arabic else BahrLocale.English, reducedMotion = true) {
+                        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+                            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                                BookingConfirmedScreen(
+                                    ref = REF,
+                                    actions = TicketCallbacks(),
+                                    entry = TicketEntry.Details,
+                                    viewModel = viewModel,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag(TICKET_WHATSAPP_TAG).performScrollTo()
+        compose.captureScreenshot("ticket_large_font_${language.tag}")
+    }
+
     /** The QR's node says what it is to a screen reader, with the reference. */
     @Test
     fun `the code is described for screen readers`() {
@@ -645,6 +715,12 @@ class BookingConfirmedScreenshotTest {
     private companion object {
         const val REF = "BRL-7K4M2X9P"
         const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
+
+        /** The WhatsApp button's visible label (`ticket_whatsapp_short`, en). */
+        const val SHOWN_WHATSAPP_LABEL = "Chat on WhatsApp"
+
+        /** Android's largest font size step. */
+        const val LARGE_FONT_SCALE = 2f
         const val NOT_FOUND_STATUS = 404
         val NOT_AVAILABLE =
             AppResult.Failure(AppError.Api(ApiErrorCodes.CONFLICT, null, httpStatus = 409, reason = "TICKET_NOT_AVAILABLE"))

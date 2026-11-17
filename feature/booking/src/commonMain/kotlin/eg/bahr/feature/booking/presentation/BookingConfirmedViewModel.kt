@@ -4,14 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.data.NO_TICKET_CODES
+import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,6 +30,10 @@ internal data class BookingConfirmedUiState(
     val error: AppError? = null,
     /** The ticket's boarding QR (M5-M4). Shown without [booking] too: kept on the phone, with the booking not reachable. */
     val boarding: BoardingCode = BoardingCode.None,
+    /** Cancelling it (M6-M1): the server's quote for a confirmed booking, else nothing. */
+    val cancelOffer: CancelOffer = CancelOffer.None,
+    /** The confirm sheet, while open. */
+    val cancelSheet: CancelSheet? = null,
 )
 
 /** The boarding QR's part of the ticket (M5-M4, openapi `getBookingTicket`). */
@@ -50,9 +59,27 @@ internal sealed interface BoardingCode {
     ) : BoardingCode
 }
 
+/**
+ * The booking's ticket and details. Since M6-M1 also the traveller's own cancel (`cancelBooking`, M6-B10):
+ *
+ * - A confirmed booking's quote is read with it ([CancelOffer]); a quote that cannot be read shows nothing and never
+ *   touches the ticket.
+ * - **One `Idempotency-Key` per opening of the confirm sheet**, sent again on every retry of that opening; a clear "no"
+ *   (CONFLICT, 4xx) records nothing, and IDEMPOTENCY_KEY_REUSED (the key named another booking) takes a new one.
+ * - **No clear answer** (no signal, a server error): the booking is read again. Cancelled → shown as done; otherwise the
+ *   sheet says it could not tell and "Try again" sends the same key (the server answers a done cancel with 200 again).
+ * - Done: the booking the server answers (with its `cancellation`) replaces the one shown, and the boarding code kept on
+ *   the phone is forgotten after any read of it still on its way is stopped, so it cannot be saved again.
+ */
 internal class BookingConfirmedViewModel(
     private val ref: String,
     private val repository: BookingRepository,
+    /**
+     * Whether this page offers the cancel: the booking's details do, the page straight after paying does not, so it does
+     * not read the (rate-limited) quote there either (M6-M1 review #4).
+     */
+    private val offersCancel: Boolean = true,
+    private val newKey: () -> String = ::newCancelKey,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(BookingConfirmedUiState())
     val uiState: StateFlow<BookingConfirmedUiState> = _uiState.asStateFlow()
@@ -62,35 +89,42 @@ internal class BookingConfirmedViewModel(
     }
 
     private var refreshJob: Job? = null
+    private var quoteJob: Job? = null
+    private var cancelJob: Job? = null
+
+    /** The key of the cancel the sheet now open would send; null with the sheet closed. */
+    private var cancelKey: String? = null
 
     fun load() {
         refreshJob?.cancel()
         _uiState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
-            coroutineScope {
-                // Asked alongside the booking, not after it: at the bus, on a weak signal, every round trip shows.
-                val ticket = async { repository.ticket(ref) }
-                when (val result = repository.bookingByRef(ref)) {
-                    is AppResult.Success -> {
-                        val boarding = boardingFor(result.data, ticket, shown = null)
-                        _uiState.update { it.copy(isLoading = false, booking = result.data, boarding = boarding) }
-                    }
+        refreshJob =
+            viewModelScope.launch {
+                coroutineScope {
+                    // Asked alongside the booking, not after it: at the bus, on a weak signal, every round trip shows.
+                    val ticket = async { repository.ticket(ref) }
+                    when (val result = repository.bookingByRef(ref)) {
+                        is AppResult.Success -> {
+                            val boarding = boardingFor(result.data, ticket, shown = null)
+                            _uiState.update { it.copy(isLoading = false, booking = result.data, boarding = boarding) }
+                            loadQuote(result.data)
+                        }
 
-                    is AppResult.Failure -> {
-                        ticket.cancel()
-                        // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
-                        val saved = if (result.error.isOffline) repository.savedTicket(ref) else null
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = result.error,
-                                boarding = saved?.let { code -> BoardingCode.Shown(code, saved = true) } ?: BoardingCode.None,
-                            )
+                        is AppResult.Failure -> {
+                            ticket.cancel()
+                            // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
+                            val saved = if (result.error.isOffline) repository.savedTicket(ref) else null
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    error = result.error,
+                                    boarding = saved?.let { code -> BoardingCode.Shown(code, saved = true) } ?: BoardingCode.None,
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
     }
 
     /**
@@ -120,6 +154,7 @@ internal class BookingConfirmedViewModel(
                         is AppResult.Success -> {
                             val boarding = boardingFor(result.data, early, shown = _uiState.value.boarding as? BoardingCode.Shown)
                             _uiState.update { it.copy(booking = result.data, boarding = boarding) }
+                            loadQuote(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -132,6 +167,193 @@ internal class BookingConfirmedViewModel(
                     }
                 }
             }
+    }
+
+    // ---------- cancelling (M6-M1) ----------
+
+    /** "Cancel booking": the sheet opens on the quote shown, with a new key, and reads the quote again. */
+    fun openCancel() {
+        val state = _uiState.value
+        val quote = (state.cancelOffer as? CancelOffer.Quoted)?.quote ?: return
+        if (!quote.cancellable || state.cancelSheet != null) return
+        cancelKey = newKey()
+        _uiState.update { it.copy(cancelSheet = CancelSheet(quote = quote)) }
+        checkQuote()
+    }
+
+    /** The sheet's "Keep booking", Back, a swipe: closed unless a cancel is on its way. */
+    fun dismissCancel() {
+        val sheet = _uiState.value.cancelSheet ?: return
+        if (sheet.sending) return
+        cancelKey = null
+        quoteJob?.cancel()
+        _uiState.update { it.copy(cancelSheet = null) }
+        // After "couldn't tell" or a "no", the booking and its quote as they are now (the button may be gone).
+        if (sheet.problem == CancelProblem.Unclear || sheet.problem is CancelProblem.Refused) refresh()
+    }
+
+    /**
+     * The sheet's confirm: the cancel with this opening's key; after a failed quote read, that read again. After "couldn't
+     * tell", the quote is read again first, with the key kept (M6-M1 review #5): cancelled meanwhile is done; a quote that
+     * changed (the free-cancellation deadline passed) is shown to confirm again; the same quote sends the same cancel.
+     */
+    fun confirmCancel() {
+        val sheet = _uiState.value.cancelSheet ?: return
+        if (sheet.problem is CancelProblem.QuoteFailed && !sheet.checking) {
+            updateSheet { it.copy(checking = true, problem = null) }
+            checkQuote()
+            return
+        }
+        val key = cancelKey ?: return
+        if (!sheet.canConfirm) return
+        if (sheet.problem == CancelProblem.Unclear) {
+            updateSheet { it.copy(checking = true) }
+            quoteJob?.cancel()
+            quoteJob =
+                viewModelScope.launch {
+                    when (val result = repository.cancellationQuote(ref)) {
+                        is AppResult.Success -> {
+                            val fresh = result.data
+                            when {
+                                fresh.status == STATUS_CANCELLED || !fresh.cancellable -> applyQuote(fresh)
+                                fresh.tier != sheet.quote.tier || fresh.suggestedRefund != sheet.quote.suggestedRefund -> applyQuote(fresh)
+                                else -> {
+                                    updateSheet { it.copy(checking = false) }
+                                    send(key)
+                                }
+                            }
+                        }
+                        // Still no answer: still "couldn't tell", the same key for the next try.
+                        is AppResult.Failure -> updateSheet { it.copy(checking = false, problem = CancelProblem.Unclear) }
+                    }
+                }
+            return
+        }
+        send(key)
+    }
+
+    private fun send(key: String) {
+        updateSheet { it.copy(sending = true, problem = null) }
+        cancelJob =
+            viewModelScope.launch {
+                when (val result = repository.cancel(ref, key)) {
+                    is AppResult.Success -> cancelled(result.data)
+                    is AppResult.Failure -> cancelFailed(result.error)
+                }
+            }
+    }
+
+    /** The open sheet's quote, read again (opening, "Try again" after it failed). */
+    private fun checkQuote() {
+        quoteJob?.cancel()
+        quoteJob =
+            viewModelScope.launch {
+                when (val result = repository.cancellationQuote(ref)) {
+                    is AppResult.Success -> applyQuote(result.data)
+                    is AppResult.Failure -> updateSheet { it.copy(checking = false, problem = CancelProblem.QuoteFailed(result.error)) }
+                }
+            }
+    }
+
+    /**
+     * A fresh quote in the open sheet. Cancelled meanwhile (staff, another phone, or a cancel whose answer was lost) is
+     * shown as done from the booking, not as "can't be cancelled" (M6-M1 review #3); otherwise the sheet takes it, saying
+     * why not when the server says no.
+     */
+    private suspend fun applyQuote(quote: BookingCancellationQuoteDto) {
+        if (quote.status == STATUS_CANCELLED) {
+            when (val booking = repository.bookingByRef(ref)) {
+                is AppResult.Success -> cancelled(booking.data)
+                is AppResult.Failure -> {
+                    // The booking says it best; with no answer, close and read the page again.
+                    cancelKey = null
+                    _uiState.update { it.copy(cancelSheet = null, cancelOffer = CancelOffer.None) }
+                    refresh()
+                }
+            }
+            return
+        }
+        _uiState.update { state ->
+            state.copy(
+                cancelOffer = CancelOffer.Quoted(quote),
+                cancelSheet =
+                    state.cancelSheet?.copy(
+                        quote = quote,
+                        checking = false,
+                        problem = if (quote.cancellable) null else CancelProblem.Refused(quote.reason),
+                    ),
+            )
+        }
+    }
+
+    private suspend fun cancelFailed(error: AppError) {
+        val api = error as? AppError.Api
+        when {
+            error.cancelOutcomeUnclear() -> {
+                // It may have gone through: the booking says. Still "sending" meanwhile, so the sheet stays and stays locked.
+                when (val reread = repository.bookingByRef(ref)) {
+                    is AppResult.Success ->
+                        if (reread.data.ticketState == TicketState.Cancelled) {
+                            cancelled(reread.data)
+                        } else {
+                            updateSheet { it.copy(sending = false, problem = CancelProblem.Unclear) }
+                        }
+                    is AppResult.Failure -> updateSheet { it.copy(sending = false, problem = CancelProblem.Unclear) }
+                }
+            }
+            api?.code == ApiErrorCodes.CONFLICT && api.reason in CANCEL_REFUSALS -> {
+                // Nothing changed, and trying again will not help: say why, and show the booking and its quote as they are.
+                cancelKey = null
+                updateSheet { it.copy(sending = false, problem = CancelProblem.Refused(api.reason)) }
+                refresh()
+            }
+            api?.reason == ApiErrorReasons.IDEMPOTENCY_KEY_REUSED -> {
+                // The key named another booking: nothing happened to this one. A new key for the next try.
+                cancelKey = newKey()
+                updateSheet { it.copy(sending = false, problem = CancelProblem.Failed(error)) }
+            }
+            else -> updateSheet { it.copy(sending = false, problem = CancelProblem.Failed(error)) }
+        }
+    }
+
+    /**
+     * Done: [booking] (the server's answer, or the re-read that found it cancelled) replaces the ticket. Reads still on
+     * their way are stopped **and waited for** first (M6-M1 review #1): a code read that already had its answer has then
+     * finished saving it, so the forget, an edit queued after that save, removes it; one that had not is stopped before
+     * it saves. The job running this is not waited for (it would wait on itself).
+     */
+    private suspend fun cancelled(booking: BookingDto) {
+        val self = currentCoroutineContext()[Job]
+        listOfNotNull(refreshJob, quoteJob).filter { it !== self }.forEach { it.cancelAndJoin() }
+        cancelKey = null
+        repository.forgetTicket(ref)
+        _uiState.update {
+            it.copy(booking = booking, boarding = BoardingCode.None, cancelOffer = CancelOffer.None, cancelSheet = null)
+        }
+    }
+
+    /**
+     * The quote for [booking]: asked for only for a confirmed one (no other can be cancelled by its traveller); for any
+     * other, none. A failed read shows nothing, and keeps a quote already shown.
+     */
+    private fun loadQuote(booking: BookingDto) {
+        if (!offersCancel || booking.ticketState != TicketState.Confirmed) {
+            quoteJob?.cancel()
+            _uiState.update { it.copy(cancelOffer = CancelOffer.None) }
+            return
+        }
+        // The open sheet reads its own; this one would only race it.
+        if (_uiState.value.cancelSheet != null) return
+        quoteJob?.cancel()
+        quoteJob =
+            viewModelScope.launch {
+                val result = repository.cancellationQuote(ref)
+                if (result is AppResult.Success) _uiState.update { it.copy(cancelOffer = CancelOffer.Quoted(result.data)) }
+            }
+    }
+
+    private fun updateSheet(change: (CancelSheet) -> CancelSheet) {
+        _uiState.update { state -> state.cancelSheet?.let { state.copy(cancelSheet = change(it)) } ?: state }
     }
 
     /** "Try again" under a code that could not be read: only the code is read again, the ticket stays. */
@@ -190,3 +412,6 @@ internal class BookingConfirmedViewModel(
     private val AppError.isOffline: Boolean
         get() = this == AppError.Network || this == AppError.Timeout
 }
+
+/** openapi `BookingCancellationQuote.status` for a booking already cancelled. */
+private const val STATUS_CANCELLED = "CANCELLED"

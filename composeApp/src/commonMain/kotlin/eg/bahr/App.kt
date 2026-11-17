@@ -53,8 +53,12 @@ fun App(appVersion: String) {
     val pendingLink by AppDeepLinkInbox.pending.collectAsStateWithLifecycle()
     // And so does a tapped hold reminder (M3-M7).
     val pendingHold by AppDeepLinkInbox.pendingHold.collectAsStateWithLifecycle()
+    // And a tapped booking push (M6-M1).
+    val pendingBooking by AppDeepLinkInbox.pendingBooking.collectAsStateWithLifecycle()
     // Synchronous, so a keyed SideEffect (Compose 1.12) rather than a coroutine (Compose audit L9).
-    SideEffect(pendingLink, pendingHold) { if (pendingLink != null || pendingHold != null) tabs.select(AppTab.Home) }
+    SideEffect(pendingLink, pendingHold, pendingBooking) {
+        if (pendingLink != null || pendingHold != null || pendingBooking != null) tabs.select(AppTab.Home)
+    }
 
     // A language switch rebuilds every tab's NavHost at its root: the tab state hears of each language, so a stack
     // reported in an earlier one counts as on its root (MV-M8, AppTabsState.onLanguage).

@@ -315,8 +315,12 @@
     <string name="ticket_value_comma">%1$s, %2$s</string>
     <string name="ticket_value_dot">%1$s · %2$s</string>
     <string name="ticket_where_to_stand">Where to stand</string>
-    <string name="ticket_whatsapp_host">Message %1$s on WhatsApp</string>
-    <string name="ticket_whatsapp_host_unnamed">Message the host on WhatsApp</string>
+    <string name="ticket_whatsapp_host">Chat on WhatsApp with %1$s</string>
+    <string name="ticket_whatsapp_host_unnamed">Chat on WhatsApp with the host</string>
+    <!-- The WhatsApp button's short label (user 2026-11-17: one line); the sentences above are its spoken name, which
+         starts with this label (WCAG 2.5.3, label in name: Voice Access finds it by what it shows).
+         WhatsApp's brand terms: never use "WhatsApp" as a verb, so not "WhatsApp the host". -->
+    <string name="ticket_whatsapp_short">Chat on WhatsApp</string>
     <string name="ticket_screenshot_note">Screenshot this — there is no signal for part of the drive.</string>
     <!-- MV-M13: opens the phone's calendar with the trip filled in; the argument is the trip's date ("Sat 10 Oct"). -->
     <string name="ticket_add_to_calendar">Add %1$s to calendar</string>
@@ -335,6 +339,28 @@
     <string name="ticket_qr_none_completed">No boarding code: this trip has already run.</string>
     <string name="ticket_qr_none_expired">No boarding code: the booking was never paid.</string>
     <string name="ticket_qr_none_unpaid">Your boarding code shows here once the booking is paid.</string>
+    <!-- M6-M1: the traveller cancels their own booking (cancelBooking, M6-B10). Money and dates are the server's. -->
+    <string name="ticket_cancel_action">Cancel booking</string>
+    <string name="ticket_cancel_free_until">Free cancellation until %1$s.</string>
+    <string name="ticket_cancel_free_ended">Free cancellation ended %1$s. Cancelling now gives no refund.</string>
+    <string name="ticket_cancel_reason_started">The trip has started, so this booking can’t be cancelled any more.</string>
+    <string name="ticket_cancel_reason_not_cancellable">This booking can’t be cancelled in the app.</string>
+    <string name="cancel_sheet_title">Cancel this booking?</string>
+    <string name="cancel_sheet_body">Your seats go back on sale and your boarding code stops working. This can’t be undone.</string>
+    <string name="cancel_sheet_refund">You get back</string>
+    <string name="cancel_sheet_refund_how">Once it’s cancelled, this page shows when to expect your money.</string>
+    <string name="cancel_sheet_confirm">Cancel booking</string>
+    <string name="cancel_sheet_keep">Keep booking</string>
+    <string name="cancel_sheet_unclear">We couldn’t tell whether it was cancelled. Try again: it won’t be cancelled twice.</string>
+    <string name="ticket_note_cancelled_by_you">You cancelled this booking. It has no seat on the bus.</string>
+    <string name="ticket_row_refund">Refund</string>
+    <string name="ticket_refund_none">No refund for this cancellation.</string>
+    <string name="ticket_refund_on_way_by">On its way. Expect it by %1$s.</string>
+    <string name="ticket_refund_on_way">On its way.</string>
+    <string name="ticket_refund_staff">Our team will send it back and tell you when to expect it.</string>
+    <string name="ticket_refund_done">Refunded.</string>
+    <string name="ticket_refund_done_by">Refunded. It should show by %1$s.</string>
+    <string name="ticket_refund_failed">The refund hit a problem. Our team is on it and will be in touch.</string>
     <string name="booking_payer_vf_number">Vodafone Cash number</string>
     <string name="booking_payer_card_name">Name on card</string>
     <string name="booking_payer_card_note">You enter your card on the secure payment page.</string>

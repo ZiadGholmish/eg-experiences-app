@@ -261,6 +261,17 @@ fun NavController.navigateToBookingByRef(ref: String) = navigateToBookingDetails
 /**
  * A booking's details (MV-M6): a My trips row's booking, on top of the list, so Back returns to it with its scroll.
  * The same ticket as after paying, read by [ref], with a way to the trip's page; "Rate your trip" when the booking may
- * be reviewed (its own `canReview`, MV-M13). Single-top, so a double tap does not stack it twice.
+ * be reviewed (its own `canReview`, MV-M13).
+ *
+ * The same booking's details already on top (a double tap, the same push again) are not stacked twice. Another booking's
+ * always get a new entry (M6-M1 review): `launchSingleTop` would hand booking B the entry of booking A on top, with A's
+ * view model and scroll, since single-top matches the destination, not its reference.
  */
-fun NavController.navigateToBookingDetails(ref: String) = navigate(BookingConfirmedRoute(ref, details = true)) { launchSingleTop = true }
+fun NavController.navigateToBookingDetails(ref: String) {
+    val top = currentBackStackEntry
+    if (top?.destination?.hasRoute<BookingConfirmedRoute>() == true) {
+        val shown = top.toRoute<BookingConfirmedRoute>()
+        if (shown.details && shown.ref == ref) return
+    }
+    navigate(BookingConfirmedRoute(ref, details = true))
+}

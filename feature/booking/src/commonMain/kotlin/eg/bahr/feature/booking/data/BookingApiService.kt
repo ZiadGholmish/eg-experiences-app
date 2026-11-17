@@ -3,9 +3,11 @@ package eg.bahr.feature.booking.data
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.auth.withInstallSecret
 import eg.bahr.core.network.callApi
+import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingTripDto
+import eg.bahr.feature.booking.model.CancelMyBookingRequest
 import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
@@ -14,6 +16,7 @@ import eg.bahr.feature.booking.model.TicketCodeDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -73,6 +76,32 @@ internal class BookingApiService(
         }
 
     /**
+     * `getBookingCancellationQuote` (M6-B10): whether the booking can be cancelled now and what that gives back. Changes
+     * nothing. Ownership as for [bookingByRef]; the details send the account's token alone.
+     */
+    suspend fun cancellationQuote(ref: String): AppResult<BookingCancellationQuoteDto> =
+        callApi {
+            client.get("bookings/$ref/cancellation-quote")
+        }
+
+    /**
+     * `cancelBooking` (M6-B10): the traveller cancels their paid booking; answers the booking with its `cancellation`, also
+     * on a retry and for a booking already cancelled. [idempotencyKey] is one per cancel the traveller confirms, the same
+     * on every retry of it. [phone] is a guest's proof of ownership, in the body (never the URL); with none, no body.
+     */
+    suspend fun cancel(
+        ref: String,
+        idempotencyKey: String,
+        phone: String? = null,
+    ): AppResult<BookingDto> =
+        callApi {
+            client.post("bookings/$ref/cancel") {
+                header(IDEMPOTENCY_KEY, idempotencyKey)
+                phone?.let { setBody(CancelMyBookingRequest(phone = it)) }
+            }
+        }
+
+    /**
      * `getBooking` as the held-seats screen reads it: the fresh `holdExpiresAt` + `serverNow` the
      * countdown re-syncs from, and the trip summary. [phone] proves a guest's ownership; Ktor encodes
      * its `+` as `%2B` (a bare `+` in a query decodes as a space).
@@ -106,4 +135,8 @@ internal class BookingApiService(
         callApi {
             client.post("bookings/$ref/payments") { setBody(request) }
         }
+
+    private companion object {
+        const val IDEMPOTENCY_KEY = "Idempotency-Key"
+    }
 }

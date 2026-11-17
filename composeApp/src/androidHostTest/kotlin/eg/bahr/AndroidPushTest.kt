@@ -52,6 +52,7 @@ class AndroidPushTest {
     fun drainInbox() {
         AppDeepLinkInbox.dispatch(parser, Opened())
         AppDeepLinkInbox.takeHold()
+        AppDeepLinkInbox.takeBooking()
     }
 
     @Test
@@ -99,6 +100,22 @@ class AndroidPushTest {
     fun `a ref on another push type is not a hold to open`() {
         assertFalse(AndroidPush.openFromExtras(Intent().putExtra(PUSH_TYPE, "broadcast").putExtra(PUSH_REF, "BRL-7K4M2X9P")))
         assertNull(AppDeepLinkInbox.pendingHold.value)
+    }
+
+    @Test
+    fun `a tapped booking push opens that booking's details by reference - not its web ticket link - M6-M1`() {
+        listOf("booking_cancelled", "booking_changed", "host_message").forEach { type ->
+            val tap =
+                Intent(Intent.ACTION_MAIN)
+                    .putExtra(PUSH_TYPE, type)
+                    .putExtra(PUSH_LINK, "https://$HOST/b/BRL-7K4M2X9P")
+                    .putExtra(PUSH_REF, "BRL-7K4M2X9P")
+
+            assertTrue(AndroidPush.openFromExtras(tap))
+
+            assertEquals("BRL-7K4M2X9P", AppDeepLinkInbox.takeBooking(), type)
+            assertNull(AppDeepLinkInbox.pending.value, type)
+        }
     }
 
     private companion object {

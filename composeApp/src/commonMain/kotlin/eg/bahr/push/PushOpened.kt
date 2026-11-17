@@ -7,8 +7,9 @@ import eg.bahr.feature.booking.di.HoldReminder
  * A tap on one of our pushes (M3-M5), from Android's notification intent or iOS's notification delegate, with the
  * push's string data (openapi `registerDevice`, "Push payload"): its `link` opens like any App Link / Universal Link,
  * in the Home tab; a `waitlist_seat_opened` push also says a place opened on the date, once the page has checked it is
- * still open; a hold reminder ([ref], M3-M7) opens that hold's seats. A push without a `link` (a broadcast that points
- * nowhere) just opens the app.
+ * still open; a hold reminder ([ref], M3-M7) opens that hold's seats; a booking's push (cancelled, changed, a host's
+ * message: [BOOKING_PUSH_TYPES], M6-M1) opens that booking's details by [ref]. A push without a `link` (a broadcast that
+ * points nowhere) just opens the app.
  */
 internal fun openPush(
     link: String?,
@@ -21,12 +22,32 @@ internal fun openPush(
         AppDeepLinkInbox.offerHold(ref)
         return
     }
+    // Its `link` is the web ticket (`/b/{ref}`), which is no app link: the details read the booking by its reference.
+    if (type in BOOKING_PUSH_TYPES && !ref.isNullOrBlank()) {
+        AppDeepLinkInbox.offerBooking(ref)
+        return
+    }
     if (link.isNullOrBlank()) return
     AppDeepLinkInbox.offer(link, placeOpened = type == TYPE_SEAT_OPENED)
 }
 
 /** openapi `registerDevice`'s push `type` for "a place opened". */
 internal const val TYPE_SEAT_OPENED = "waitlist_seat_opened"
+
+/**
+ * openapi `registerDevice`'s push types that carry a booking's `ref` and say "open `getBooking`": a booking cancelled
+ * (by staff or with its date) and a booking changed (M6-B3), and a host's message to the date's travellers (M5-B2).
+ */
+internal val BOOKING_PUSH_TYPES = setOf("booking_cancelled", "booking_changed", "host_message")
+
+/**
+ * The push's `ref` when its [type] is one a tap opens by reference (a hold reminder, a booking's push); null otherwise,
+ * so a reference on any other push is never passed on. Android keeps it on the tap's intent with this.
+ */
+internal fun refToOpen(
+    type: String?,
+    ref: String?,
+): String? = ref?.takeIf { type == HoldReminder.TYPE || type in BOOKING_PUSH_TYPES }
 
 /** The push data keys a tap reads (openapi `registerDevice`, "Push payload"). */
 internal const val PUSH_LINK = "link"

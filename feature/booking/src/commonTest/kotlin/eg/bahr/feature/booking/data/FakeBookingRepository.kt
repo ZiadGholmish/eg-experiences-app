@@ -2,9 +2,12 @@ package eg.bahr.feature.booking.data
 
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.datastore.StoredTicketCode
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.model.BookingCalendarDto
+import eg.bahr.feature.booking.model.BookingCancellationDto
+import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDeparturePlaceDto
 import eg.bahr.feature.booking.model.BookingDto
@@ -21,6 +24,7 @@ import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
 /**
  * Hand-written fake: each call answers from a lambda the test sets, and every hold request and
@@ -38,7 +42,15 @@ internal class FakeBookingRepository(
     var ticket: suspend (ref: String) -> AppResult<TicketCodeDto> = { AppResult.Success(BookingFixtures.ticketCode()) },
     /** The code kept on the phone: none by default. */
     var savedTicket: suspend (ref: String) -> TicketCodeDto? = { null },
+    /** The cancellation quote (M6-M1): not served by default, so a ticket shows no cancel unless a test asks. */
+    var cancellationQuote: suspend (ref: String) -> AppResult<BookingCancellationQuoteDto> = { unset() },
+    var cancel: suspend (ref: String, key: String) -> AppResult<BookingDto> = { _, _ -> unset() },
     signedIn: Boolean = true,
+    /**
+     * A store the codes go through as in [DefaultBookingRepository] (M6-M1 review #1): a code read saves into it, a
+     * forget removes from it. None by default.
+     */
+    private val store: RecordingTicketCodes? = null,
 ) : BookingRepository {
     /** Signed in by default: most checkout tests are about what happens once paying is allowed. */
     override val session = MutableStateFlow<SessionState>(if (signedIn) SIGNED_IN else SessionState.SignedOut)
@@ -55,7 +67,12 @@ internal class FakeBookingRepository(
 
     override suspend fun ticket(ref: String): AppResult<TicketCodeDto> {
         ticketReads += ref
-        return ticket.invoke(ref)
+        val result = ticket.invoke(ref)
+        if (store != null && result is AppResult.Success) {
+            val code = result.data
+            store.save(StoredTicketCode(code.ref, code.qrPayload, code.validFrom, code.validUntil), Instant.DISTANT_PAST)
+        }
+        return result
     }
 
     override suspend fun savedTicket(ref: String): TicketCodeDto? {
@@ -65,6 +82,24 @@ internal class FakeBookingRepository(
 
     override suspend fun forgetTicket(ref: String) {
         forgottenTickets += ref
+        store?.remove(ref)
+    }
+
+    /** Every quote read by reference, and every cancel as `ref to key`, in order. */
+    val quoteReads = mutableListOf<String>()
+    val cancels = mutableListOf<Pair<String, String>>()
+
+    override suspend fun cancellationQuote(ref: String): AppResult<BookingCancellationQuoteDto> {
+        quoteReads += ref
+        return cancellationQuote.invoke(ref)
+    }
+
+    override suspend fun cancel(
+        ref: String,
+        idempotencyKey: String,
+    ): AppResult<BookingDto> {
+        cancels += ref to idempotencyKey
+        return cancel.invoke(ref, idempotencyKey)
     }
 
     override suspend fun startPayment(
@@ -246,6 +281,40 @@ internal object BookingFixtures {
             validFrom = "2026-11-21T00:00:00+02:00",
             validUntil = "2026-11-22T00:00:00+02:00",
         )
+
+    /**
+     * openapi `BookingCancellationQuote` (M6-B10; the contract has no example, so field for field from the schema): the
+     * fixture's paid 900 EGP booking, all of it back until 72 hours before its 05:00 departure on 10 Oct (Cairo).
+     */
+    fun quote(
+        cancellable: Boolean = true,
+        tier: String = "FULL",
+        suggested: Long = 900,
+        reason: String? = null,
+    ) = BookingCancellationQuoteDto(
+        ref = "BRL-7K4M2X9P",
+        status = "CONFIRMED",
+        tier = tier,
+        paid = MoneyDto(amount = 900, currencyCode = "EGP"),
+        suggestedRefund = MoneyDto(amount = suggested, currencyCode = "EGP"),
+        fullRefundUntil = "2026-10-07T05:00:00+03:00",
+        cancellable = cancellable,
+        reason = reason,
+    )
+
+    /** openapi `BookingCancellation` (M6-B10, from the schema): cancelled by its traveller, the refund as given. */
+    fun cancellation(
+        refund: Long = 900,
+        refundStatus: String? = "REQUESTED",
+        expectedBy: String? = "2026-10-15T00:00:00+03:00",
+        initiator: String = "CUSTOMER",
+    ) = BookingCancellationDto(
+        cancelledAt = "2026-10-05T12:00:00+03:00",
+        initiator = initiator,
+        refund = MoneyDto(amount = refund, currencyCode = "EGP"),
+        refundStatus = refundStatus,
+        expectedBy = expectedBy,
+    )
 
     /** openapi `Booking.host` as the local api sends it (seeded host). */
     fun host(name: String = "أشرف البحر") = BookingHostDto(name = name, phone = "+201065124477", whatsappUrl = "https://wa.me/201065124477")

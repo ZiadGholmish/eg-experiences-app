@@ -90,4 +90,16 @@ object ApiErrorReasons {
 
     /** CONFLICT (since M5-B3): `markManualBookingPaid` on a manual booking no longer CONFIRMED. */
     const val BOOKING_NOT_CONFIRMED = "BOOKING_NOT_CONFIRMED"
+
+    /**
+     * CONFLICT (since M6-B5b; the traveller's own cancel since M6-B10): the departure has started (its Cairo date and
+     * time), so the booking is not cancelled. Never worth retrying.
+     */
+    const val DEPARTURE_STARTED = "DEPARTURE_STARTED"
+
+    /**
+     * CONFLICT (since M6-B7; `cancelBooking` since M6-B10): the booking's status allows no cancellation by its traveller
+     * (not paid in the app, a payment under way, expired, completed, entered by its host, its date called off).
+     */
+    const val BOOKING_NOT_CANCELLABLE = "BOOKING_NOT_CANCELLABLE"
 }

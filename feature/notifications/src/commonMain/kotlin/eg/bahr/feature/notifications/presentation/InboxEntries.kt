@@ -146,15 +146,16 @@ internal fun LoadedNotification.toItem(edits: InboxEdits): InboxEntry.Item {
 }
 
 /**
- * The page a tap opens. Decisions (M3-M6, see the step report): a hold, and a cancelled or refunded booking, open
- * nothing, since the booking page the app has says "Booking confirmed" (and the hold screen needs the deadline and
- * total a target does not carry; no `hold_expiring` is sent yet); an unknown kind opens nothing (openapi).
+ * The page a tap opens. A hold opens nothing (the hold screen needs the deadline and total a target does not carry; no
+ * `hold_expiring` is sent yet); an unknown kind opens nothing (openapi). A cancelled, refunded or changed booking opens
+ * its details (M6-M1): since MV-M5 that page tells the booking as it is now (cancelled, called off), where in M3-M6 it
+ * could only say "Booking confirmed".
  */
 private fun NotificationDto.targetFor(kind: AlertKind): AlertTarget? =
     when (target.kind) {
         "trip_date" -> target.tripSlug?.let { AlertTarget.Trip(it, date = target.date, placeOpened = kind == AlertKind.SeatOpened) }
         "trip" -> AlertTarget.Trip(target.tripSlug ?: target.id)
-        "booking" -> AlertTarget.Booking(target.id).takeUnless { kind == AlertKind.BookingCancelled || kind == AlertKind.BookingRefund }
+        "booking" -> AlertTarget.Booking(target.id)
         "hold" -> null
         "review" -> AlertTarget.Review(target.id)
         else -> null

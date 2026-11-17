@@ -298,6 +298,8 @@ internal object IosTabs {
         scope.launch { AppDeepLinkInbox.pending.filterNotNull().collect { state.select(AppTab.Home) } }
         // As does a tapped hold reminder (M3-M7).
         scope.launch { AppDeepLinkInbox.pendingHold.filterNotNull().collect { state.select(AppTab.Home) } }
+        // And a tapped booking push (M6-M1): its details open in Home's stack.
+        scope.launch { AppDeepLinkInbox.pendingBooking.filterNotNull().collect { state.select(AppTab.Home) } }
     }
 
     /**

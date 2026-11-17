@@ -39,8 +39,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import eg.bahr.core.designsystem.theme.BahrElevation
 import eg.bahr.core.designsystem.theme.BahrMotion
@@ -119,6 +122,10 @@ fun BahrPrimaryButton(
     trailing: String? = null,
     enabled: Boolean = true,
     loading: Boolean = false,
+    /** The label's style: `titleMedium` (a screen's one big step); a button among smaller ones may pass theirs. */
+    textStyle: TextStyle = MaterialTheme.typography.titleMedium,
+    /** Said instead of [text] by screen readers when the short label leaves something out (whom it messages, say). */
+    contentDescription: String? = null,
 ) {
     val appearance = primaryButtonAppearance(enabled, loading)
     val src = remember { MutableInteractionSource() }
@@ -150,6 +157,7 @@ fun BahrPrimaryButton(
             // While loading, `clickable` reports the button as disabled; without a state a screen reader
             // would say the same as for an invalid form. This says it is busy (M0-M2 review R2-1).
             .then(if (appearance.showsProgress) Modifier.semantics { stateDescription = busy } else Modifier)
+            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
             .padding(horizontal = BahrSpacing.xl),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm, Alignment.CenterHorizontally),
@@ -165,7 +173,13 @@ fun BahrPrimaryButton(
         } else if (leadingIcon != null) {
             Icon(leadingIcon, null, tint = fg, modifier = Modifier.size(PRIMARY_BUTTON_ICON.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleMedium, color = fg)
+        // No maxLines: at a large font scale the label wraps and the button grows (its height is a minimum), never clips.
+        Text(
+            text,
+            style = textStyle,
+            color = fg,
+            modifier = if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier,
+        )
         if (trailing != null) {
             Text(trailing, style = MaterialTheme.typography.labelLarge, color = fg.copy(alpha = TRAILING_ALPHA))
         }

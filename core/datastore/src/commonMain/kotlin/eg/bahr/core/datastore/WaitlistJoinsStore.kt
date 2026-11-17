@@ -15,7 +15,8 @@ import kotlinx.serialization.json.Json
  * A sold-out date this device put an email on the waiting list of (PLAN M4-M5; an email since M4-M13,
  * a phone before), so the trip page can
  * say "On the waiting list" after a restart instead of offering the form again. The backend has no
- * anonymous "my waiting lists" read; once the user is identified by OTP, M6-M1 lists the server's.
+ * anonymous "my waiting lists" read. Signed in, My trips lists the server's (`listMyWaitlist`), which since M3-B1
+ * includes the joins this device made signed out (attached at sign-in by `X-Device-Id`), so it adds none from here.
  *
  * Primitives only, as the server sent or the user typed them: [date] is the departure's ISO date
  * (`2026-10-24`, a Cairo calendar date) and [joinedAt] an ISO-8601 instant. The feature parses them.
