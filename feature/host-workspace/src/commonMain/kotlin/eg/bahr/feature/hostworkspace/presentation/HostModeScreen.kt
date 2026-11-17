@@ -45,6 +45,7 @@ import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLoadingView
 import eg.bahr.core.designsystem.components.BahrNavigationBar
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.lifecycle.RefreshesOnReturn
@@ -86,6 +87,7 @@ import eg.bahr.core.localization.generated.resources.host_suspended_body
 import eg.bahr.core.localization.generated.resources.host_suspended_title
 import eg.bahr.core.localization.generated.resources.host_tab_departures
 import eg.bahr.core.localization.generated.resources.tab_profile
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.auth.SessionState
@@ -184,12 +186,17 @@ internal fun HostHomeContent(
         is HostAccess.Failed ->
             Column(Modifier.fillMaxSize().background(surface).windowInsetsPadding(WindowInsets.statusBars)) {
                 HomeHeader(name = null, onExit = actions.onExit)
-                BahrErrorView(
-                    message = access.error.localizedMessage(),
-                    retryLabel = stringResource(Res.string.action_retry),
-                    onRetry = if (access.error.isRetryable) actions.onRetry else null,
-                    modifier = Modifier.weight(1f),
-                )
+                // M6-M4: the host's access could not be read for want of a network.
+                if (access.error.isOffline) {
+                    BahrNoConnectionView(onRetry = actions.onRetry, modifier = Modifier.weight(1f))
+                } else {
+                    BahrErrorView(
+                        message = access.error.localizedMessage(),
+                        retryLabel = stringResource(Res.string.action_retry),
+                        onRetry = if (access.error.isRetryable) actions.onRetry else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         is HostAccess.Ready ->
             Column(Modifier.fillMaxSize().background(surface)) {
@@ -281,6 +288,7 @@ private fun DeparturesPane(
 ) {
     when (departures) {
         HostDepartures.Loading -> BahrLoadingView(modifier)
+        is HostDepartures.Failed if departures.error.isOffline -> BahrNoConnectionView(onRetry = actions.onRetry, modifier = modifier)
         is HostDepartures.Failed ->
             BahrErrorView(
                 message = departures.error.localizedMessage(),

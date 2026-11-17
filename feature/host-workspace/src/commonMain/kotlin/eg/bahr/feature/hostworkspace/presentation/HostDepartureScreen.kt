@@ -41,6 +41,7 @@ import eg.bahr.core.designsystem.components.BahrBadge
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLoadingView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.icon.BahrIcons
@@ -85,6 +86,7 @@ import eg.bahr.core.localization.generated.resources.host_suspended_body
 import eg.bahr.core.localization.generated.resources.host_suspended_title
 import eg.bahr.core.localization.generated.resources.host_trip_line
 import eg.bahr.core.localization.generated.resources.host_trip_line_return
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
@@ -217,6 +219,9 @@ internal fun HostDepartureContent(
                     stringResource(Res.string.host_suspended_body),
                     Modifier.weight(1f),
                 )
+            // M6-M4: the manifest could not be read for want of a network.
+            is ManifestLoad.Failed if load.error.isOffline ->
+                BahrNoConnectionView(onRetry = actions.onRetry, modifier = Modifier.weight(1f))
             is ManifestLoad.Failed ->
                 BahrErrorView(
                     message = load.error.localizedMessage(),

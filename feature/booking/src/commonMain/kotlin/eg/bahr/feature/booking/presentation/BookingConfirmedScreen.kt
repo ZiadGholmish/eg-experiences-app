@@ -52,6 +52,7 @@ import eg.bahr.core.designsystem.components.BahrBackButton
 import eg.bahr.core.designsystem.components.BahrBadge
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLottie
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.components.BahrSkeletonBlock
@@ -115,6 +116,7 @@ import eg.bahr.core.localization.generated.resources.ticket_whatsapp_host
 import eg.bahr.core.localization.generated.resources.ticket_whatsapp_host_unnamed
 import eg.bahr.core.localization.generated.resources.ticket_where_to_stand
 import eg.bahr.core.localization.generated.resources.trips_title
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.ApiErrorCodes
@@ -181,6 +183,11 @@ internal fun BookingConfirmedScreen(
                     modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = BahrSpacing.gutter),
                 )
                 val error = state.error
+                if (error?.isOffline == true) {
+                    // M6-M4: no network and no ticket kept on the device.
+                    BahrNoConnectionView(onRetry = viewModel::load, modifier = Modifier.weight(1f))
+                    return@Column
+                }
                 BahrErrorView(
                     // Not found (an unknown reference, or a booking of another account) says so; anything else as usual.
                     message =

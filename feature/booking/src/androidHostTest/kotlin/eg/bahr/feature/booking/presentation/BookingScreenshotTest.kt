@@ -18,6 +18,7 @@ import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.BookingFixtures.SLUG
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
@@ -126,6 +127,24 @@ class BookingScreenshotTest {
 
     @Test
     fun loadingDarkEnglish() = snapLoading(AppLanguage.ENGLISH, BahrThemeName.Dark)
+
+    /** M6-M4: the trip could not be read for want of a network: the traveller over "Try again", the Hold bar disabled. */
+    @Test
+    fun offlineArabic() = snapOffline(AppLanguage.ARABIC)
+
+    @Test
+    fun offlineEnglish() = snapOffline(AppLanguage.ENGLISH)
+
+    private fun snapOffline(language: AppLanguage) {
+        reduceSystemMotion()
+        val repo =
+            FakeBookingRepository(
+                tripBySlug = { AppResult.Failure(AppError.Network) },
+                departuresFor = { AppResult.Failure(AppError.Network) },
+            )
+        show(language, BookingViewModel(SLUG, "dep-2", repo, FakeActiveHoldStore()))
+        capture("booking_offline", language)
+    }
 
     private fun snapLoading(
         language: AppLanguage,

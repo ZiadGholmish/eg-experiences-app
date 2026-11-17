@@ -4,6 +4,8 @@ Lottie animations in files/lottie/ (read 2026-10-23; details in the burlus repo,
                  https://lottiefiles.com/free-animation/notification-bell-E16rrncEmK
   sailboat.json  "Sailing boat" by Victor Winnhed (https://lottiefiles.com/victorw)
                  https://lottiefiles.com/free-animation/sailing-boat-bjjirdgrMU
+  no_connection.json  "Journey 404 animation" by Ala Chokri (https://lottiefiles.com/jgdjbzldro), read 2026-11-17
+                 https://lottiefiles.com/free-animation/journey-404-animation-sLenJRuIjP
 
 Both are modified (derivative works): recoloured to the Bahr palette, fills and strokes renamed to colour
 roles, minified. They are distributed under the same licence, copied below from

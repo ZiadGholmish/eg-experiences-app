@@ -39,6 +39,7 @@ import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.home.data.FakeTripRepository
 import eg.bahr.feature.home.data.TripFixtures.facets
 import eg.bahr.feature.home.data.TripFixtures.page
@@ -176,11 +177,14 @@ class TripListScreenshotTest {
         }
 
     @Test
-    fun errorWithHeader() =
+    fun errorWithHeader() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         snapEach("trip_list_header_error", header = { HeaderStandIn(it) }, settle = true) {
             listTrips =
                 { AppResult.Failure(AppError.Network) }
         }
+    }
 
     @Composable
     private fun HeaderStandIn(gap: Modifier) {
@@ -190,7 +194,11 @@ class TripListScreenshotTest {
     }
 
     @Test
-    fun error() = snapEach("trip_list_error", settle = true) { listTrips = { AppResult.Failure(AppError.Network) } }
+    fun error() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
+        snapEach("trip_list_error", settle = true) { listTrips = { AppResult.Failure(AppError.Network) } }
+    }
 
     @Test
     fun empty() = snapEach("trip_list_empty") { listTrips = { page(emptyList()) } }
@@ -328,11 +336,27 @@ class TripListScreenshotTest {
 
     // Home answered but the list failed: the list's error is the screen, as before.
     @Test
-    fun homeError() =
-        snapEach("home_error", settle = true) {
+    fun homeError() = homeOffline("home_error")
+
+    /**
+     * M6-M4: a phone on its side: the traveller, the two lines and "Try again" do not fit under Home's bar, so the
+     * state scrolls (BahrNoConnectionScrollTest scrolls to the button); the shot is how it opens.
+     */
+    @Test
+    @Config(qualifiers = "en-w640dp-h360dp-xhdpi")
+    fun homeErrorLandscape() = homeOffline("home_error_landscape", AppLanguage.ENGLISH)
+
+    private fun homeOffline(
+        prefix: String,
+        vararg languages: AppLanguage = AppLanguage.entries.toTypedArray(),
+    ) {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
+        snapEach(prefix, *languages, settle = true) {
             listTrips = { AppResult.Failure(AppError.Network) }
             home = { AppResult.Success(home(arabic = false)) }
         }
+    }
 
     /**
      * The seeded Home's trailing `note` (M4-M7), scrolled to: the footer under the last card, as in the

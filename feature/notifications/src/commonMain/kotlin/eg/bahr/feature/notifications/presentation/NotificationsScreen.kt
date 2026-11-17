@@ -36,8 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,9 +47,11 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
 import androidx.paging.compose.itemKey
+import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BahrBottomSheet
+import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLottie
-import eg.bahr.core.designsystem.components.BahrPrimaryButton
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.components.BahrSkeletonCircle
 import eg.bahr.core.designsystem.components.BahrSkeletonLine
@@ -75,8 +75,6 @@ import eg.bahr.core.localization.generated.resources.alerts_delete_title
 import eg.bahr.core.localization.generated.resources.alerts_earlier
 import eg.bahr.core.localization.generated.resources.alerts_empty_body
 import eg.bahr.core.localization.generated.resources.alerts_empty_title
-import eg.bahr.core.localization.generated.resources.alerts_error_body
-import eg.bahr.core.localization.generated.resources.alerts_error_title
 import eg.bahr.core.localization.generated.resources.alerts_mark_all_read
 import eg.bahr.core.localization.generated.resources.alerts_more
 import eg.bahr.core.localization.generated.resources.alerts_time_days
@@ -85,7 +83,11 @@ import eg.bahr.core.localization.generated.resources.alerts_time_minutes
 import eg.bahr.core.localization.generated.resources.alerts_time_now
 import eg.bahr.core.localization.generated.resources.alerts_title
 import eg.bahr.core.localization.generated.resources.alerts_today
+import eg.bahr.core.localization.isOffline
+import eg.bahr.core.localization.isRetryable
+import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.feature.notifications.data.InboxLoadException
 import eg.bahr.feature.notifications.data.inboxOwner
 import eg.bahr.feature.notifications.presentation.components.NotificationRow
 import eg.bahr.feature.notifications.presentation.components.NotificationRowActions
@@ -182,6 +184,9 @@ internal fun NotificationsContent(
     actions: NotificationsActions,
 ) {
     val refresh = items.loadState.refresh
+    // M6-M4: why the first page failed. "No connection" only for a network failure; a 500 or a refused secret says
+    // what it is (before M6-M4 every failure read "Your connection looks weak").
+    val loadError = (refresh as? LoadState.Error)?.error?.let { (it as? InboxLoadException)?.error ?: AppError.Unknown(it.message) }
     val owner = state.session.inboxOwner
     // Rows count only under their own inbox (M3-M23, the M3-M0 rule): after a sign-in or sign-out the session can
     // name the new inbox a frame before the list lets go of the previous one's rows.
@@ -205,7 +210,8 @@ internal fun NotificationsContent(
                     hasItems -> InboxShown.List
                     // The previous inbox's rows, still held: the new one is on its way.
                     listOwner != null || refresh is LoadState.Loading -> InboxShown.Loading
-                    refresh is LoadState.Error -> InboxShown.Error
+                    loadError?.isOffline == true -> InboxShown.Offline
+                    loadError != null -> InboxShown.Error
                     else -> InboxShown.Empty
                 }
             // A cross-fade between them (M3-M22): the last row deleted fades out while the empty state fades in, as
@@ -224,26 +230,18 @@ internal fun NotificationsContent(
                         InboxShown.Unknown -> Unit
                         InboxShown.List -> if (shown.keepsListDrawn) InboxList(items, state.now, actions)
                         InboxShown.Loading -> InboxSkeleton()
-                        InboxShown.Error ->
+                        InboxShown.Offline -> Centred { BahrNoConnectionView(onRetry = actions.onRetry) }
+                        InboxShown.Error -> {
+                            // Held while the cross-fade leaves it, when the error itself may be gone.
+                            val error = loadError ?: AppError.Unknown(null)
                             Centred {
-                                StateMessage(
-                                    art = {
-                                        StateDisc(
-                                            BahrIcons.CloudOff,
-                                            MaterialTheme.colorScheme.errorContainer,
-                                            MaterialTheme.colorScheme.onErrorContainer,
-                                        )
-                                    },
-                                    title = stringResource(Res.string.alerts_error_title),
-                                    body = stringResource(Res.string.alerts_error_body),
-                                ) {
-                                    BahrPrimaryButton(
-                                        text = stringResource(Res.string.action_retry),
-                                        onClick = actions.onRetry,
-                                        modifier = Modifier.fillMaxWidth().padding(top = BahrSpacing.md),
-                                    )
-                                }
+                                BahrErrorView(
+                                    message = error.localizedMessage(),
+                                    retryLabel = stringResource(Res.string.action_retry),
+                                    onRetry = if (error.isRetryable) actions.onRetry else null,
+                                )
                             }
+                        }
                         InboxShown.Empty -> Centred { EmptyState() }
                     }
                 }
@@ -384,6 +382,9 @@ private enum class InboxShown {
     Unknown,
     List,
     Loading,
+
+    /** M6-M4: the first page failed for want of a network. */
+    Offline,
     Error,
     Empty,
     ;
@@ -535,25 +536,6 @@ private fun StateMessage(
             textAlign = TextAlign.Center,
         )
         action()
-    }
-}
-
-/** The still states' art: a 72dp tinted disc with an icon. */
-@Composable
-private fun StateDisc(
-    icon: BahrIcons,
-    disc: Color,
-    tint: Color,
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier =
-            Modifier
-                .size(BahrSize.stateDisc)
-                .clip(BahrTheme.shapes.full)
-                .background(disc),
-    ) {
-        Icon(icon.outlined(), contentDescription = null, tint = tint, modifier = Modifier.size(BahrSize.iconState))
     }
 }
 

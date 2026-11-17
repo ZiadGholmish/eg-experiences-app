@@ -79,7 +79,8 @@ class BahrLottieScreenshotTest {
         progress: Float? = null,
     ) {
         compose.setContent { Sample(language, theme, progress) }
-        compose.waitUntilLottiesDraw(count = BahrLottie.Animation.entries.size)
+        // M6-M4's no-connection traveller has its own sheet (BahrNoConnectionScreenshotTest): this one is full.
+        compose.waitUntilLottiesDraw(count = BahrLottie.Animation.entries.count { it != BahrLottie.Animation.NoConnection })
         compose.captureScreenshot("${prefix}_${language.tag}")
     }
 

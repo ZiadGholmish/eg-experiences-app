@@ -37,6 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrFormField
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.components.BahrSkeletonBlock
@@ -63,6 +64,7 @@ import eg.bahr.core.localization.generated.resources.edit_saving
 import eg.bahr.core.localization.generated.resources.profile_personal_info
 import eg.bahr.core.localization.generated.resources.provider_apple
 import eg.bahr.core.localization.generated.resources.provider_google
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.localization.mobileDigitsCounter
@@ -121,6 +123,8 @@ internal fun EditPersonalInfoContent(
         TopBar(actions.onBack)
         when {
             state.loading -> FormSkeleton(Modifier.weight(1f))
+            // M6-M4: the form could not be read for want of a network.
+            state.loadError?.isOffline == true -> BahrNoConnectionView(onRetry = actions.onRetry, modifier = Modifier.weight(1f))
             state.loadError != null ->
                 Box(Modifier.weight(1f)) {
                     BahrErrorView(

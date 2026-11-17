@@ -38,6 +38,7 @@ import eg.bahr.core.catalog.presentation.heartTap
 import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.bahrTween
 import eg.bahr.core.localization.generated.resources.Res
@@ -47,6 +48,7 @@ import eg.bahr.core.localization.generated.resources.host_trips_empty
 import eg.bahr.core.localization.generated.resources.host_trips_heading
 import eg.bahr.core.localization.generated.resources.trip_per_person
 import eg.bahr.core.localization.generated.resources.trips_title
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.host.presentation.components.HostHeader
@@ -109,13 +111,17 @@ internal fun HostProfileScreen(
                     )
 
                 HostPage.Failed ->
-                    error?.let {
-                        BahrErrorView(
-                            message = it.localizedMessage(),
-                            retryLabel = stringResource(Res.string.action_retry),
-                            onRetry = if (it.isRetryable) viewModel::retry else null,
-                        )
-                    } ?: Box(Modifier.fillMaxSize())
+                    when {
+                        error == null -> Box(Modifier.fillMaxSize())
+                        // M6-M4: the host's page could not be read for want of a network.
+                        error.isOffline -> BahrNoConnectionView(onRetry = viewModel::retry)
+                        else ->
+                            BahrErrorView(
+                                message = error.localizedMessage(),
+                                retryLabel = stringResource(Res.string.action_retry),
+                                onRetry = if (error.isRetryable) viewModel::retry else null,
+                            )
+                    }
 
                 HostPage.Shown ->
                     HostPageList(slug, state, trips, onTripClick, viewModel::retryTrips, onSeeAllReviews, onLike, onTravellerClick)

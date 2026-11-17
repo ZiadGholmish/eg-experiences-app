@@ -28,6 +28,7 @@ import eg.bahr.core.designsystem.theme.BahrMotion
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.host.data.FakeHostRepository
 import eg.bahr.feature.host.data.TripFixtures.page
 import eg.bahr.feature.host.data.TripFixtures.trip
@@ -200,7 +201,9 @@ class HostProfileScreenshotTest {
     @Test
     fun errorEnglish() = error(AppLanguage.ENGLISH)
 
-    private fun error(language: AppLanguage) =
+    private fun error(language: AppLanguage) {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         snap(
             "host_error",
             language,
@@ -209,6 +212,7 @@ class HostProfileScreenshotTest {
                 listFiltered = { AppResult.Failure(AppError.Network) },
             ),
         )
+    }
 
     /** NOT_FOUND (unknown, or not approved): "not available", no retry, the back button still there. */
     @Test

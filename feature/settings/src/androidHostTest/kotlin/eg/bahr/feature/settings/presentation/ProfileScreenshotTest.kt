@@ -36,6 +36,7 @@ import eg.bahr.core.localization.generated.resources.auth_continue_apple
 import eg.bahr.core.localization.generated.resources.auth_continue_google
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.settings.data.FakeSettingsRepository
 import eg.bahr.feature.settings.data.FakeSettingsRepository.Companion.account
 import org.jetbrains.compose.resources.stringResource
@@ -295,12 +296,18 @@ class ProfileScreenshotTest {
     fun editSavingEnglish() = edit("edit_personal_info_saving", AppLanguage.ENGLISH, filled.copy(name = "Menna Hassan", saving = true))
 
     @Test
-    fun editUnreadableArabic() =
+    fun editUnreadableArabic() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         edit("edit_personal_info_unreadable", AppLanguage.ARABIC, EditPersonalInfoUiState(loading = false, loadError = AppError.Network))
+    }
 
     @Test
-    fun editUnreadableEnglish() =
+    fun editUnreadableEnglish() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         edit("edit_personal_info_unreadable", AppLanguage.ENGLISH, EditPersonalInfoUiState(loading = false, loadError = AppError.Network))
+    }
 
     /** The form while the profile loads (M3-M14): the copy as text, the fields' boxes shimmering. */
     @Test

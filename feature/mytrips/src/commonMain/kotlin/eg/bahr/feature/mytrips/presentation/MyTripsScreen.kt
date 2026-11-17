@@ -43,6 +43,7 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLottie
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.lifecycle.RefreshesOnReturn
 import eg.bahr.core.designsystem.theme.BahrElevation
@@ -64,6 +65,7 @@ import eg.bahr.core.localization.generated.resources.mytrips_sign_in
 import eg.bahr.core.localization.generated.resources.mytrips_signed_out_body
 import eg.bahr.core.localization.generated.resources.mytrips_signed_out_title
 import eg.bahr.core.localization.generated.resources.mytrips_title
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.auth.SessionState
@@ -247,6 +249,8 @@ private fun LazyListScope.signedIn(
     past: LazyPagingItems<MyBookingDto>,
     actions: MyTripsActions,
 ) {
+    // M6-M4: offline, every section fails at once; the traveller shows once, in the first, the rest keep their line.
+    val offlineBlock = blocks.firstOrNull { it is SectionBlock.Error && it.error.isOffline }
     blocks.forEach { block ->
         val section = block.section
         when (block) {
@@ -255,7 +259,7 @@ private fun LazyListScope.signedIn(
             is SectionBlock.Error -> {
                 header(section, count = null)
                 item(key = "${section.key}_error", contentType = CONTENT_ERROR) {
-                    SectionError(block.error, onRetry = section.retry(actions, past))
+                    SectionError(block.error, onRetry = section.retry(actions, past), illustrated = block === offlineBlock)
                 }
             }
             is SectionBlock.Rows -> {
@@ -349,7 +353,12 @@ private fun LazyListScope.pastRows(
 private fun SectionError(
     error: AppError,
     onRetry: () -> Unit,
+    illustrated: Boolean = false,
 ) {
+    if (illustrated) {
+        Centered { BahrNoConnectionView(onRetry = onRetry, ground = BahrLottie.Ground.Background) }
+        return
+    }
     Centered {
         BahrErrorView(
             message = error.localizedMessage(),

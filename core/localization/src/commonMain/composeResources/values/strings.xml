@@ -386,6 +386,9 @@
 
     <!-- Errors -->
     <string name="error_network">No connection. Check your internet and try again.</string>
+    <!-- M6-M4: the no-connection state over the traveller picture (a network failure only). -->
+    <string name="error_offline_title">No connection</string>
+    <string name="error_offline_body">Check your Wi-Fi or mobile data, then try again.</string>
     <string name="error_timeout">That took too long. Try again.</string>
     <string name="error_generic">Something went wrong. Try again.</string>
     <string name="error_hold_expired">Your seats were released. Pick a date again.</string>

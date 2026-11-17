@@ -293,7 +293,8 @@ class SearchScreenshotTest {
         val repository = FakeTripListRepository(listFiltered = { AppResult.Failure(AppError.Network) })
         val vm = SearchTripsViewModel(repository, FakeRecentSearchesStore(), waitlistMemory(), LastSearch(), FakeHostListRepository())
         vm.searchRecent(text)
-        snap("search_error", language, vm)
+        // M6-M4: a network failure shows the traveller; its still frame, once its file has loaded.
+        snap("search_error", language, vm, lottie = true)
     }
 
     // ---------- Fixtures and plumbing ----------

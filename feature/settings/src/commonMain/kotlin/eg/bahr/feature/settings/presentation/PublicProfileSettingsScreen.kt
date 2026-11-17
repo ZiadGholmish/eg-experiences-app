@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.catalog.presentation.components.ListTopBar
 import eg.bahr.core.catalog.presentation.components.TextSkeleton
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrBorder
@@ -61,6 +62,7 @@ import eg.bahr.core.localization.generated.resources.public_profile_save_failed
 import eg.bahr.core.localization.generated.resources.public_profile_shows
 import eg.bahr.core.localization.generated.resources.public_profile_title
 import eg.bahr.core.localization.generated.resources.public_profile_view
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.settings.model.ProfileVisibilityDto
@@ -145,6 +147,8 @@ internal fun PublicProfileSettingsContent(
         ListTopBar(onBack = actions.onBack)
         when {
             shown != null -> Settings(state, shown, actions)
+            // M6-M4: the settings could not be read for want of a network.
+            error?.isOffline == true -> BahrNoConnectionView(onRetry = actions.onRetry)
             error != null ->
                 BahrErrorView(
                     message = error.localizedMessage(),

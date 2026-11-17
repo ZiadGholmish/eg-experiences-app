@@ -399,6 +399,9 @@
     <string name="map_cluster_description">%1$s هنا، من %2$s. قرّب علشان تشوف كل واحدة.</string>
 
     <string name="error_network">لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.</string>
+    <!-- M6-M4: the no-connection state over the traveller picture (a network failure only). -->
+    <string name="error_offline_title">مفيش نت</string>
+    <string name="error_offline_body">اتأكد من الواي فاي أو الداتا وجرّب تاني.</string>
     <string name="error_timeout">استغرق الأمر وقتًا طويلًا. حاول مرة أخرى.</string>
     <string name="error_generic">حدث خطأ ما. حاول مرة أخرى.</string>
     <string name="error_hold_expired">انتهى حجز مقاعدك المؤقت. اختر التاريخ من جديد.</string>

@@ -40,6 +40,7 @@ import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeBookingRepository
 import eg.bahr.feature.booking.model.BookingDto
@@ -481,6 +482,20 @@ class BookingConfirmedScreenshotTest {
         compose.onNodeWithTag(TICKET_MONEY_TAG).assertExists()
         compose.onNodeWithTag(TICKET_QR_SAVED_TAG).assertDoesNotExist()
         compose.onNodeWithTag(TICKET_QR_TAG).assertExists()
+    }
+
+    /** M6-M4: no signal and no code kept on the phone: the bar over the traveller and "Try again". */
+    @Test
+    fun offlineNoTicketArabic() = shootOfflineNoTicket(AppLanguage.ARABIC)
+
+    @Test
+    fun offlineNoTicketEnglish() = shootOfflineNoTicket(AppLanguage.ENGLISH)
+
+    private fun shootOfflineNoTicket(language: AppLanguage) {
+        reduceSystemMotion()
+        val repository = FakeBookingRepository(bookingByRef = { AppResult.Failure(AppError.Network) })
+        setScreen(language, BahrThemeName.LakeBurullus, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
+        compose.captureScreenshot("ticket_offline_no_code_${language.tag}")
     }
 
     private fun shootOffline(

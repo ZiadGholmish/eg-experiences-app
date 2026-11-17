@@ -28,6 +28,7 @@ import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.host.data.FakeHostRepository
 import org.junit.After
 import org.junit.Before
@@ -148,6 +149,8 @@ class HostsScreenshotTest {
         language: AppLanguage,
         theme: BahrThemeName = BahrThemeName.LakeBurullus,
     ) {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         val repository =
             FakeHostRepository(
                 listHosts = { _, _ -> AppResult.Failure(AppError.Network) },

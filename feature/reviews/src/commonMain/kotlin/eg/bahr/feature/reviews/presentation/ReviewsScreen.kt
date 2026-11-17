@@ -55,6 +55,7 @@ import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrFilterChip
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrSpacing
@@ -71,6 +72,7 @@ import eg.bahr.core.localization.generated.resources.reviews_sort_highest
 import eg.bahr.core.localization.generated.resources.reviews_sort_lowest
 import eg.bahr.core.localization.generated.resources.reviews_sort_newest
 import eg.bahr.core.localization.generated.resources.trip_reviews
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.reviews.model.ReviewSort
@@ -319,12 +321,17 @@ private fun LazyListScope.reviewsBody(
 
         is PagedListStatus.Failed ->
             item(key = KEY_LIST_ERROR, contentType = CONTENT_ERROR) {
-                BahrErrorView(
-                    message = status.error.localizedMessage(),
-                    retryLabel = stringResource(Res.string.action_retry),
-                    onRetry = if (status.error.isRetryable) onRetry else null,
-                    modifier = bahrAnimateItem(),
-                )
+                // M6-M4: the first page could not reach the server.
+                if (status.error.isOffline) {
+                    BahrNoConnectionView(onRetry = onRetry, modifier = bahrAnimateItem())
+                } else {
+                    BahrErrorView(
+                        message = status.error.localizedMessage(),
+                        retryLabel = stringResource(Res.string.action_retry),
+                        onRetry = if (status.error.isRetryable) onRetry else null,
+                        modifier = bahrAnimateItem(),
+                    )
+                }
             }
 
         PagedListStatus.Empty ->

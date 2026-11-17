@@ -52,6 +52,7 @@ import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrCountBadge
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPillButton
 import eg.bahr.core.designsystem.components.bahrNavigationSpokenLabel
 import eg.bahr.core.designsystem.components.navigationBarsSpacer
@@ -71,6 +72,7 @@ import eg.bahr.core.localization.generated.resources.trip_per_person
 import eg.bahr.core.localization.generated.resources.trips_all_title
 import eg.bahr.core.localization.generated.resources.trips_empty
 import eg.bahr.core.localization.generated.resources.trips_filter_empty
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.home.model.key
@@ -171,13 +173,18 @@ internal fun TripListScreen(
 
                 firstFailure != null -> {
                     val error = firstFailure.error
-                    BahrErrorView(
-                        message = error.localizedMessage(),
-                        retryLabel = stringResource(Res.string.action_retry),
-                        // Reads Home again too, and starts the list over from its first page.
-                        onRetry = if (error.isRetryable) viewModel::refresh else null,
-                        modifier = fill,
-                    )
+                    // M6-M4: no route to the server gets the traveller and "No connection"; anything else its line.
+                    if (error.isOffline) {
+                        BahrNoConnectionView(onRetry = viewModel::refresh, modifier = fill)
+                    } else {
+                        BahrErrorView(
+                            message = error.localizedMessage(),
+                            retryLabel = stringResource(Res.string.action_retry),
+                            // Reads Home again too, and starts the list over from its first page.
+                            onRetry = if (error.isRetryable) viewModel::refresh else null,
+                            modifier = fill,
+                        )
+                    }
                 }
 
                 else -> BahrEmptyView(message = stringResource(Res.string.trips_empty), modifier = fill)

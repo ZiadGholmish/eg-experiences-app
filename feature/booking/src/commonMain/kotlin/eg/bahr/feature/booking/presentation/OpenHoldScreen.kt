@@ -11,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLoadingView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.action_retry
 import eg.bahr.core.localization.generated.resources.booking_pay_step_title
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.booking.navigation.HoldRoute
@@ -66,7 +68,10 @@ internal fun OpenHoldContent(
     Column(modifier = modifier.fillMaxSize()) {
         BookingTopBar(title = stringResource(Res.string.booking_pay_step_title), step = HOLD_STEP, onBack = onBack)
         val error = state.error
-        if (error != null) {
+        if (error?.isOffline == true) {
+            // M6-M4: the hold could not be read for want of a network.
+            BahrNoConnectionView(onRetry = onRetry, modifier = Modifier.fillMaxWidth().weight(1f))
+        } else if (error != null) {
             BahrErrorView(
                 message = error.localizedMessage(),
                 retryLabel = stringResource(Res.string.action_retry),

@@ -20,6 +20,7 @@ import eg.bahr.core.designsystem.theme.BahrMotion
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.map.data.FakeTripMapRepository
 import eg.bahr.feature.map.data.MapFixtures
 import eg.bahr.feature.map.model.TripMapDto
@@ -118,6 +119,8 @@ class TripMapScreenshotTest {
     fun errorEnglish() = error(AppLanguage.ENGLISH)
 
     private fun error(language: AppLanguage) {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         val vm = TripMapViewModel(FakeTripMapRepository(tripMap = { AppResult.Failure(AppError.Network) }))
         shoot("map_error", language, vm)
     }

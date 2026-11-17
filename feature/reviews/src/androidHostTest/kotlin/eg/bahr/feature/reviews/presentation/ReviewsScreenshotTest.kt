@@ -31,6 +31,7 @@ import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.reviews.data.FakeReviewsRepository
 import eg.bahr.feature.reviews.data.TripFixtures.page
 import eg.bahr.feature.reviews.data.TripFixtures.trip
@@ -247,8 +248,11 @@ class ReviewsScreenshotTest {
     @Test
     fun errorEnglish() = error(AppLanguage.ENGLISH)
 
-    private fun error(language: AppLanguage) =
+    private fun error(language: AppLanguage) {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         snap("reviews_error", language, tripVm(FakeReviewsRepository(reviews = { AppResult.Failure(AppError.Network) }), language))
+    }
 
     /** NOT_FOUND (the trip unpublished since): "not available", no retry, the back button still there. */
     @Config(qualifiers = "en-w360dp-h800dp-xhdpi")

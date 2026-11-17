@@ -511,6 +511,12 @@ object BahrSize {
      * 360dp phone inside the gutters.
      */
     val photoTile = 96.dp
+
+    /**
+     * M6-M4: the no-connection traveller's box (BahrLottie's NoConnection, about 5:4), its width: the boat, the
+     * traveller and the clouds are a whole scene, so it is drawn wider than [lottieWide]; about 162dp tall.
+     */
+    val lottieScene = 200.dp
 }
 
 internal val LocalBahrShapes = staticCompositionLocalOf { BahrShapes() }

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.StickyActionBar
 import eg.bahr.core.designsystem.format.BahrFormat
@@ -49,6 +50,7 @@ import eg.bahr.core.localization.generated.resources.booking_price_per_person
 import eg.bahr.core.localization.generated.resources.booking_step_title
 import eg.bahr.core.localization.generated.resources.error_hold_expired
 import eg.bahr.core.localization.generated.resources.format_pair
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.booking.model.BookingTripDto
@@ -109,6 +111,8 @@ internal fun BookingScreen(
         Box(modifier = Modifier.weight(1f)) {
             when {
                 trip != null -> BookingForm(state, trip, viewModel)
+                // M6-M4: the trip could not be read for want of a network.
+                loadError?.isOffline == true -> BahrNoConnectionView(onRetry = viewModel::load)
                 loadError != null ->
                     BahrErrorView(
                         message = loadError.localizedMessage(),

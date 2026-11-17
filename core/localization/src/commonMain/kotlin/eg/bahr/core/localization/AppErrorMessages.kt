@@ -74,6 +74,14 @@ fun AppError.localizedMessage(): String = stringResource(messageRes())
 /** 5xx is the server's problem and may pass; 4xx is this request's and will not. */
 private const val SERVER_ERROR_FLOOR = 500
 
+/**
+ * No route to the server (M6-M4): the screens show the no-connection state (`BahrNoConnectionView`) for this one
+ * and their plain error for everything else. A timeout is not included: the server was reached, or the line is
+ * too slow to say, and "check your Wi-Fi" would send the person looking for the wrong thing.
+ */
+val AppError.isOffline: Boolean
+    get() = this == AppError.Network
+
 /** Retrying a contract mismatch just fails again; retrying a dead network does not. */
 val AppError.isRetryable: Boolean
     get() =

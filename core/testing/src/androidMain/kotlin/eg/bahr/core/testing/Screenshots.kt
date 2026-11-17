@@ -1,7 +1,11 @@
 package eg.bahr.core.testing
 
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -20,7 +24,7 @@ import com.github.takahirom.roborazzi.roborazziSystemPropertyOutputDirectory
  */
 @OptIn(ExperimentalRoborazziApi::class)
 fun ComposeContentTestRule.captureScreenshot(name: String) {
-    waitForIdle()
+    waitForLotties()
     onRoot().captureRoboImage(
         filePath = "${roborazziSystemPropertyOutputDirectory()}/$name.png",
         roborazziOptions = RoborazziOptions(),
@@ -33,9 +37,41 @@ fun ComposeContentTestRule.captureScreenshot(name: String) {
  */
 @OptIn(ExperimentalRoborazziApi::class)
 fun ComposeContentTestRule.captureFullScreen(name: String) {
-    waitForIdle()
+    waitForLotties()
     captureScreenRoboImage(
         filePath = "${roborazziSystemPropertyOutputDirectory()}/$name.png",
         roborazziOptions = RoborazziOptions(),
     )
 }
+
+/**
+ * Idle, and no Lottie animation still being read (M6-M4). The design system's player parses its file off the main
+ * thread, which idle does not wait for, so a picture that comes with a state (the no-connection traveller on every
+ * screen's network error) would be shot as an empty box, or not, by timing. The tag is the design system's
+ * `BAHR_LOTTIE_LOADING_TAG`, as a literal: core:testing may not depend on core:designsystem.
+ */
+private fun ComposeContentTestRule.waitForLotties() {
+    waitForIdle()
+    val deadline = System.currentTimeMillis() + LOTTIE_LOAD_TIMEOUT_MS
+    while (onAllNodesWithTag(LOTTIE_LOADING_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+        check(System.currentTimeMillis() < deadline) { "A Lottie animation was still loading after $LOTTIE_LOAD_TIMEOUT_MS ms" }
+        // The parsed file reaches the screen on the next frame; a test that holds the clock gets that frame here.
+        if (!mainClock.autoAdvance) mainClock.advanceTimeByFrame()
+        Thread.sleep(LOTTIE_POLL_MS)
+        waitForIdle()
+    }
+}
+
+/**
+ * Turns the system's animations off for this test (Robolectric resets it after each), so `BahrTheme`'s default
+ * reduced motion is on and a Lottie shows its still frame (M6-M4: the no-connection traveller on a screen's network
+ * error). Call it before `setContent`. A playing loop would be shot at whatever frame the load finished on.
+ */
+fun reduceSystemMotion() {
+    val resolver = ApplicationProvider.getApplicationContext<Context>().contentResolver
+    Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+}
+
+private const val LOTTIE_LOADING_TAG = "bahr_lottie_loading"
+private const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
+private const val LOTTIE_POLL_MS = 10L

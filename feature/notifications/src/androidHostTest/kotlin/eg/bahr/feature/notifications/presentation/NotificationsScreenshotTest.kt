@@ -11,6 +11,7 @@ import androidx.paging.LoadStates
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import eg.bahr.core.common.locale.AppLanguage
+import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BAHR_LOTTIE_READY_TAG
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
 import eg.bahr.core.designsystem.theme.BahrLocale
@@ -19,6 +20,7 @@ import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.feature.notifications.data.InboxLoadException
 import eg.bahr.feature.notifications.data.InboxOwner
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
@@ -48,7 +50,13 @@ class NotificationsScreenshotTest {
     private val signedIn = SessionState.SignedIn("Sara", profileComplete = true, providers = setOf("google"))
     private val loaded = LoadStates(LoadState.NotLoading(true), LoadState.NotLoading(true), LoadState.NotLoading(true))
     private val loading = LoadStates(LoadState.Loading, LoadState.NotLoading(false), LoadState.NotLoading(false))
-    private val failed = LoadStates(LoadState.Error(Exception("offline")), LoadState.NotLoading(false), LoadState.NotLoading(false))
+
+    /** M6-M4: the first page failed for want of a network (the traveller), or for a server error (its own line). */
+    private val offline = failedWith(AppError.Network)
+    private val failed = failedWith(AppError.Api(code = "INTERNAL_ERROR", message = null, httpStatus = 500))
+
+    private fun failedWith(error: AppError) =
+        LoadStates(LoadState.Error(InboxLoadException(error)), LoadState.NotLoading(false), LoadState.NotLoading(false))
 
     @Test
     fun loadingArabic() = shoot("alerts_loading", AppLanguage.ARABIC, loadStates = loading)
@@ -79,6 +87,18 @@ class NotificationsScreenshotTest {
 
     @Test
     fun listDarkEnglish() = shoot("alerts_list_dark", AppLanguage.ENGLISH, entries = mix(AppLanguage.ENGLISH), theme = BahrThemeName.Dark)
+
+    @Test
+    fun offlineArabic() = shoot("alerts_offline", AppLanguage.ARABIC, loadStates = offline)
+
+    @Test
+    fun offlineEnglish() = shoot("alerts_offline", AppLanguage.ENGLISH, loadStates = offline)
+
+    @Test
+    fun offlineDarkArabic() = shoot("alerts_offline_dark", AppLanguage.ARABIC, loadStates = offline, theme = BahrThemeName.Dark)
+
+    @Test
+    fun offlineDarkEnglish() = shoot("alerts_offline_dark", AppLanguage.ENGLISH, loadStates = offline, theme = BahrThemeName.Dark)
 
     @Test
     fun errorArabic() = shoot("alerts_error", AppLanguage.ARABIC, loadStates = failed)
@@ -159,7 +179,8 @@ class NotificationsScreenshotTest {
             }
         }
         // The empty state's bell is read off the main thread: idle alone would shoot its empty box.
-        if (session != SessionState.Unknown && entries.isEmpty() && loadStates == loaded) {
+        // M6-M4: and the offline state's traveller.
+        if (session != SessionState.Unknown && entries.isEmpty() && (loadStates == loaded || loadStates == offline)) {
             compose.waitUntil(
                 LOTTIE_LOAD_TIMEOUT_MS,
             ) { compose.onAllNodesWithTag(BAHR_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }

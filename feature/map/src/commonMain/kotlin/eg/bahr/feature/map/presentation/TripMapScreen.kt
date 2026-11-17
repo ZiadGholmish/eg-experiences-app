@@ -35,6 +35,7 @@ import eg.bahr.core.designsystem.components.BahrBackButton
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLoadingView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPillButton
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrElevation
@@ -48,6 +49,7 @@ import eg.bahr.core.localization.generated.resources.map_empty
 import eg.bahr.core.localization.generated.resources.map_list
 import eg.bahr.core.localization.generated.resources.map_title
 import eg.bahr.core.localization.generated.resources.search_hint
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.map.presentation.components.MapOverlay
@@ -124,6 +126,9 @@ internal fun TripMapScreen(
             val error = state.error
             when {
                 state.loading && state.map == null -> BahrLoadingView()
+
+                // M6-M4: the map's trips could not be read for want of a network.
+                error != null && state.map == null && error.isOffline -> BahrNoConnectionView(onRetry = viewModel::retry)
 
                 error != null && state.map == null ->
                     BahrErrorView(

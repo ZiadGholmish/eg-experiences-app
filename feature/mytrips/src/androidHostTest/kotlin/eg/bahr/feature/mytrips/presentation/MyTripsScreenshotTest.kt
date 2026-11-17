@@ -231,21 +231,45 @@ class MyTripsScreenshotTest {
 
     @Config(qualifiers = "en-w360dp-h1200dp-xhdpi")
     @Test
-    fun sectionFailedArabic() = shoot("mytrips_section_failed", AppLanguage.ARABIC, waitlistFailed, MyTripsFixtures.past())
+    fun sectionFailedArabic() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        shoot("mytrips_section_failed", AppLanguage.ARABIC, waitlistFailed, MyTripsFixtures.past(), reducedMotion = true)
+    }
 
     @Config(qualifiers = "en-w360dp-h1200dp-xhdpi")
     @Test
-    fun sectionFailedEnglish() = shoot("mytrips_section_failed", AppLanguage.ENGLISH, waitlistFailed, MyTripsFixtures.past())
+    fun sectionFailedEnglish() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        shoot("mytrips_section_failed", AppLanguage.ENGLISH, waitlistFailed, MyTripsFixtures.past(), reducedMotion = true)
+    }
 
     @Config(qualifiers = "en-w360dp-h1200dp-xhdpi")
     @Test
-    fun sectionFailedDarkArabic() =
-        shoot("mytrips_section_failed_dark", AppLanguage.ARABIC, waitlistFailed, MyTripsFixtures.past(), theme = BahrThemeName.Dark)
+    fun sectionFailedDarkArabic() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        shoot(
+            "mytrips_section_failed_dark",
+            AppLanguage.ARABIC,
+            waitlistFailed,
+            MyTripsFixtures.past(),
+            theme = BahrThemeName.Dark,
+            reducedMotion = true,
+        )
+    }
 
     @Config(qualifiers = "en-w360dp-h1200dp-xhdpi")
     @Test
-    fun sectionFailedDarkEnglish() =
-        shoot("mytrips_section_failed_dark", AppLanguage.ENGLISH, waitlistFailed, MyTripsFixtures.past(), theme = BahrThemeName.Dark)
+    fun sectionFailedDarkEnglish() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        shoot(
+            "mytrips_section_failed_dark",
+            AppLanguage.ENGLISH,
+            waitlistFailed,
+            MyTripsFixtures.past(),
+            theme = BahrThemeName.Dark,
+            reducedMotion = true,
+        )
+    }
 
     // Signed in, no trips in any section (M3-M8b): the looping map (a suitcase until 2026-11-12) over the line, in the
     // middle of the space under the title; shot still under reduced motion.
@@ -488,9 +512,10 @@ class MyTripsScreenshotTest {
         bookings: List<MyBookingDto>,
         loadStates: LoadStates = loaded,
         theme: BahrThemeName = BahrThemeName.LakeBurullus,
+        reducedMotion: Boolean = false,
     ) {
         compose.setContent {
-            Themed(language, theme) {
+            Themed(language, theme, reducedMotion) {
                 MyTripsContent(
                     state = state,
                     past = flowOf(PagingData.from(bookings, loadStates)).collectAsLazyPagingItems(),

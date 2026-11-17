@@ -14,6 +14,8 @@ import eg.bahr.core.localization.generated.resources.error_timeout
 import eg.bahr.core.localization.generated.resources.error_validation
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class AppErrorMessagesTest {
     private fun api(
@@ -43,5 +45,16 @@ class AppErrorMessagesTest {
         assertEquals(Res.string.error_generic, api("SOMETHING_NEW").messageRes())
         assertEquals(Res.string.error_generic, AppError.Serialization("bad json").messageRes())
         assertEquals(Res.string.error_generic, AppError.Unknown(null).messageRes())
+    }
+
+    /** M6-M4: only a dead network gets the no-connection picture; a 503 or a timeout keep the plain error. */
+    @Test
+    fun `only a network failure counts as offline`() {
+        assertTrue(AppError.Network.isOffline)
+        assertFalse(AppError.Timeout.isOffline)
+        assertFalse(AppError.Api(code = "INTERNAL_ERROR", message = null, httpStatus = 503).isOffline)
+        assertFalse(api("NO_SEATS_AVAILABLE").isOffline)
+        assertFalse(AppError.Serialization("bad json").isOffline)
+        assertFalse(AppError.Unknown("connection reset").isOffline)
     }
 }

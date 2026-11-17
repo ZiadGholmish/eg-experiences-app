@@ -55,6 +55,7 @@ import eg.bahr.core.catalog.presentation.components.TextSkeleton
 import eg.bahr.core.catalog.presentation.components.TripCard
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLottie
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.components.BahrSkeletonCircle
 import eg.bahr.core.designsystem.components.ImageGround
@@ -78,6 +79,7 @@ import eg.bahr.core.localization.generated.resources.traveller_past_trips
 import eg.bahr.core.localization.generated.resources.traveller_private_body
 import eg.bahr.core.localization.generated.resources.trip_per_person
 import eg.bahr.core.localization.generated.resources.trip_reviews
+import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.settings.model.TravellerProfileDto
@@ -171,13 +173,17 @@ internal fun TravellerProfileContent(
                 TravellerPage.NotPublic -> PrivateAccount()
 
                 TravellerPage.Failed ->
-                    error?.let {
-                        BahrErrorView(
-                            message = it.localizedMessage(),
-                            retryLabel = stringResource(Res.string.action_retry),
-                            onRetry = if (it.isRetryable) onRetry else null,
-                        )
-                    } ?: Box(Modifier.fillMaxSize())
+                    when {
+                        error == null -> Box(Modifier.fillMaxSize())
+                        // M6-M4: the profile could not be read for want of a network; on the page's `background`.
+                        error.isOffline -> BahrNoConnectionView(onRetry = onRetry, ground = BahrLottie.Ground.Background)
+                        else ->
+                            BahrErrorView(
+                                message = error.localizedMessage(),
+                                retryLabel = stringResource(Res.string.action_retry),
+                                onRetry = if (error.isRetryable) onRetry else null,
+                            )
+                    }
 
                 TravellerPage.Shown -> profile?.let { ProfileList(it, onTripClick) } ?: Box(Modifier.fillMaxSize())
             }

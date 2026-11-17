@@ -92,6 +92,14 @@ interface BahrLottie {
          * themselves (1910 x 1550, cropped round the cat). Its still frame is the last, the cat as at the start.
          */
         SleepingCat("files/lottie/sleeping_cat.json", SLEEPING_CAT_WIDTH / SLEEPING_CAT_HEIGHT),
+
+        /**
+         * M6-M4 (user, 2026-11-17): a traveller on a folded paper boat, looking out through a spyglass, the boat
+         * bobbing on a wave under three clouds: the "no connection" state (610 x 495). A 2 s loop of one pose, so
+         * its still frame (the last) is the whole scene. The traveller's skin and hair are the file's own colours,
+         * the same in every theme; the rest takes roles.
+         */
+        NoConnection("files/lottie/no_connection.json", NO_CONNECTION_WIDTH / NO_CONNECTION_HEIGHT),
     }
 
     enum class Playback { Once, Loop }
@@ -191,12 +199,19 @@ internal fun BahrLottie(
             modifier
                 .aspectRatio(props.animation.aspectRatio)
                 .onVisibilityChanged(minFractionVisible = VISIBLE_FRACTION) { onScreen = it }
-                .then(if (ready) Modifier.testTag(BAHR_LOTTIE_READY_TAG) else Modifier),
+                .testTag(if (ready) BAHR_LOTTIE_READY_TAG else BAHR_LOTTIE_LOADING_TAG),
     )
 }
 
 /** For tests: a [BahrLottie] whose animation has loaded and draws (screenshots wait for it). */
 const val BAHR_LOTTIE_READY_TAG = "bahr_lottie_ready"
+
+/**
+ * For tests: a [BahrLottie] whose file is still being read (M6-M4). core:testing's `captureScreenshot` waits until
+ * none is left, by this same literal (it may not depend on the design system), so a screen whose picture appears
+ * with an error state never shoots its empty box.
+ */
+const val BAHR_LOTTIE_LOADING_TAG = "bahr_lottie_loading"
 
 /**
  * The roles the shipped files name (`bahr.<role>`), from the current theme. Never `tertiary`: coral is
@@ -230,6 +245,8 @@ private fun lottieRoles(
         "secondaryDim" to extended.secondaryDim,
         "quaternary" to extended.quaternary,
         "outlineVariant" to scheme.outlineVariant,
+        // M6-M4: the no-connection traveller's clouds.
+        "surfaceVariant" to scheme.surfaceVariant,
     )
 
 /**
@@ -266,6 +283,8 @@ private const val BOOKING_CONFIRMED_WIDTH = 500f
 private const val BOOKING_CONFIRMED_HEIGHT = 400f
 private const val SLEEPING_CAT_WIDTH = 1910f
 private const val SLEEPING_CAT_HEIGHT = 1550f
+private const val NO_CONNECTION_WIDTH = 610f
+private const val NO_CONNECTION_HEIGHT = 495f
 
 /** The success check, map and magnifier files have square canvases. */
 private const val SQUARE = 1f

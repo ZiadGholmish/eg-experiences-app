@@ -16,6 +16,7 @@ import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.captureScreenshot
+import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.hostworkspace.data.sampleDeparture
 import eg.bahr.feature.hostworkspace.data.sampleDepartures
 import eg.bahr.feature.hostworkspace.data.sampleMe
@@ -197,10 +198,13 @@ class HostWorkspaceScreenshotTest {
         }
 
     @Test
-    fun manifestFailedAr() =
+    fun manifestFailedAr() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         shoot("host_manifest_failed", AppLanguage.ARABIC) {
             HostDepartureContent(HostDepartureUiState(load = ManifestLoad.Failed(AppError.Network)), HostDepartureActions())
         }
+    }
 
     @Test fun notAvailableAr() =
         shoot("host_not_available", AppLanguage.ARABIC) {
@@ -342,10 +346,13 @@ class HostWorkspaceScreenshotTest {
         }
 
     @Test
-    fun manifestFailedEn() =
+    fun manifestFailedEn() {
+        // M6-M4: a network failure shows the traveller; its still frame, as reduced motion draws it.
+        reduceSystemMotion()
         shoot("host_manifest_failed", AppLanguage.ENGLISH) {
             HostDepartureContent(HostDepartureUiState(load = ManifestLoad.Failed(AppError.Network)), HostDepartureActions())
         }
+    }
 
     @Test
     fun manifestLockedEn() =
