@@ -77,6 +77,7 @@ import eg.bahr.core.localization.generated.resources.ticket_add_to_calendar
 import eg.bahr.core.localization.generated.resources.ticket_not_found
 import eg.bahr.core.localization.generated.resources.ticket_note_called_off
 import eg.bahr.core.localization.generated.resources.ticket_note_cancelled
+import eg.bahr.core.localization.generated.resources.ticket_note_cancelled_by_you
 import eg.bahr.core.localization.generated.resources.ticket_note_completed
 import eg.bahr.core.localization.generated.resources.ticket_note_expired
 import eg.bahr.core.localization.generated.resources.ticket_note_unpaid
@@ -102,6 +103,7 @@ import eg.bahr.core.localization.generated.resources.ticket_row_host
 import eg.bahr.core.localization.generated.resources.ticket_row_owed_to_host
 import eg.bahr.core.localization.generated.resources.ticket_row_paid
 import eg.bahr.core.localization.generated.resources.ticket_row_party
+import eg.bahr.core.localization.generated.resources.ticket_row_refund
 import eg.bahr.core.localization.generated.resources.ticket_row_return
 import eg.bahr.core.localization.generated.resources.ticket_screenshot_note
 import eg.bahr.core.localization.generated.resources.ticket_show_host
@@ -114,12 +116,14 @@ import eg.bahr.core.localization.generated.resources.ticket_value_dot
 import eg.bahr.core.localization.generated.resources.ticket_view_trip
 import eg.bahr.core.localization.generated.resources.ticket_whatsapp_host
 import eg.bahr.core.localization.generated.resources.ticket_whatsapp_host_unnamed
+import eg.bahr.core.localization.generated.resources.ticket_whatsapp_short
 import eg.bahr.core.localization.generated.resources.ticket_where_to_stand
 import eg.bahr.core.localization.generated.resources.trips_title
 import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.feature.booking.model.BookingCancellationDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.laterReturnDate
 import eg.bahr.feature.booking.model.rateable
@@ -161,7 +165,9 @@ internal fun BookingConfirmedScreen(
     modifier: Modifier = Modifier,
     entry: TicketEntry = TicketEntry.Paid,
     calendar: CalendarInserter = rememberCalendarInserter(),
-    viewModel: BookingConfirmedViewModel = koinViewModel { parametersOf(ref) },
+    // The cancel is offered on the details only (M6-M1), so only they read its quote.
+    // Keyed by the reference too (M6-M1 review): a page that ever showed another booking never gets its view model.
+    viewModel: BookingConfirmedViewModel = koinViewModel(key = "booking:$ref") { parametersOf(ref, entry == TicketEntry.Details) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val booking = state.booking
@@ -202,9 +208,27 @@ internal fun BookingConfirmedScreen(
                 )
             }
 
-        else -> Ticket(booking, state.boarding, viewModel::retryBoarding, entry, actions, calendar, modifier)
+        else -> {
+            val cancel =
+                TicketCancel(
+                    offer = if (entry == TicketEntry.Details) state.cancelOffer else CancelOffer.None,
+                    onCancel = viewModel::openCancel,
+                )
+            Ticket(booking, state.boarding, viewModel::retryBoarding, entry, actions, calendar, modifier, cancel)
+        }
     }
+    // The traveller's own cancel (M6-M1): the confirm sheet over the details.
+    state.cancelSheet?.let { CancelSheetHost(it, onConfirm = viewModel::confirmCancel, onDismiss = viewModel::dismissCancel) }
 }
+
+/**
+ * The ticket's way to cancel (M6-M1): the server's quote, offered on a booking's details only (not straight after paying,
+ * where the page is the confirmation), and what tapping "Cancel booking" does.
+ */
+internal class TicketCancel(
+    val offer: CancelOffer = CancelOffer.None,
+    val onCancel: () -> Unit = {},
+)
 
 /** How the ticket was opened (MV-M6): what its bar says and which way out it offers. */
 internal enum class TicketEntry {
@@ -235,6 +259,7 @@ private fun Ticket(
     actions: TicketCallbacks,
     calendar: CalendarInserter,
     modifier: Modifier,
+    cancel: TicketCancel = TicketCancel(),
 ) {
     val ticket = booking.ticketState
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -255,6 +280,8 @@ private fun Ticket(
                 ?.takeIf { it.isNotBlank() && ticket in BUS_AHEAD }
                 ?.let { WhereToStand(it) }
             TicketActions(booking, ticket, entry, actions, calendar)
+            // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
+            CancelEntry(cancel.offer, cancel.onCancel)
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
@@ -558,15 +585,13 @@ private fun TicketRows(booking: BookingDto) {
             pluralStringResource(Res.plurals.booking_party_count, booking.partySize, booking.partySize),
         )
         MoneyRow(booking, arabic)
+        // Cancelled (M6-B10's `cancellation`): what the cancellation gives back and where that money is.
+        booking.cancellation?.let { RefundRow(it, arabic) }
         booking.host?.let { host ->
-            val phone = host.phone?.takeIf { it.isNotBlank() }?.let(BahrFormat::ltr)
+            val phone = host.phone?.takeIf { it.isNotBlank() }
             val name = host.name?.takeIf { it.isNotBlank() }
-            val value =
-                when {
-                    name != null && phone != null -> stringResource(Res.string.ticket_value_dot, name, phone)
-                    else -> name ?: phone
-                }
-            value?.let { TicketRow(BahrIcons.Person, stringResource(Res.string.ticket_row_host), it) }
+            // The phone on its own line, one left-to-right unit that shrinks rather than breaks mid-number (review #11).
+            if (name != null || phone != null) TicketRow(BahrIcons.Person, stringResource(Res.string.ticket_row_host), name, phone = phone)
         }
     }
 }
@@ -626,6 +651,28 @@ private fun MoneyRow(
     )
 }
 
+/** "Refund  900 EGP" and under it where the money is (`refundStatus`, `expectedBy`), all as the server sends them. */
+@Composable
+private fun RefundRow(
+    cancellation: BookingCancellationDto,
+    arabic: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+        TicketRow(
+            icon = BahrIcons.Payments,
+            key = stringResource(Res.string.ticket_row_refund),
+            value = BahrFormat.money(cancellation.refund.amount, cancellation.refund.currencyCode, arabic),
+            valueTag = TICKET_REFUND_TAG,
+        )
+        Text(
+            text = refundStatusLine(cancellation),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = BahrSpacing.md).testTag(TICKET_REFUND_STATUS_TAG),
+        )
+    }
+}
+
 /**
  * One row: the icon in its disc, the key as an overline, the value bold at the end. The handoff draws the rows on
  * `surfaceLow` over a white page; the app's page has been that off-white since M4-M12, so the rows are `surface`
@@ -635,48 +682,74 @@ private fun MoneyRow(
 private fun TicketRow(
     icon: BahrIcons,
     key: String,
-    value: String,
+    value: String?,
     valueTag: String? = null,
     badge: String? = null,
+    phone: String? = null,
 ) {
     val x = BahrTheme.colors
-    Row(
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .clip(BahrTheme.shapes.large)
                 .background(MaterialTheme.colorScheme.surface)
                 .padding(horizontal = BahrSpacing.md, vertical = BahrSpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
+        verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs),
     ) {
-        Box(
-            modifier = Modifier.size(BahrSize.listDisc).clip(BahrTheme.shapes.full).background(x.surfaceLow),
-            contentAlignment = Alignment.Center,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
         ) {
-            Icon(
-                imageVector = icon.outlined(),
-                // The key next to it says what the row is.
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(BahrSize.iconMedium),
+            Box(
+                modifier = Modifier.size(BahrSize.listDisc).clip(BahrTheme.shapes.full).background(x.surfaceLow),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon.outlined(),
+                    // The key next to it says what the row is.
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(BahrSize.iconMedium),
+                )
+            }
+            Text(
+                text = key.overlineCase(BahrTheme.locale.isArabic),
+                style = BahrTheme.type.overline,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // The value takes the rest of the row and sits at its end (the handoff's `margin-inline-start: auto`).
+            Text(
+                text = value.orEmpty(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).then(if (valueTag != null) Modifier.testTag(valueTag) else Modifier),
+            )
+            badge?.let { BahrBadge(props = BahrBadge.Props(it, BahrBadge.Tone.Quaternary)) }
         }
-        Text(
-            text = key.overlineCase(BahrTheme.locale.isArabic),
-            style = BahrTheme.type.overline,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // The value takes the rest of the row and sits at its end (the handoff's `margin-inline-start: auto`).
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f).then(if (valueTag != null) Modifier.testTag(valueTag) else Modifier),
-        )
-        badge?.let { BahrBadge(props = BahrBadge.Props(it, BahrBadge.Tone.Quaternary)) }
+        // Under the row, the card's whole width: a long number fits there at any font size (review #11).
+        phone?.let { PhoneValue(it) }
     }
+}
+
+/**
+ * A phone number as one unit on its own line at the card's end: left to right in Arabic too (isolated, so the line's
+ * end is still the reading direction's), its type stepping down to the theme's small label size if a large font would
+ * not fit it on the card's whole width, so it never breaks in the middle of the number.
+ */
+@Composable
+private fun PhoneValue(phone: String) {
+    val color = MaterialTheme.colorScheme.onSurface
+    val style = MaterialTheme.typography.labelLarge
+    BasicText(
+        text = BahrFormat.ltr(phone),
+        style = style.copy(textAlign = TextAlign.End),
+        color = { color },
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = MaterialTheme.typography.labelSmall.fontSize, maxFontSize = style.fontSize),
+        modifier = Modifier.fillMaxWidth().testTag(TICKET_HOST_PHONE_TAG),
+    )
 }
 
 /** The gold "Where to stand" panel: the host's meeting instructions, as served (`departure.whereToStand`). */
@@ -732,13 +805,17 @@ private fun TicketActions(
         if (whatsapp != null) {
             val uriHandler = LocalUriHandler.current
             val name = host.name?.takeIf { it.isNotBlank() }
+            // A short one-line label in the other buttons' size (user 2026-11-17); the full sentence, with the host's name,
+            // is what a screen reader says.
             BahrPrimaryButton(
-                text =
+                text = stringResource(Res.string.ticket_whatsapp_short),
+                contentDescription =
                     if (name != null) {
                         stringResource(Res.string.ticket_whatsapp_host, name)
                     } else {
                         stringResource(Res.string.ticket_whatsapp_host_unnamed)
                     },
+                textStyle = MaterialTheme.typography.titleSmall,
                 onClick = { uriHandler.openUri(whatsapp) },
                 leadingIcon = BahrIcons.Chat.outlined(),
                 modifier = Modifier.fillMaxWidth().testTag(TICKET_WHATSAPP_TAG),
@@ -923,7 +1000,13 @@ private fun ticketNote(
                 ?: stringResource(Res.string.ticket_show_host_unnamed)
         TicketState.Completed -> stringResource(Res.string.ticket_note_completed)
         TicketState.CalledOff -> stringResource(Res.string.ticket_note_called_off)
-        TicketState.Cancelled -> stringResource(Res.string.ticket_note_cancelled)
+        // The traveller's own cancel says so (M6-B10's `initiator`); staff's, or any other, the general line.
+        TicketState.Cancelled ->
+            if (booking.cancellation?.initiator == INITIATOR_CUSTOMER) {
+                stringResource(Res.string.ticket_note_cancelled_by_you)
+            } else {
+                stringResource(Res.string.ticket_note_cancelled)
+            }
         TicketState.Expired -> stringResource(Res.string.ticket_note_expired)
         TicketState.Unpaid -> stringResource(Res.string.ticket_note_unpaid)
         TicketState.Unknown -> null
@@ -968,6 +1051,9 @@ internal const val TICKET_REF_TAG = "ticket_ref"
 internal const val TICKET_NOTE_TAG = "ticket_note"
 internal const val TICKET_MONEY_TAG = "ticket_money"
 internal const val TICKET_WHATSAPP_TAG = "ticket_whatsapp"
+
+/** For tests (M6-M1 review #11): the host's phone, kept whole. */
+internal const val TICKET_HOST_PHONE_TAG = "ticket_host_phone"
 
 /** For tests (MV-M6): the bar's back button, the details' "View trip" and "Rate your trip". */
 internal const val TICKET_BACK_TAG = "ticket_back"

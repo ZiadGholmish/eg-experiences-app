@@ -1,0 +1,307 @@
+package eg.bahr.feature.booking.presentation
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import eg.bahr.core.designsystem.components.BahrBottomSheet
+import eg.bahr.core.designsystem.components.BahrBottomSheetContent
+import eg.bahr.core.designsystem.format.BahrFormat
+import eg.bahr.core.designsystem.theme.BahrBorder
+import eg.bahr.core.designsystem.theme.BahrSize
+import eg.bahr.core.designsystem.theme.BahrSpacing
+import eg.bahr.core.designsystem.theme.BahrTheme
+import eg.bahr.core.designsystem.theme.overlineCase
+import eg.bahr.core.localization.generated.resources.Res
+import eg.bahr.core.localization.generated.resources.action_retry
+import eg.bahr.core.localization.generated.resources.cancel_sheet_body
+import eg.bahr.core.localization.generated.resources.cancel_sheet_confirm
+import eg.bahr.core.localization.generated.resources.cancel_sheet_keep
+import eg.bahr.core.localization.generated.resources.cancel_sheet_refund
+import eg.bahr.core.localization.generated.resources.cancel_sheet_refund_how
+import eg.bahr.core.localization.generated.resources.cancel_sheet_title
+import eg.bahr.core.localization.generated.resources.cancel_sheet_unclear
+import eg.bahr.core.localization.generated.resources.ticket_cancel_action
+import eg.bahr.core.localization.generated.resources.ticket_cancel_free_ended
+import eg.bahr.core.localization.generated.resources.ticket_cancel_free_until
+import eg.bahr.core.localization.generated.resources.ticket_cancel_reason_not_cancellable
+import eg.bahr.core.localization.generated.resources.ticket_cancel_reason_started
+import eg.bahr.core.localization.generated.resources.ticket_refund_done
+import eg.bahr.core.localization.generated.resources.ticket_refund_done_by
+import eg.bahr.core.localization.generated.resources.ticket_refund_failed
+import eg.bahr.core.localization.generated.resources.ticket_refund_none
+import eg.bahr.core.localization.generated.resources.ticket_refund_on_way
+import eg.bahr.core.localization.generated.resources.ticket_refund_on_way_by
+import eg.bahr.core.localization.generated.resources.ticket_refund_staff
+import eg.bahr.core.localization.generated.resources.ticket_value_comma
+import eg.bahr.core.localization.localizedMessage
+import eg.bahr.core.network.ApiErrorReasons
+import eg.bahr.core.network.MoneyDto
+import eg.bahr.feature.booking.model.BookingCancellationDto
+import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
+import kotlinx.datetime.LocalDateTime
+import org.jetbrains.compose.resources.stringResource
+
+/*
+ * The cancel flow's parts on the booking's details (M6-M1): the way in under the ticket's actions, the confirm sheet,
+ * and the refund the server approved once it is cancelled. Every amount, tier, status and date is the server's.
+ */
+
+/**
+ * Under the details' actions, last (a step back, never coral): for a booking the server says can be cancelled, the
+ * free-cancellation line and an outlined "Cancel booking" in the error colour; for one it says cannot, why not.
+ */
+@Composable
+internal fun CancelEntry(
+    offer: CancelOffer,
+    onCancel: () -> Unit,
+) {
+    val quote = (offer as? CancelOffer.Quoted)?.quote ?: return
+    if (!quote.cancellable) {
+        refusalLine(quote.reason)?.let { CancelLine(it, Modifier.testTag(TICKET_CANCEL_REASON_TAG)) }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
+        deadlineLine(quote)?.let { CancelLine(it, Modifier.testTag(TICKET_CANCEL_DEADLINE_TAG)) }
+        val error = MaterialTheme.colorScheme.error
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BahrSize.touchTarget)
+                    .clip(BahrTheme.shapes.full)
+                    .border(BahrBorder.hairline, error, BahrTheme.shapes.full)
+                    .clickable(role = Role.Button, onClick = onCancel)
+                    .testTag(TICKET_CANCEL_TAG)
+                    .padding(horizontal = BahrSpacing.xl, vertical = BahrSpacing.md),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(Res.string.ticket_cancel_action), style = MaterialTheme.typography.titleSmall, color = error)
+        }
+    }
+}
+
+/** "Cancel this booking?": while open. Busy (no swipe away) while the cancel is on its way. */
+@Composable
+internal fun CancelSheetHost(
+    sheet: CancelSheet,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BahrBottomSheet(props = cancelProps(sheet, onConfirm, onDismiss)) { CancelBody(sheet) }
+}
+
+/** The sheet's inside, for the screenshot tests (a sheet is a second window they cannot draw). */
+@Composable
+internal fun CancelSheetContent(sheet: CancelSheet) {
+    BahrBottomSheetContent(cancelProps(sheet, {}, {})) { CancelBody(sheet) }
+}
+
+@Composable
+private fun cancelProps(
+    sheet: CancelSheet,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+): BahrBottomSheet.Props {
+    val refused = sheet.problem is CancelProblem.Refused
+    val confirm =
+        when (sheet.problem) {
+            // The fresh quote could not be read: try that again; nothing is sent on the old one.
+            is CancelProblem.QuoteFailed -> stringResource(Res.string.action_retry)
+            // Couldn't tell: the same cancel again, with the same key.
+            CancelProblem.Unclear -> stringResource(Res.string.action_retry)
+            else -> stringResource(Res.string.cancel_sheet_confirm)
+        }
+    return BahrBottomSheet.Props(
+        title = stringResource(Res.string.cancel_sheet_title),
+        onDismiss = onDismiss,
+        dismissible = !sheet.sending,
+        // After a "no" there is nothing left to confirm: only the way out.
+        actions =
+            if (refused) {
+                emptyList()
+            } else {
+                listOf(
+                    BahrBottomSheet.Action(
+                        text = confirm,
+                        style = BahrBottomSheet.Action.Style.Destructive,
+                        onClick = onConfirm,
+                        loading = sheet.sending || sheet.checking,
+                        enabled = sheet.canConfirm || (sheet.problem is CancelProblem.QuoteFailed && !sheet.checking),
+                        testTag = CANCEL_CONFIRM_TAG,
+                    ),
+                )
+            },
+        cancel =
+            BahrBottomSheet.Action(
+                text = stringResource(Res.string.cancel_sheet_keep),
+                onClick = onDismiss,
+                enabled = !sheet.sending,
+                testTag = CANCEL_KEEP_TAG,
+            ),
+    )
+}
+
+@Composable
+private fun ColumnScope.CancelBody(sheet: CancelSheet) {
+    val quote = sheet.quote
+    Text(
+        stringResource(Res.string.cancel_sheet_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    RefundAmount(stringResource(Res.string.cancel_sheet_refund), quote.suggestedRefund, Modifier.testTag(CANCEL_REFUND_TAG))
+    deadlineLine(quote)?.let {
+        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    // "When to expect your money" only when there is money to expect (review #2): never under the server's 0.
+    if (quote.suggestedRefund.amount > 0) {
+        Text(
+            stringResource(Res.string.cancel_sheet_refund_how),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val problem =
+        when (val p = sheet.problem) {
+            null -> null
+            CancelProblem.Unclear -> stringResource(Res.string.cancel_sheet_unclear)
+            is CancelProblem.Refused -> refusalLine(p.reason) ?: stringResource(Res.string.ticket_cancel_reason_not_cancellable)
+            is CancelProblem.QuoteFailed -> p.error.localizedMessage()
+            is CancelProblem.Failed -> p.error.localizedMessage()
+        }
+    problem?.let {
+        Text(
+            it,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(CANCEL_PROBLEM_TAG),
+        )
+    }
+}
+
+/** "You get back · 900 EGP" as one row on the sheet's ground: the server's amount, formatted only. */
+@Composable
+private fun RefundAmount(
+    key: String,
+    money: MoneyDto,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = BahrSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
+    ) {
+        Text(
+            key.overlineCase(BahrTheme.locale.isArabic),
+            style = BahrTheme.type.overline,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            BahrFormat.money(money.amount, money.currencyCode, BahrTheme.locale.isArabic),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/**
+ * Under a cancelled booking's refund row: where the money is, from `refundStatus` and `expectedBy` as served. No status
+ * (nothing approved) is "no refund"; REQUESTED without a date waits for staff; an unknown status says it is on its way.
+ */
+@Composable
+internal fun refundStatusLine(cancellation: BookingCancellationDto): String {
+    // The contract's "day to expect the money": its Cairo date only (the time is the day's start, nothing to read).
+    val by = cairoDateTime(cancellation.expectedBy)?.let { BahrFormat.date(it.date) }
+    return when (cancellation.refundStatus) {
+        null -> stringResource(Res.string.ticket_refund_none)
+        REFUND_SUCCEEDED ->
+            by?.let { stringResource(Res.string.ticket_refund_done_by, it) }
+                ?: stringResource(Res.string.ticket_refund_done)
+        REFUND_FAILED -> stringResource(Res.string.ticket_refund_failed)
+        REFUND_REQUESTED ->
+            by?.let { stringResource(Res.string.ticket_refund_on_way_by, it) }
+                ?: stringResource(Res.string.ticket_refund_staff)
+        else -> by?.let { stringResource(Res.string.ticket_refund_on_way_by, it) } ?: stringResource(Res.string.ticket_refund_on_way)
+    }
+}
+
+/** "Free cancellation until Thu 20 Nov, 05:00" (FULL) or "… ended …" (NONE); nothing for any other tier. */
+@Composable
+private fun deadlineLine(quote: BookingCancellationQuoteDto): String? {
+    val until = cairoDateTime(quote.fullRefundUntil)?.let { moment(it) } ?: return null
+    return when (quote.tier) {
+        TIER_FULL -> stringResource(Res.string.ticket_cancel_free_until, until)
+        TIER_NONE -> stringResource(Res.string.ticket_cancel_free_ended, until)
+        else -> null
+    }
+}
+
+/** Why the server says no; null for no reason (an already cancelled booking says so in its header). */
+@Composable
+private fun refusalLine(reason: String?): String? =
+    when (reason) {
+        ApiErrorReasons.DEPARTURE_STARTED -> stringResource(Res.string.ticket_cancel_reason_started)
+        ApiErrorReasons.BOOKING_NOT_CANCELLABLE -> stringResource(Res.string.ticket_cancel_reason_not_cancellable)
+        else -> null
+    }
+
+/** "Thu 20 Nov, 05:00", the time left to right in Arabic too. */
+@Composable
+private fun moment(at: LocalDateTime): String =
+    stringResource(Res.string.ticket_value_comma, BahrFormat.date(at.date), BahrFormat.ltr(BahrFormat.time(at.time)))
+
+@Composable
+private fun CancelLine(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+// openapi `BookingCancellationQuote.tier` and `BookingCancellation.refundStatus` values this file names.
+private const val TIER_FULL = "FULL"
+private const val TIER_NONE = "NONE"
+private const val REFUND_REQUESTED = "REQUESTED"
+private const val REFUND_SUCCEEDED = "SUCCEEDED"
+private const val REFUND_FAILED = "FAILED"
+
+/** openapi `BookingCancellation.initiator` for the traveller's own cancel. */
+internal const val INITIATOR_CUSTOMER = "CUSTOMER"
+
+/** For tests (M6-M1). */
+internal const val TICKET_CANCEL_TAG = "ticket_cancel"
+internal const val TICKET_CANCEL_DEADLINE_TAG = "ticket_cancel_deadline"
+internal const val TICKET_CANCEL_REASON_TAG = "ticket_cancel_reason"
+internal const val TICKET_REFUND_TAG = "ticket_refund"
+internal const val TICKET_REFUND_STATUS_TAG = "ticket_refund_status"
+internal const val CANCEL_CONFIRM_TAG = "cancel_confirm"
+internal const val CANCEL_KEEP_TAG = "cancel_keep"
+internal const val CANCEL_REFUND_TAG = "cancel_refund"
+internal const val CANCEL_PROBLEM_TAG = "cancel_problem"

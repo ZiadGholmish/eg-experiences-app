@@ -23,8 +23,11 @@ import eg.bahr.core.designsystem.theme.BahrTheme
  * container/content pair, so a caller cannot pass raw colours.
  */
 interface BahrBadge {
-    /** Mirrors the contract's `Tone` enum (openapi.yaml), so a server-sent tone maps one-to-one. */
-    enum class Tone { Primary, Secondary, Tertiary, Quaternary, Success }
+    /**
+     * Mirrors the contract's `Tone` enum (openapi.yaml), so a server-sent tone maps one-to-one; plus [Error], the app's
+     * own tone for a status that ended badly (a cancelled booking, M6-M1), which no server tone names.
+     */
+    enum class Tone { Primary, Secondary, Tertiary, Quaternary, Success, Error }
 
     @Immutable
     data class Props(
@@ -73,4 +76,6 @@ internal fun BahrBadge.Tone.colorsIn(
         BahrBadge.Tone.Tertiary -> c.tertiaryContainer to c.onTertiaryContainer
         BahrBadge.Tone.Quaternary -> x.quaternaryContainer to x.onQuaternaryContainer
         BahrBadge.Tone.Success -> x.successContainer to x.onSuccessContainer
+        // The scheme's error pair: what the inbox tints a cancelled booking's row with.
+        BahrBadge.Tone.Error -> c.errorContainer to c.onErrorContainer
     }

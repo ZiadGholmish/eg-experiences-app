@@ -29,8 +29,8 @@ data class JoinedWaitlist(
  * The trip lists', the trip page's and Home's view of the stored waiting-list joins: typed, and
  * never failing a screen.
  *
- * The backend has no anonymous "my waiting lists" read (that waits for OTP identity, M6-M1), so the
- * device remembers its own joins. Reading or writing the file is extra: if it fails the page works
+ * The backend has no anonymous "my waiting lists" read, so the device remembers its own joins (signed in,
+ * `listMyWaitlist` is the account's list, these included once sign-in attached them; M6-M1). Reading or writing the file is extra: if it fails the page works
  * as before (the join is only remembered for this visit), so failures are logged, never shown.
  *
  * [clock] gives "today" as a Cairo calendar date, the zone departure dates are in (the backend lists

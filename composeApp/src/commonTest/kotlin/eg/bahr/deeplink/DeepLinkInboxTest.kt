@@ -39,6 +39,39 @@ class DeepLinkInboxTest {
     }
 
     @Test
+    fun `a tapped booking push waits for the NavHost and is taken once - M6-M1`() {
+        inbox.offerBooking("BRL-7K4M2X9P")
+
+        assertEquals("BRL-7K4M2X9P", inbox.takeBooking())
+        assertNull(inbox.takeBooking())
+    }
+
+    @Test
+    fun `the last tap wins between a booking - a hold and a link`() {
+        inbox.offerBooking("BRL-7K4M2X9P")
+        inbox.offerHold("BRL-OTHER001")
+        assertNull(inbox.pendingBooking.value)
+
+        inbox.offerBooking("BRL-7K4M2X9P")
+        assertNull(inbox.pendingHold.value)
+        assertEquals("BRL-7K4M2X9P", inbox.pendingBooking.value)
+
+        inbox.offer("https://bahr.eg/t/burullus-dawn")
+        assertNull(inbox.pendingBooking.value)
+
+        inbox.offerBooking("BRL-7K4M2X9P")
+        assertNull(inbox.pending.value)
+    }
+
+    @Test
+    fun `a booking ref that is not a reference's shape is ignored`() {
+        inbox.offerBooking("../../etc")
+        inbox.offerBooking("")
+
+        assertNull(inbox.pendingBooking.value)
+    }
+
+    @Test
     fun `a trip link opens the trip once`() {
         inbox.offer("https://bahr.eg/t/burullus-dawn")
 

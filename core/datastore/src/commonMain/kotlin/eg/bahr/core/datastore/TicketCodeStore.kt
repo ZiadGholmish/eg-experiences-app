@@ -44,7 +44,10 @@ interface TicketCodeStore {
         now: Instant,
     )
 
-    /** Forgets the code for [ref]; a reference not stored is ignored. */
+    /**
+     * Forgets the code for [ref]; a reference not stored is ignored. Ordered after any [save] already started, so a code
+     * saved while it is being forgotten does not survive it.
+     */
     suspend fun remove(ref: String)
 
     /** Forgets every code (signed out). */
@@ -74,8 +77,10 @@ class PreferencesTicketCodeStore(
     }
 
     override suspend fun remove(ref: String) {
-        // Read first, as in [clear]: a cancelled or past ticket asks this on every view, and an edit always rewrites.
-        if (code(ref) == null) return
+        // Always an edit, never a read first (M6-M1 review #1): edits run one after another, so this one runs after a
+        // save already on its way (a code read finishing as the booking is cancelled) and removes what it wrote. A read
+        // outside the edit could see the store before that save landed, skip, and leave a cancelled booking's code.
+        // An edit that changes nothing is not written: DataStore writes only data that differs (the M5-M4 #5 concern).
         dataStore.edit { preferences ->
             val stored = decode(preferences[key])
             val kept = stored.filter { it.ref != ref }
@@ -88,7 +93,8 @@ class PreferencesTicketCodeStore(
     }
 
     override suspend fun clear() {
-        // Read first: an edit that changes nothing still rewrites the file.
+        // Read first: skips queueing an edit when nothing is kept (DataStore would not write an unchanged file anyway).
+        // Safe here, unlike in [remove]: sign-out has no save it could race (M6-M1 review #7).
         if (dataStore.data.first()[key] != null) dataStore.edit { it.remove(key) }
     }
 

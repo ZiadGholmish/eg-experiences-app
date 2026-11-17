@@ -20,6 +20,7 @@ import eg.bahr.push.PUSH_LINK
 import eg.bahr.push.PUSH_REF
 import eg.bahr.push.PUSH_TYPE
 import eg.bahr.push.openPush
+import eg.bahr.push.refToOpen
 import kotlinx.coroutines.CoroutineScope
 
 /**
@@ -108,12 +109,14 @@ internal object AndroidPush {
         // A hold's `hold_expiring` (M3-M7) goes under the local reminder's tag, so the two are one in the tray.
         val holdRef = data[PUSH_REF]?.takeIf { data[PUSH_TYPE] == HoldReminder.TYPE }
         val trayTag = holdRef?.let(HoldReminder::tag) ?: tag
+        // A hold's or a booking's push (M6-M1) opens by reference; any other keeps none.
+        val openRef = refToOpen(data[PUSH_TYPE], data[PUSH_REF])
         val open =
             context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 data[PUSH_LINK]?.let { putExtra(PUSH_LINK, it) }
                 data[PUSH_TYPE]?.let { putExtra(PUSH_TYPE, it) }
-                holdRef?.let { putExtra(PUSH_REF, it) }
+                openRef?.let { putExtra(PUSH_REF, it) }
             } ?: return
         val tap =
             PendingIntent.getActivity(
@@ -144,8 +147,8 @@ internal object AndroidPush {
      */
     fun openFromExtras(intent: Intent): Boolean {
         val type = intent.getStringExtra(PUSH_TYPE)
-        // The hold reminder (M3-M7) carries the hold's reference and no link.
-        val ref = intent.getStringExtra(PUSH_REF)?.takeIf { type == HoldReminder.TYPE }
+        // The hold reminder (M3-M7) carries the hold's reference and no link; a booking's push (M6-M1) its reference too.
+        val ref = refToOpen(type, intent.getStringExtra(PUSH_REF))
         val link = intent.getStringExtra(PUSH_LINK)
         if (ref == null && link == null) return false
         openPush(link, type, ref)

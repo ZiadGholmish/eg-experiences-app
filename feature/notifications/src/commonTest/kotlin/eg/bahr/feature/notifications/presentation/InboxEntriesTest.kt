@@ -26,9 +26,11 @@ class InboxEntriesTest {
     fun `targets by kind - unknown types and kinds degrade to a plain item`() {
         assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_confirmed", "booking"))
         assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("trip_reminder", "booking"))
-        assertNull(target("hold_expiring", "hold"), "no hold page from an id, and the booking page says confirmed")
-        assertNull(target("booking_cancelled", "booking"), "the booking page the app has says confirmed")
-        assertNull(target("booking_refund", "booking"))
+        assertNull(target("hold_expiring", "hold"), "no hold page from an id: the hold screen needs its deadline and total")
+        // M6-M1: the booking's details tell it as it is now (cancelled, called off), so these open them too.
+        assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_cancelled", "booking"))
+        assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_refund", "booking"))
+        assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_changed", "booking"))
         assertEquals(AlertTarget.Trip("burullus-dawn"), target("broadcast", "trip", id = "burullus-dawn", slug = "burullus-dawn"))
         assertEquals(AlertTarget.Review("r-1"), target("review_approved", "review", id = "r-1"))
         assertNull(target("broadcast", "none", id = "b-1"))

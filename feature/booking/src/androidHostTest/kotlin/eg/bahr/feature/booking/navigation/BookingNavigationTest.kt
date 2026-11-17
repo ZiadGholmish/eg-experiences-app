@@ -51,6 +51,7 @@ class BookingNavigationTest {
                 composable<BookingRoute> {}
                 composable<HoldRoute> {}
                 composable<OpenHoldRoute> {}
+                composable<BookingConfirmedRoute> {}
             }
         }
         compose.waitForIdle()
@@ -72,6 +73,29 @@ class BookingNavigationTest {
             navigate(TripStub("burullus-murals"))
         }
     }
+
+    /**
+     * M6-M1 review: booking A's details are open and a push (or a row) opens booking B. B gets its own back-stack entry,
+     * so its own view model and scroll; single-top must not hand B the entry (and the page) of A. The same booking twice
+     * (a double tap, the same push again) still does not stack.
+     */
+    @Test
+    fun `another booking's details get their own entry - the same booking again does not stack`() {
+        onNav { navigateToBookingDetails("BRL-AAAAAAAA") }
+        val first = assertNotNullEntry()
+        onNav { navigateToBookingDetails("BRL-BBBBBBBB") }
+        val second = assertNotNullEntry()
+
+        assertTrue(first.id != second.id, "a new entry, not A's reused")
+        assertEquals("BRL-BBBBBBBB", second.toRoute<BookingConfirmedRoute>().ref)
+        assertEquals("BRL-AAAAAAAA", nav.previousBackStackEntry?.toRoute<BookingConfirmedRoute>()?.ref, "Back returns to A")
+
+        onNav { navigateToBookingDetails("BRL-BBBBBBBB") }
+        assertEquals(second.id, assertNotNullEntry().id, "the same booking again: still the one entry")
+        assertEquals("BRL-AAAAAAAA", nav.previousBackStackEntry?.toRoute<BookingConfirmedRoute>()?.ref)
+    }
+
+    private fun assertNotNullEntry() = kotlin.test.assertNotNull(nav.currentBackStackEntry)
 
     @Test
     fun `nothing in progress on the list`() {

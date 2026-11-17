@@ -172,6 +172,55 @@ internal data class BookingDto(
     val canReview: Boolean? = null,
     /** Since MV-B3 on `getBooking` wherever [canReview] is served: the review written for this booking, if any. */
     val review: BookingReviewDto? = null,
+    /**
+     * Since M6-B10 on `getBooking` and `cancelBooking` (not on `listMyBookings`): how a CANCELLED booking was cancelled
+     * and what it gets back. Absent on every other status, and on a hold its traveller released.
+     */
+    val cancellation: BookingCancellationDto? = null,
+)
+
+/**
+ * openapi `BookingCancellation` (M6-B10). [initiator] (`CUSTOMER`, `STAFF`, `DEPARTURE_CALLED_OFF`; an unknown one reads
+ * as STAFF) and [refundStatus] (`REQUESTED`, `SUBMITTED`, `SUCCEEDED`, `FAILED`; absent when [refund] is 0) are strings,
+ * so a value added later cannot fail the decode. [cancelledAt] and [expectedBy] are ISO-8601 instants with Cairo's offset;
+ * [expectedBy] is absent while staff have yet to pay the refund back by hand, and after a failure. [refund] is the
+ * server's approved amount, only ever formatted.
+ */
+@Serializable
+internal data class BookingCancellationDto(
+    val cancelledAt: String,
+    val initiator: String,
+    val refund: MoneyDto,
+    val refundStatus: String? = null,
+    val expectedBy: String? = null,
+)
+
+/**
+ * openapi `BookingCancellationQuote` (`getBookingCancellationQuote`, M6-B10): what cancelling now would give back.
+ * [tier] (`FULL`, `NONE`, `CALLED_OFF`, `NOT_PAID`) and [reason] (`DEPARTURE_STARTED`, `BOOKING_NOT_CANCELLABLE`, absent
+ * when [cancellable] or already cancelled) are strings, as [BookingDto.status]. [suggestedRefund] and [paid] are the
+ * server's money; [fullRefundUntil] an ISO-8601 instant (Cairo offset). The app never works a refund out itself.
+ */
+@Serializable
+internal data class BookingCancellationQuoteDto(
+    val ref: String,
+    val status: String,
+    val tier: String,
+    val paid: MoneyDto,
+    val suggestedRefund: MoneyDto,
+    val fullRefundUntil: String,
+    val cancellable: Boolean,
+    val reason: String? = null,
+)
+
+/**
+ * openapi `CancelMyBookingRequest` (M6-B10): the guest's proof of ownership when no customer token is sent. The details
+ * read bookings by the account's token alone (an app-paid booking is always an account's: paying needs sign-in), so the
+ * app sends no body today; kept to mirror the contract.
+ */
+@Serializable
+internal data class CancelMyBookingRequest(
+    val phone: String? = null,
 )
 
 /**

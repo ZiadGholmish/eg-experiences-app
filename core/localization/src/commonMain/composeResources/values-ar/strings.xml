@@ -348,8 +348,9 @@
     <string name="ticket_value_comma">%1$s، %2$s</string>
     <string name="ticket_value_dot">%1$s · %2$s</string>
     <string name="ticket_where_to_stand">مكان الوقوف</string>
-    <string name="ticket_whatsapp_host">ابعت لـ%1$s على واتساب</string>
-    <string name="ticket_whatsapp_host_unnamed">ابعت للمضيف على واتساب</string>
+    <string name="ticket_whatsapp_host">كلّم المضيف على واتساب، %1$s</string>
+    <string name="ticket_whatsapp_host_unnamed">كلّم المضيف على واتساب</string>
+    <string name="ticket_whatsapp_short">كلّم المضيف على واتساب</string>
     <string name="ticket_screenshot_note">خد سكرين شوت — الشبكة بتقطع في جزء من الطريق.</string>
     <!-- MV-M13: بيفتح تقويم الموبايل والرحلة متكتبة فيه؛ المتغير هو تاريخ الرحلة ("السبت 10 أكتوبر"). -->
     <string name="ticket_add_to_calendar">ضيف %1$s للتقويم</string>
@@ -368,6 +369,28 @@
     <string name="ticket_qr_none_completed">مفيش كود ركوب: الرحلة دي خلصت خلاص.</string>
     <string name="ticket_qr_none_expired">مفيش كود ركوب: الحجز ما اتدفعش.</string>
     <string name="ticket_qr_none_unpaid">كود الركوب هيظهر هنا أول ما الحجز يتدفع.</string>
+    <!-- M6-M1: المسافر بيلغي حجزه بنفسه (cancelBooking, M6-B10). الفلوس والمواعيد من السيرفر. -->
+    <string name="ticket_cancel_action">إلغاء الحجز</string>
+    <string name="ticket_cancel_free_until">الإلغاء ببلاش لحد %1$s.</string>
+    <string name="ticket_cancel_free_ended">الإلغاء ببلاش خلص يوم %1$s. لو لغيت دلوقتي مش هيرجعلك فلوس.</string>
+    <string name="ticket_cancel_reason_started">الرحلة بدأت، فمينفعش تلغي الحجز ده خلاص.</string>
+    <string name="ticket_cancel_reason_not_cancellable">الحجز ده مينفعش يتلغي من الأبلكيشن.</string>
+    <string name="cancel_sheet_title">تلغي الحجز ده؟</string>
+    <string name="cancel_sheet_body">المقاعد هترجع للحجز وكود الركوب هيبطل يشتغل. ومينفعش ترجع في الإلغاء.</string>
+    <string name="cancel_sheet_refund">هيرجعلك</string>
+    <string name="cancel_sheet_refund_how">بعد الإلغاء، الصفحة دي هتقولك الفلوس هتوصل إمتى.</string>
+    <string name="cancel_sheet_confirm">ألغي الحجز</string>
+    <string name="cancel_sheet_keep">خلّي الحجز</string>
+    <string name="cancel_sheet_unclear">مقدرناش نتأكد إذا كان اتلغى. جرّب تاني، مش هيتلغي مرتين.</string>
+    <string name="ticket_note_cancelled_by_you">إنت لغيت الحجز ده، ومالوش مكان في الأتوبيس.</string>
+    <string name="ticket_row_refund">المسترد</string>
+    <string name="ticket_refund_none">مفيش فلوس راجعة للإلغاء ده.</string>
+    <string name="ticket_refund_on_way_by">في الطريق. هتوصلك لحد %1$s.</string>
+    <string name="ticket_refund_on_way">في الطريق.</string>
+    <string name="ticket_refund_staff">فريقنا هيرجعلك الفلوس ويقولك هتوصل إمتى.</string>
+    <string name="ticket_refund_done">الفلوس رجعت.</string>
+    <string name="ticket_refund_done_by">الفلوس رجعت. المفروض تظهرلك لحد %1$s.</string>
+    <string name="ticket_refund_failed">حصلت مشكلة في رجوع الفلوس. فريقنا متابعها وهيكلمك.</string>
     <string name="booking_payer_vf_number">رقم فودافون كاش</string>
     <string name="booking_payer_card_name">الاسم على الكارت</string>
     <string name="booking_payer_card_note">هتكتب بيانات الكارت في صفحة الدفع الآمنة.</string>

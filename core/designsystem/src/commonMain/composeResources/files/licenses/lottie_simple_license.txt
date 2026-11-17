@@ -1,15 +1,26 @@
-Lottie animations in files/lottie/ (read 2026-10-23; details in the burlus repo, docs/design/lottie-licences.md):
+Lottie animations in files/lottie/ (each licence read on the animation's own page on the date given; details in the
+burlus repo, docs/design/lottie-licences.md):
 
-  bell.json      "Notification Bell" by Shrikant Kamble (https://lottiefiles.com/shrikant.kamble)
-                 https://lottiefiles.com/free-animation/notification-bell-E16rrncEmK
-  sailboat.json  "Sailing boat" by Victor Winnhed (https://lottiefiles.com/victorw)
-                 https://lottiefiles.com/free-animation/sailing-boat-bjjirdgrMU
-  no_connection.json  "Journey 404 animation" by Ala Chokri (https://lottiefiles.com/jgdjbzldro), read 2026-11-17
-                 https://lottiefiles.com/free-animation/journey-404-animation-sLenJRuIjP
+  bell.json               "Notification Bell" by Shrikant Kamble (https://lottiefiles.com/shrikant.kamble), 2026-10-23
+                          https://lottiefiles.com/free-animation/notification-bell-E16rrncEmK
+  sailboat.json           "Sailing boat" by Victor Winnhed (https://lottiefiles.com/victorw), 2026-10-23
+                          https://lottiefiles.com/free-animation/sailing-boat-bjjirdgrMU
+  success_check.json      "Success Animation" by Samuel (https://lottiefiles.com/8yxicc420fwuekw3), 2026-10-23
+                          https://lottiefiles.com/free-animation/success-animation-07u0M5nMRN
+  magnifier.json          "No results" by Nzime (https://lottiefiles.com/nzime), 2026-10-23
+                          https://lottiefiles.com/free-animation/no-results-TUMUcoetr5
+  map_route.json          "map opening animation" by Arslan Ali, 2026-11-12
+                          https://lottiefiles.com/free-animation/map-opening-animation-gKBgQYdb1b
+  booking_confirmed.json  "Confirmation" by Kevin Domingo (https://lottiefiles.com/xjrdjpzj8uwe4f3v), 2026-11-12
+                          https://lottiefiles.com/free-animation/confirmation-f5eIF4O4sU
+  sleeping_cat.json       "Sleeping Cat Breathing Loop" by MereCalm (https://lottiefiles.com/ow90zbe4416rtn7i), 2026-11-14
+                          https://lottiefiles.com/free-animation/sleeping-cat-breathing-loop-dPo784b3lF
+  no_connection.json      "Journey 404 animation" by Ala Chokri (https://lottiefiles.com/jgdjbzldro), 2026-11-17
+                          https://lottiefiles.com/free-animation/journey-404-animation-sLenJRuIjP
 
-Both are modified (derivative works): recoloured to the Bahr palette, fills and strokes renamed to colour
-roles, minified. They are distributed under the same licence, copied below from
-https://lottiefiles.com/page/license.
+All of them are modified (derivative works): recoloured to the Bahr palette, fills and strokes renamed to colour
+roles, minified, and some trimmed, cropped or cleaned (each change is listed in docs/design/lottie-licences.md).
+They are distributed under the same licence, copied below from https://lottiefiles.com/page/license.
 
 Lottie Simple License (FL 9.13.21)
 

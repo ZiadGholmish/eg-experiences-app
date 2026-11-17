@@ -34,6 +34,6 @@ val bookingModule =
             HoldViewModel(hold, get(), get(), reminders = get(), checkout = getOrNull<CheckoutConfig>() ?: CheckoutConfig())
         }
         viewModel { ContinueBookingViewModel(get(), get(), reminders = get()) }
-        viewModel { (ref: String) -> BookingConfirmedViewModel(ref, get()) }
+        viewModel { (ref: String, offersCancel: Boolean) -> BookingConfirmedViewModel(ref, get(), offersCancel) }
         viewModel { (ref: String) -> OpenHoldViewModel(ref, get(), get(), errors = get(), reminders = get()) }
     }

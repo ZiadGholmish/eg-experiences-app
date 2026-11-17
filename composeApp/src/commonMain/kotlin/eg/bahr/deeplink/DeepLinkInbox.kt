@@ -80,6 +80,15 @@ internal class DeepLinkInbox {
      */
     val pendingHold: StateFlow<String?> = _pendingHold.asStateFlow()
 
+    private val _pendingBooking = MutableStateFlow<String?>(null)
+
+    /**
+     * The reference of a booking whose push was tapped (M6-M1: cancelled, changed, a host's message), until the Home
+     * tab's NavHost opens its details ([takeBooking]). By reference rather than the push's `link`: that is the web
+     * ticket (`/b/{ref}`), which the app does not open as a link.
+     */
+    val pendingBooking: StateFlow<String?> = _pendingBooking.asStateFlow()
+
     /** [placeOpened]: tapped on a `waitlist_seat_opened` push (M3-M5), rather than opened from a page or an email. */
     fun offer(
         url: String,
@@ -88,6 +97,7 @@ internal class DeepLinkInbox {
         placeOpenedFor = url.takeIf { placeOpened }
         // The last tap wins, whichever kind it was.
         _pendingHold.value = null
+        _pendingBooking.value = null
         _pending.value = url
     }
 
@@ -96,7 +106,23 @@ internal class DeepLinkInbox {
         if (!HoldRef.matches(ref)) return
         _pending.value = null
         placeOpenedFor = null
+        _pendingBooking.value = null
         _pendingHold.value = ref
+    }
+
+    /** A tap on a booking's push (M6-M1). A [ref] that is not a booking reference's shape is ignored. */
+    fun offerBooking(ref: String) {
+        if (!HoldRef.matches(ref)) return
+        _pending.value = null
+        placeOpenedFor = null
+        _pendingHold.value = null
+        _pendingBooking.value = ref
+    }
+
+    /** The pending booking, exactly once (as [takeHold]). */
+    fun takeBooking(): String? {
+        val ref = _pendingBooking.value ?: return null
+        return ref.takeIf { _pendingBooking.compareAndSet(ref, null) }
     }
 
     /** The pending hold, exactly once; compareAndSet, so a tap arriving meanwhile stays for the next call. */

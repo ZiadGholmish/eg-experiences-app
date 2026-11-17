@@ -2,9 +2,17 @@ package eg.bahr.core.datastore
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -99,33 +107,77 @@ class TicketCodeStoreTest {
             assertEquals(code("BRL-1"), store.code("BRL-1"))
         }
 
-    /** M5-M4 review #5: a cancelled or past ticket asks to forget its code on every view; with none kept, no write. */
+    /**
+     * M5-M4 review #5: a cancelled or past ticket asks to forget its code on every view; with none kept, nothing changes
+     * (DataStore writes only data that differs). Since M6-M1 the remove is still an edit, so it is ordered after a save.
+     */
     @Test
-    fun `removing a code that is not kept writes nothing`() =
+    fun `removing a code that is not kept changes nothing`() =
         runTest {
             val preferences = CountingPreferences(InMemoryPreferences())
             val store = PreferencesTicketCodeStore(preferences)
             store.save(code("BRL-1"), now)
-            val writes = preferences.writes
+            val changes = preferences.changes
 
             store.remove("BRL-unknown")
             store.clear()
             store.clear()
 
-            assertEquals(writes + 1, preferences.writes, "only the first clear had something to forget")
+            assertEquals(changes + 1, preferences.changes, "only the first clear had something to forget")
         }
+
+    /**
+     * M6-M1 review #1: a code read finishing as its booking is cancelled saves the code while the cancel forgets it. The
+     * save is still being written when the remove arrives; the remove must wait for it and win, not read the store
+     * before the save lands and skip.
+     */
+    @Test
+    fun `a remove arriving while a save is being written runs after it - the code is gone`() =
+        runTest {
+            val preferences = SlowPreferences()
+            val store = PreferencesTicketCodeStore(preferences)
+
+            val saving = launch { store.save(code("BRL-1"), now) }
+            runCurrent() // the save is in its edit, not written yet
+            val removing = launch { store.remove("BRL-1") }
+            advanceUntilIdle()
+            saving.join()
+            removing.join()
+
+            assertNull(store.code("BRL-1"))
+        }
+
+    /** Edits one at a time, each written a moment after it is worked out, as a file-backed DataStore does. */
+    private class SlowPreferences : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        private val writing = Mutex()
+        override val data = state
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            writing.withLock {
+                val next = transform(state.value)
+                delay(WRITE_MS)
+                state.value = next
+                next
+            }
+
+        private companion object {
+            const val WRITE_MS = 10L
+        }
+    }
 
     private class CountingPreferences(
         private val inner: DataStore<Preferences>,
     ) : DataStore<Preferences> {
-        var writes = 0
+        /** Edits that changed the data: the ones a file-backed DataStore writes. */
+        var changes = 0
             private set
 
         override val data = inner.data
 
         override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-            writes++
-            return inner.updateData(transform)
+            val before = inner.data.first()
+            return inner.updateData(transform).also { if (it != before) changes++ }
         }
     }
 }

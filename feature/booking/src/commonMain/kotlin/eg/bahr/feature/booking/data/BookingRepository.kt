@@ -8,6 +8,7 @@ import eg.bahr.core.datastore.TicketCodeStore
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingTripDto
@@ -66,6 +67,18 @@ internal interface BookingRepository {
 
     /** Forgets the code kept for [ref]: the booking read says it is no longer a ticket for a bus ahead. */
     suspend fun forgetTicket(ref: String)
+
+    /** `getBookingCancellationQuote` (M6-B10): whether [ref] can be cancelled now, and what it would give back. */
+    suspend fun cancellationQuote(ref: String): AppResult<BookingCancellationQuoteDto>
+
+    /**
+     * `cancelBooking` (M6-B10) with [idempotencyKey], the same on a retry of one cancel. A success forgets the boarding
+     * code kept for [ref]: the server stops it working at once.
+     */
+    suspend fun cancel(
+        ref: String,
+        idempotencyKey: String,
+    ): AppResult<BookingDto>
 
     /** Whether someone is signed in (M3-M1: paying needs a customer's token); the checkout fills the payer's name from it. */
     val session: StateFlow<SessionState>
@@ -130,6 +143,17 @@ internal class DefaultBookingRepository(
     }
 
     override suspend fun forgetTicket(ref: String) = keep { tickets.remove(ref) }
+
+    override suspend fun cancellationQuote(ref: String): AppResult<BookingCancellationQuoteDto> = api.cancellationQuote(ref)
+
+    override suspend fun cancel(
+        ref: String,
+        idempotencyKey: String,
+    ): AppResult<BookingDto> {
+        val result = api.cancel(ref, idempotencyKey)
+        if (result is AppResult.Success) forgetTicket(ref)
+        return result
+    }
 
     /** The device's store failing is no reason to fail the screen: the code then just is not kept (or not forgotten). */
     private suspend fun keep(write: suspend () -> Unit) {
