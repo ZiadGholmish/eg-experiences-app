@@ -52,6 +52,7 @@ import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrCountBadge
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPillButton
 import eg.bahr.core.designsystem.components.bahrNavigationSpokenLabel
@@ -175,7 +176,7 @@ internal fun TripListScreen(
                     val error = firstFailure.error
                     // M6-M4: no route to the server gets the traveller and "No connection"; anything else its line.
                     if (error.isOffline) {
-                        BahrNoConnectionView(onRetry = viewModel::refresh, modifier = fill)
+                        BahrNoConnectionView(onRetry = viewModel::refresh, modifier = fill, ground = BahrLottie.Ground.Background)
                     } else {
                         BahrErrorView(
                             message = error.localizedMessage(),

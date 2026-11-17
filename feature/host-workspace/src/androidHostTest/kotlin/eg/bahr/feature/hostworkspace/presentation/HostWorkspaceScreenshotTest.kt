@@ -104,6 +104,17 @@ class HostWorkspaceScreenshotTest {
         departures: HostDepartures = HostDepartures.Loaded(sampleDepartures()),
     ) = HostHomeUiState(session = signedIn, access = access, departures = departures)
 
+    /** M6-M4: who the host is could not be read for want of a network: the bar, then the traveller (still). */
+    @Test fun accessOfflineAr() {
+        reduceSystemMotion()
+        shoot("host_access_offline", AppLanguage.ARABIC) { Home(home(access = HostAccess.Failed(AppError.Network)), HostTab.Departures) }
+    }
+
+    @Test fun accessOfflineEn() {
+        reduceSystemMotion()
+        shoot("host_access_offline", AppLanguage.ENGLISH) { Home(home(access = HostAccess.Failed(AppError.Network)), HostTab.Departures) }
+    }
+
     @Test fun departuresAr() = shoot("host_departures", AppLanguage.ARABIC) { Home(home(), HostTab.Departures) }
 
     @Test fun departuresEn() = shoot("host_departures", AppLanguage.ENGLISH) { Home(home(), HostTab.Departures) }

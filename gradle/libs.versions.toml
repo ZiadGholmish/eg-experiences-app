@@ -130,6 +130,8 @@ okio = "3.9.1"
 
 # Testing: screenshots (Roborazzi on Robolectric, Android JVM) and coverage
 roborazzi = "1.76.0"
+# core:testing's reduceSystemMotion (M6-M4): ApplicationProvider; the version Compose ui-test already brings in.
+androidx-test-core = "1.5.0"
 robolectric = "4.17"
 junit = "4.13.2"
 # Android host tests only (M5-M4): reads the ticket's drawn QR back, the stand-in for a camera in CI.
@@ -242,6 +244,7 @@ zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+androidx-test-core = { module = "androidx.test:core", version.ref = "androidx-test-core" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4", version.ref = "androidxCompose" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest", version.ref = "androidxCompose" }
 konsist = { module = "com.lemonappdev:konsist", version.ref = "konsist" }

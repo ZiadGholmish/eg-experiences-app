@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLoadingView
+import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.action_retry
@@ -70,7 +71,7 @@ internal fun OpenHoldContent(
         val error = state.error
         if (error?.isOffline == true) {
             // M6-M4: the hold could not be read for want of a network.
-            BahrNoConnectionView(onRetry = onRetry, modifier = Modifier.fillMaxWidth().weight(1f))
+            BahrNoConnectionView(onRetry = onRetry, modifier = Modifier.fillMaxWidth().weight(1f), ground = BahrLottie.Ground.Background)
         } else if (error != null) {
             BahrErrorView(
                 message = error.localizedMessage(),

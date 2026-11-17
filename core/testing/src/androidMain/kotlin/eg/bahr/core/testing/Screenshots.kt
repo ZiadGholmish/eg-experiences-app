@@ -53,8 +53,10 @@ fun ComposeContentTestRule.captureFullScreen(name: String) {
 private fun ComposeContentTestRule.waitForLotties() {
     waitForIdle()
     val deadline = System.currentTimeMillis() + LOTTIE_LOAD_TIMEOUT_MS
-    while (onAllNodesWithTag(LOTTIE_LOADING_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
-        check(System.currentTimeMillis() < deadline) { "A Lottie animation was still loading after $LOTTIE_LOAD_TIMEOUT_MS ms" }
+    while (onAllNodesWithTag(SCREENSHOT_LOTTIE_LOADING_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+        check(System.currentTimeMillis() < deadline) {
+            "A Lottie animation was still loading, or failed to load (no fallback), after $LOTTIE_LOAD_TIMEOUT_MS ms"
+        }
         // The parsed file reaches the screen on the next frame; a test that holds the clock gets that frame here.
         if (!mainClock.autoAdvance) mainClock.advanceTimeByFrame()
         Thread.sleep(LOTTIE_POLL_MS)
@@ -72,6 +74,10 @@ fun reduceSystemMotion() {
     Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
 }
 
-private const val LOTTIE_LOADING_TAG = "bahr_lottie_loading"
+/**
+ * The design system's `BAHR_LOTTIE_LOADING_TAG`, repeated: core:testing may not depend on core:designsystem. Public so
+ * the design system's `LottieLoadingTagTest` can pin the two together; a rename on one side fails that test.
+ */
+const val SCREENSHOT_LOTTIE_LOADING_TAG = "bahr_lottie_loading"
 private const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
 private const val LOTTIE_POLL_MS = 10L

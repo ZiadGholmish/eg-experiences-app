@@ -208,7 +208,8 @@ const val BAHR_LOTTIE_READY_TAG = "bahr_lottie_ready"
 
 /**
  * For tests: a [BahrLottie] whose file is still being read (M6-M4). core:testing's `captureScreenshot` waits until
- * none is left, by this same literal (it may not depend on the design system), so a screen whose picture appears
+ * none is left, by this same literal (it may not depend on the design system; `LottieLoadingTagTest` pins the two),
+ * so a screen whose picture appears
  * with an error state never shoots its empty box.
  */
 const val BAHR_LOTTIE_LOADING_TAG = "bahr_lottie_loading"

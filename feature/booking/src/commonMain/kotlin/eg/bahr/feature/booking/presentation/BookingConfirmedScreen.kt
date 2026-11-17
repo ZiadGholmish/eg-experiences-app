@@ -191,7 +191,7 @@ internal fun BookingConfirmedScreen(
                 val error = state.error
                 if (error?.isOffline == true) {
                     // M6-M4: no network and no ticket kept on the device.
-                    BahrNoConnectionView(onRetry = viewModel::load, modifier = Modifier.weight(1f))
+                    BahrNoConnectionView(onRetry = viewModel::load, modifier = Modifier.weight(1f), ground = BahrLottie.Ground.Background)
                     return@Column
                 }
                 BahrErrorView(

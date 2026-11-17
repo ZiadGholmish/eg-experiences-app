@@ -38,6 +38,7 @@ import eg.bahr.core.catalog.presentation.heartTap
 import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.bahrTween
@@ -114,7 +115,7 @@ internal fun HostProfileScreen(
                     when {
                         error == null -> Box(Modifier.fillMaxSize())
                         // M6-M4: the host's page could not be read for want of a network.
-                        error.isOffline -> BahrNoConnectionView(onRetry = viewModel::retry)
+                        error.isOffline -> BahrNoConnectionView(onRetry = viewModel::retry, ground = BahrLottie.Ground.Background)
                         else ->
                             BahrErrorView(
                                 message = error.localizedMessage(),

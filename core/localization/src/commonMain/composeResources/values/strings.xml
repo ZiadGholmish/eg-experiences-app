@@ -536,8 +536,6 @@
     <!-- The notifications page (M3-M6, account handoff §3). Copy from the prototype where it has it; the rest
          (the row menu, the delete confirm sheet (M3-M22), Clear read, the relative times beyond the prototype's) is new: needs a native read. -->
     <string name="alerts_mark_all_read">Mark all as read</string>
-    <string name="alerts_error_title">We couldn’t load your notifications</string>
-    <string name="alerts_error_body">Your connection looks weak. Try again in a moment.</string>
     <string name="alerts_today">Today</string>
     <string name="alerts_earlier">Earlier</string>
     <string name="alerts_time_now">now</string>

@@ -4,6 +4,9 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -18,7 +21,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import eg.bahr.core.common.locale.AppLanguage
+import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BAHR_LOTTIE_READY_TAG
+import eg.bahr.core.designsystem.components.BAHR_NO_CONNECTION_TAG
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
@@ -135,6 +140,36 @@ class PublicProfileScreenshotTest {
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
         assertEquals(TravellerProfileUiState(isLoading = false, notAvailable = true), PRIVATE_TRAVELLER)
+    }
+
+    /** M6-M4: offline, the traveller's page and the settings page show the no-connection state; a 500 does not. */
+    @Test
+    fun `offline shows the no-connection state, a server error the plain one`() {
+        val offline = AppError.Network
+        val server = AppError.Api(code = "INTERNAL_ERROR", message = null, httpStatus = SERVER_ERROR)
+        var error: AppError by mutableStateOf(offline)
+        var page by mutableStateOf(true)
+        compose.setContent {
+            Themed(AppLanguage.ENGLISH, reducedMotion = true) {
+                if (page) {
+                    TravellerProfileContent(
+                        TravellerProfileUiState(isLoading = false, error = error),
+                        onBack = {},
+                        onTripClick = {},
+                        onRetry = {},
+                    )
+                } else {
+                    PublicProfileSettingsContent(PublicProfileSettingsUiState(isLoading = false, error = error), PublicProfileActions())
+                }
+            }
+        }
+        for (traveller in listOf(true, false)) {
+            page = traveller
+            error = offline
+            compose.onNodeWithTag(BAHR_NO_CONNECTION_TAG).assertExists()
+            error = server
+            compose.onAllNodesWithTag(BAHR_NO_CONNECTION_TAG).assertCountEquals(0)
+        }
     }
 
     @Test
@@ -312,6 +347,9 @@ class PublicProfileScreenshotTest {
     }
 
     private companion object {
+        /** An internal server error: a failure that is not the network's. */
+        const val SERVER_ERROR = 500
+
         val PUBLIC = VISIBILITY.copy(isPublic = true, showPastTrips = true, showLikes = false)
     }
 }

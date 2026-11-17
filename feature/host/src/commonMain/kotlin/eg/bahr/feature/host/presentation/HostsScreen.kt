@@ -64,6 +64,7 @@ import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrBackButton
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrFilterChip
+import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrSearchField
 import eg.bahr.core.designsystem.components.BahrSkeleton
@@ -408,7 +409,7 @@ private fun LazyListScope.hostsBody(
             item(key = KEY_ERROR, contentType = KEY_ERROR) {
                 // M6-M4: the first page could not reach the server.
                 if (status.error.isOffline) {
-                    BahrNoConnectionView(onRetry = onRetry, modifier = bahrAnimateItem())
+                    BahrNoConnectionView(onRetry = onRetry, modifier = bahrAnimateItem(), ground = BahrLottie.Ground.Background)
                 } else {
                     BahrErrorView(
                         message = status.error.localizedMessage(),

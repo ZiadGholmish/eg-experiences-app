@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.catalog.presentation.media.ViewerMedia
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.theme.BahrMotion
 import eg.bahr.core.designsystem.theme.BahrSpacing
@@ -106,7 +107,11 @@ internal fun TripDetailScreen(
     val error = state.error
     if (error != null && state.trip == null && error.isOffline) {
         // M6-M4: the trip could not be read for want of a network.
-        BahrNoConnectionView(onRetry = viewModel::load, modifier = modifier.windowInsetsPadding(WindowInsets.statusBars))
+        BahrNoConnectionView(
+            onRetry = viewModel::load,
+            modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
+            ground = BahrLottie.Ground.Background,
+        )
         return
     }
     if (error != null && state.trip == null) {

@@ -32,6 +32,7 @@ import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.designsystem.components.BAHR_LOTTIE_READY_TAG
+import eg.bahr.core.designsystem.components.BAHR_NO_CONNECTION_TAG
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
@@ -96,6 +97,33 @@ class TripDetailScreenshotTest {
 
     @After
     fun restoreLocale() = Locale.setDefault(deviceLocale)
+
+    /**
+     * M6-M4: the trip could not be read for want of a network: the traveller (still, as reduced motion draws it),
+     * "No connection" and "Try again".
+     */
+    @Test
+    fun offlineArabic() = offline(AppLanguage.ARABIC)
+
+    @Test
+    fun offlineEnglish() = offline(AppLanguage.ENGLISH)
+
+    private fun offline(language: AppLanguage) =
+        snap("trip_detail_offline", language, lottie = true) {
+            tripBySlug = { AppResult.Failure(AppError.Network) }
+            departuresFor = { AppResult.Failure(AppError.Network) }
+        }
+
+    /** M6-M4: any other first-load failure (here a 503) keeps the plain message: no traveller, no "No connection". */
+    @Test
+    fun `a server error keeps the plain view`() {
+        snap(null, AppLanguage.ENGLISH) {
+            tripBySlug = { AppResult.Failure(AppError.Api("INTERNAL_ERROR", null, SERVICE_UNAVAILABLE)) }
+            departuresFor = { AppResult.Failure(AppError.Api("INTERNAL_ERROR", null, SERVICE_UNAVAILABLE)) }
+        }
+        compose.onAllNodesWithTag(BAHR_NO_CONNECTION_TAG).assertCountEquals(0)
+        compose.onNodeWithText("Something went wrong. Try again.").assertExists()
+    }
 
     /** Text first: the list card's title, location and price, everything else shimmering. */
     @Test
@@ -985,6 +1013,9 @@ class TripDetailScreenshotTest {
     )
 
     private companion object {
+        /** The server's "unavailable" status: retryable, and not a network failure. */
+        const val SERVICE_UNAVAILABLE = 503
+
         /** A two-digit count, so the heart's pill is at its usual width. */
         const val LIKES = 12
 

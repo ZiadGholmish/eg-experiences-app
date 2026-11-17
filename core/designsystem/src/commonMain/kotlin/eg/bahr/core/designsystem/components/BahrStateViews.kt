@@ -106,7 +106,9 @@ fun BahrErrorView(
  * what to check, and "Try again". Only for a network failure (`AppError.isOffline` in core:localization); every
  * other failure keeps the plain [BahrErrorView], whose message says what went wrong.
  *
- * [ground] is what the page under it is, so the picture's `surface` parts (the lifebuoy's light bands) match it.
+ * [ground] is what the page under it is, so the picture's `surface` parts (the lifebuoy's light bands) match it:
+ * `Background` on the app's off-white pages (Home, the lists, the trip page, booking, My trips), `Surface` on the white
+ * ones (Alerts, settings forms, host mode, the map's panel).
  */
 @Composable
 fun BahrNoConnectionView(

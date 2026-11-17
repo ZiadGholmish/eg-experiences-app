@@ -549,8 +549,6 @@
     <string name="alerts_empty_body">هنقولك هنا لما حجزك يتأكد، أو مكان يفضى في رحلة مستنيها، أو المضيف يبعتلك.</string>
     <!-- صفحة الإشعارات (M3-M6). اللي مش في البروتوتايب محتاج قراية من حد بيتكلم مصري. -->
     <string name="alerts_mark_all_read">اعتبرهم اتقروا</string>
-    <string name="alerts_error_title">مش قادرين نجيب الإشعارات</string>
-    <string name="alerts_error_body">شكل النت ضعيف. جرّب تاني كمان شوية.</string>
     <string name="alerts_today">النهارده</string>
     <string name="alerts_earlier">قبل كده</string>
     <string name="alerts_time_now">دلوقتي</string>

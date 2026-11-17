@@ -22,6 +22,8 @@ kotlin {
             implementation(libs.androidx.compose.ui.test.junit4)
             implementation(libs.roborazzi)
             implementation(libs.roborazzi.compose)
+            // reduceSystemMotion (M6-M4) reads the test application's settings through ApplicationProvider.
+            implementation(libs.androidx.test.core)
         }
     }
 }
