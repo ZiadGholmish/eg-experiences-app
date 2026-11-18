@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import eg.bahr.core.catalog.data.LikeState
 import eg.bahr.core.catalog.model.NextDepartureDto
@@ -34,6 +36,7 @@ import eg.bahr.core.designsystem.components.BahrSkeletonCard
 import eg.bahr.core.designsystem.components.BahrSkeletonLine
 import eg.bahr.core.designsystem.components.ImageGround
 import eg.bahr.core.designsystem.components.SeatBadge
+import eg.bahr.core.designsystem.components.bahrLikeButtonWidestWidth
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.theme.BahrSize
 import eg.bahr.core.designsystem.theme.BahrSpacing
@@ -88,12 +91,14 @@ fun TripCard(
             PhotoCorners(
                 // The photo's own size: the badges never spill onto the text under it.
                 modifier = Modifier.matchParentSize(),
+                // The badges keep their places whatever the count does (MP-M6): see [PhotoCorners].
+                heartReserve = like?.let { bahrLikeButtonWidestWidth() },
                 heart =
                     like?.let {
                         {
                             BahrLikeButton(
                                 // The 48dp touch target around the drawn heart makes up the rest of the corner's gap.
-                                modifier = Modifier.padding(BahrSpacing.xs),
+                                modifier = Modifier.padding(HeartPadding),
                                 props = BahrLikeButton.Props(liked = it.liked, count = it.count, enabled = enabled, onToggle = onLike),
                             )
                         }
@@ -154,14 +159,18 @@ fun TripCard(
 
 private const val TITLE_LINES = 2
 
+/** Around the heart's touch target, to the photo's edges. */
+internal val HeartPadding = BahrSpacing.xs
+
 /** How far inside its box the card's heart is drawn, top and bottom: its padding, and the 48dp touch target around the 34dp pill. */
-private val HeartSlop = BahrSpacing.xs + (BahrSize.touchTarget - BahrSize.likeButton) / 2
+private val HeartSlop = HeartPadding + (BahrSize.touchTarget - BahrSize.likeButton) / 2
 
 /**
- * The same at its sides: its padding only. The pill is wider than the 48dp target since MP-M4, so the target adds nothing
- * there, and a badge beside it keeps its gap from the drawn pill.
+ * The same at its sides: its padding only. Right for the widest pill the badges are laid out against (two digits, wider
+ * than the 48dp target), where the target adds nothing at the sides and a badge beside it keeps its gap from the drawn
+ * pill. A narrower pill (MP-M6: the round one at 0, drawn at the target's end) only leaves the badge more room.
  */
-private val HeartSideSlop = BahrSpacing.xs
+private val HeartSideSlop = HeartPadding
 
 /**
  * What sits over a card's photo (MP-M1): the [heart] at the top end, and the [badges] (the trip's, then a multi-day
@@ -171,10 +180,15 @@ private val HeartSideSlop = BahrSpacing.xs
  * - only when neither works does it go beside the heart and end in "…".
  * Never below the photo: the layout is the photo's size ([BoxScope.matchParentSize] by the caller). A Layout rather
  * than a `BoxWithConstraints`: cards are lazy-list items, where subcomposition is costly.
+ *
+ * The badges are laid out against the heart's [heartReserve] (the button's widest below 100 likes, see [heartRoom]) or its live width if that is
+ * wider, never against a narrower live width: the pill hugs its count and grows with a like (MP-M6), and a badge must
+ * not hop from beside it to under it, or re-ellipsize, mid-animation.
  */
 @Composable
 private fun PhotoCorners(
     heart: (@Composable () -> Unit)?,
+    heartReserve: Dp?,
     modifier: Modifier = Modifier,
     badges: @Composable () -> Unit,
 ) {
@@ -189,13 +203,14 @@ private fun PhotoCorners(
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val heartPlaceable = heartMeasurables.firstOrNull()?.measure(loose)
         val heartWidth = heartPlaceable?.width ?: 0
+        val heartRoom = heartRoom(heartWidth, heartReserve)
         val heartHeight = heartPlaceable?.height ?: 0
         val full = (width - 2 * inset).coerceAtLeast(0)
         // The heart's box is its touch target: the drawn pill sits [HeartSlop] inside it. Badges keep a gap from the pill
         // itself, not from the invisible target, so they may reach into the slop.
         val slop = if (heartPlaceable == null) 0 else HeartSlop.roundToPx()
         val sideSlop = if (heartPlaceable == null) 0 else HeartSideSlop.roundToPx()
-        val beside = if (heartPlaceable == null) full else (width - inset - heartWidth + sideSlop - gap).coerceAtLeast(0)
+        val beside = if (heartPlaceable == null) full else (width - inset - heartRoom + sideSlop - gap).coerceAtLeast(0)
         var besideY = inset
         var belowY = if (heartPlaceable == null) 0 else heartHeight - slop + gap
         val placed =
@@ -215,6 +230,17 @@ private fun PhotoCorners(
         }
     }
 }
+
+/**
+ * The room the badges leave the heart's box ([live]: the button and its [HeartPadding]): its widest below 100 likes
+ * ([widest], the button alone), or [live] if that is wider (past 99). The padding is added in whole pixels per side, as
+ * `Modifier.padding` rounds it, so at 10 to 99 likes the two agree to the pixel at any density (at 420dpi an `xs` side
+ * is 10.5px: 11 + 11 laid out, 21 if added in dp first) and a badge never moves between 9 and 10 (MP-M6 review #1).
+ */
+internal fun Density.heartRoom(
+    live: Int,
+    widest: Dp?,
+): Int = maxOf(live, widest?.let { it.roundToPx() + 2 * HeartPadding.roundToPx() } ?: 0)
 
 /**
  * A [TripCard] still loading (M3-M14): the card itself, its photo's reserved room and a line where

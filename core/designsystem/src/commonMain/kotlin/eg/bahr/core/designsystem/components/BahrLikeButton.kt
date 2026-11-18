@@ -5,6 +5,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -37,18 +38,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.offset
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrElevation
@@ -65,16 +74,18 @@ import eg.bahr.core.localization.generated.resources.like_count
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * The like pill (MP-M1, reshaped in MP-M4; HANDOFF "Trip cards" / trip page item 1: a translucent favourite button over
  * the photo): a filled heart when [Props.liked], an outlined one when not, and the trip's public like count beside it.
  *
- * Shape (MP-M4, user 2026-11-18: "more wider so look nice"): a pill with room either side, never a tight circle. Its
- * width is stable: it always reserves room for the heart and a two-digit count, so liking a trip (0 → 1, 9 → 10) never
- * changes the pill's width and the badges beside it on a card never reflow. It grows only past 99. At 0 the count is
- * hidden and the heart sits in the middle of that same pill; when a count arrives the heart glides to the start as the
- * digit rolls in.
+ * Shape (MP-M6, user 2026-11-18: "the whole content to resize width, not the content"): the pill hugs what it holds.
+ * At 0 likes it is the heart alone in a circle; with a count it is a pill with room either side of the heart and the
+ * digits (MP-M4: "more wider so look nice"). When the count gains or loses a digit (0 → 1, 9 → 10, and back) the pill
+ * itself grows or shrinks, its ground and shadow with it, in step with the digit roll. Its end edge stays put (it is
+ * drawn at the end of its touch target and its callers anchor it at their end), so it grows inward, toward the badges
+ * or the back button, and never pushes them.
  *
  * Motion (MP-M4), all from [BahrMotion] and all instant under reduce motion ([BahrTheme.reducedMotion]):
  * - the count rolls when it changes: each digit that changes slides up and out while its new digit slides up and in
@@ -89,6 +100,7 @@ import org.jetbrains.compose.resources.stringResource
  *
  * Touch: both pills are laid out in a 48dp target (the card's is drawn 34dp tall, the hero's 44dp, as the back button
  * beside it). The hero's caller takes the 2dp either side back from its padding so the drawn pill stays level with Back.
+ * The round pill at 0 is narrower than the target: it sits at the target's end, the rest of the target before it.
  *
  * Teal (`primary`), not the prototype's coral: coral (`tertiary`) is the action colour and nothing else
  * (docs/design-language.md); see the MP-M1 report.
@@ -123,7 +135,7 @@ fun BahrLikeButton(
     val label = stringResource(Res.string.like_action)
     val spoken = "$label, ${pluralStringResource(Res.plurals.like_count, props.count, props.count)}"
     val reduced = BahrTheme.reducedMotion
-    val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_DIGITS)
+    val style = countStyle()
     // Read only in the draw phase (graphicsLayer), so the pop never recomposes the pill.
     val pop = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
@@ -154,17 +166,24 @@ fun BahrLikeButton(
                     },
                 ).semantics { contentDescription = spoken }
                 .testTag(LIKE_BUTTON_TAG),
-        contentAlignment = Alignment.Center,
+        // At the end, not the middle: the round pill at 0 is narrower than the target, and its end edge must not move
+        // when it grows into a pill.
+        contentAlignment = Alignment.CenterEnd,
     ) {
+        // The pill's width is its insets plus the heart and the count's own animated width (the roll's size transform),
+        // so it grows and shrinks with the roll; the insets follow in the same time, read only while laying out.
+        val countInset = countInset(props.size)
+        val withCount = animateFloatAsState(if (props.count > 0) 1f else 0f, bahrTween())
         Box(
             modifier =
                 Modifier
+                    .testTag(LIKE_PILL_TAG)
                     .height(height)
                     .then(shadow)
                     .clip(shape)
                     .background(BahrTheme.colors.surfaceTranslucent)
                     .indication(interactions, LocalIndication.current)
-                    .padding(horizontal = if (hero) BahrSpacing.lg else BahrSpacing.md),
+                    .pillInsets(height = height, countInset = countInset, withCount = { withCount.value }),
             contentAlignment = Alignment.Center,
         ) {
             PillContent(liked = props.liked, count = props.count, style = style, reduced = reduced, pop = { pop.value })
@@ -172,7 +191,90 @@ fun BahrLikeButton(
     }
 }
 
-/** The heart and the count, over the room the pill always keeps for them. */
+/**
+ * The like pill's width with a two-digit count, its touch target included: the widest it gets below 100 likes (MP-M6).
+ * A neighbour laid out beside the pill (a trip card's badges) measures against this, not the pill's live width, so a
+ * like that grows the pill (0 → 1, 9 → 10) never moves the neighbour from beside the pill to under it. The pill reaches
+ * past it only at 100 likes.
+ *
+ * A whole number of pixels, summed part by part as [pillInsets] and the pill's row lay the live pill out, so
+ * `roundToPx()` on it gives the live target's width at 10 to 99 at any density. A caller adding padding around the
+ * button rounds that padding on its own too, as `Modifier.padding` does (each side to whole pixels), never adds it in dp
+ * first.
+ */
+@Composable
+fun bahrLikeButtonWidestWidth(size: BahrLikeButton.Size = BahrLikeButton.Size.Card): Dp {
+    val style = countStyle()
+    val density = LocalDensity.current
+    val fonts = LocalFontFamilyResolver.current
+    return remember(style, density, size, fonts) {
+        with(density) {
+            val digits = WidestDigits.widthPx(style, density, fonts)
+            val pill =
+                2 * countInset(size).roundToPx() + BahrSize.iconMedium.roundToPx() + COUNT_GAP.roundToPx() + digits
+            maxOf(BahrSize.touchTarget.roundToPx(), pill).toDp()
+        }
+    }
+}
+
+/**
+ * "00" measured once for every card on screen, not once per card (cards are lazy-list items): kept until the style, the
+ * density (with its font scale) or the fonts change. Composition runs on the main thread, so a plain field is enough.
+ */
+private object WidestDigits {
+    private var key: Key? = null
+    private var width = 0
+
+    fun widthPx(
+        style: TextStyle,
+        density: Density,
+        fonts: FontFamily.Resolver,
+    ): Int {
+        val wanted = Key(style, density, fonts)
+        if (wanted != key) {
+            val measurer = TextMeasurer(fonts, density, LayoutDirection.Ltr, cacheSize = 0)
+            width = measurer.measure(WIDEST_SHORT_COUNT, style, maxLines = 1).size.width
+            key = wanted
+        }
+        return width
+    }
+
+    private data class Key(
+        val style: TextStyle,
+        val density: Density,
+        val fonts: FontFamily.Resolver,
+    )
+}
+
+@Composable
+@ReadOnlyComposable
+private fun countStyle(): TextStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR_DIGITS)
+
+/** The pill's inset either side of the heart and its count (MP-M4's room either side). */
+private fun countInset(size: BahrLikeButton.Size): Dp = if (size == BahrLikeButton.Size.Hero) BahrSpacing.lg else BahrSpacing.md
+
+/**
+ * The pill's side insets, read in the layout phase so the animated change never recomposes the pill. At 0 likes
+ * ([withCount] 0) they make the heart alone a circle: in whole pixels they add up to the pill's height less the heart's,
+ * the odd pixel, if any, on the end side, so the circle is exactly round at any density. With a count ([withCount] 1)
+ * each is [countInset], rounded on its own as [bahrLikeButtonWidestWidth] sums it.
+ */
+private fun Modifier.pillInsets(
+    height: Dp,
+    countInset: Dp,
+    withCount: () -> Float,
+): Modifier =
+    layout { measurable, constraints ->
+        val round = height.roundToPx() - BahrSize.iconMedium.roundToPx()
+        val wide = 2 * countInset.roundToPx()
+        val total = round + ((wide - round) * withCount()).roundToInt()
+        val start = total / 2
+        val placeable = measurable.measure(constraints.offset(horizontal = -total))
+        val width = constraints.constrainWidth(placeable.width + total)
+        layout(width, placeable.height) { placeable.placeRelative(start, 0) }
+    }
+
+/** The heart and the count. */
 @Composable
 private fun PillContent(
     liked: Boolean,
@@ -181,12 +283,6 @@ private fun PillContent(
     reduced: Boolean,
     pop: () -> Float,
 ) {
-    // The widest the pill gets below 100 likes: what holds its width still (drawn in no colour, never read out).
-    Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.size(BahrSize.iconMedium))
-        Spacer(Modifier.width(COUNT_GAP))
-        Text(RESERVED_COUNT, style = style, color = Color.Transparent, maxLines = 1)
-    }
     // Said in the pill's own label, with its plural: never digit by digit, nor twice while a digit rolls.
     Row(Modifier.clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
         Icon(
@@ -284,7 +380,7 @@ private class RollMotion(
         return ContentTransform(
             targetContentEnter = slideInVertically(slide) { it * enterFrom } + fadeIn(fade),
             initialContentExit = slideOutVertically(slide) { -it * enterFrom } + fadeOut(fade),
-            // The pill's content resizes with the roll (0 → 1, 9 → 10), so the heart glides rather than jumps.
+            // The count's width follows the roll (0 → 1, 9 → 10), and the pill hugs it: this is what grows the pill.
             sizeTransform = SizeTransform(clip = false) { _, _ -> size },
         )
     }
@@ -305,11 +401,16 @@ private data class Slot(
     val count: Int,
 )
 
-/** For tests: a heart. */
+/** For tests: a heart (its whole touch target). */
 const val LIKE_BUTTON_TAG = "bahr_like_button"
 
-/** The digits the pill's width always has room for: two, so 0 → 1 → 99 never resizes it. Tabular, so any two fit. */
-private const val RESERVED_COUNT = "00"
+/** For tests: the drawn pill inside [LIKE_BUTTON_TAG]'s target. */
+internal const val LIKE_PILL_TAG = "bahr_like_pill"
+
+/** Any two digits: tabular, so as wide as every count from 10 to 99. */
+private const val WIDEST_SHORT_COUNT = "00"
+
+/** Every digit the same width, so a count that keeps its length (12 → 13) keeps the pill's width. */
 private const val TABULAR_DIGITS = "tnum"
 
 /** Between the heart and the count. */
