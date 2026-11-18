@@ -90,33 +90,57 @@ internal fun StatTile(
 
 /**
  * The handoff's seat bar (§7): one cell per seat, booked in `primary`, held (not paid yet: they lapse unless paid) in
- * `tertiaryContainer` (the app's hold ground), free in `track`. Past [MAX_CELLS] seats the cells would be slivers, so the
+ * `seatHeld` (amber; the handoff's `tertiaryContainer` all but vanished on the track, M6-M6), free in `track`. Past [MAX_CELLS] seats the cells would be slivers, so the
  * bar becomes three plain segments of the same colours. Drawn in one pass, start to end (it mirrors in RTL). Hidden
- * from screen readers: [description] (the legend's words) is read instead.
+ * from screen readers: [description] (the legend's words) is read instead; `null` leaves it silent, for a caller whose
+ * own text already says the counts (one description per card, M6-M6).
+ *
+ * [compact] (M6-M6, each date of "Your dates"; the handoff has none): a thin pill ([BahrSize.seatBarCompact]) that is
+ * always proportional segments, never cells. At that height cells read as dashes, a 60-seat bus would draw 3px
+ * slivers, and a list mixing an 18-seat boat with a 60-seat bus should compare fill, not cell counts. [muted] (a
+ * called-off date) draws the taken seats in the disabled ink, so the date reads as no longer running at a glance;
+ * booked and held merge there, which costs nothing, since a called-off date has no live holds.
  */
 @Composable
 internal fun SeatBar(
     booked: Int,
     held: Int,
     capacity: Int,
-    description: String,
+    description: String?,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    muted: Boolean = false,
 ) {
-    val bookedColor = MaterialTheme.colorScheme.primary
-    val heldColor = MaterialTheme.colorScheme.tertiaryContainer
+    val bookedColor = if (muted) BahrTheme.colors.onSurfaceDisabled else MaterialTheme.colorScheme.primary
+    val heldColor = if (muted) BahrTheme.colors.onSurfaceDisabled else BahrTheme.colors.seatHeld
     val freeColor = BahrTheme.colors.track
     val total = capacity.coerceAtLeast(1)
     val bookedCells = booked.coerceIn(0, total)
     val heldCells = held.coerceIn(0, total - bookedCells)
+    val shape = if (compact) BahrTheme.shapes.full else null
     val corner = BahrTheme.shapes.extraSmall.topStart
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(BahrSize.seatBar)
-                .clearAndSetSemantics { contentDescription = description }
+                .height(if (compact) BahrSize.seatBarCompact else BahrSize.seatBar)
+                // The compact pill rounds the bar as a whole, so its segments are plain rectangles with no notch between.
+                .then(if (shape != null) Modifier.clip(shape) else Modifier)
+                .clearAndSetSemantics { description?.let { contentDescription = it } }
                 .drawWithCache {
                     val rtl = layoutDirection == LayoutDirection.Rtl
+                    if (compact) {
+                        // Booked then held, from the start edge, over the free track: a full date is one solid bar.
+                        val bookedWidth = size.width * bookedCells / total
+                        val heldWidth = size.width * heldCells / total
+                        val bookedStart = if (rtl) size.width - bookedWidth else 0f
+                        val heldStart = if (rtl) size.width - bookedWidth - heldWidth else bookedWidth
+                        return@drawWithCache onDrawBehind {
+                            drawRect(freeColor)
+                            if (bookedWidth > 0f) drawRect(bookedColor, Offset(bookedStart, 0f), Size(bookedWidth, size.height))
+                            if (heldWidth > 0f) drawRect(heldColor, Offset(heldStart, 0f), Size(heldWidth, size.height))
+                        }
+                    }
                     val radius = CornerRadius(corner.toPx(Size(BahrSize.seatBar.toPx(), BahrSize.seatBar.toPx()), this))
                     onDrawBehind {
                         fun colorAt(index: Int) =

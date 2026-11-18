@@ -434,6 +434,13 @@ object BahrSize {
     val seatBarGap = 3.dp
 
     /**
+     * The compact seat bar on each date of host mode's "Your dates" list (M6-M6; the handoff has none): thin enough to
+     * sit under the "X of Y booked" line as a glance at the fill, thick enough that a held segment of one or two seats
+     * still shows next to the booked one.
+     */
+    val seatBarCompact = 8.dp
+
+    /**
      * Host mode's ticket scanner (M5-M5; the handoff has no scanner): the square window the QR code is aimed into, its
      * four corner marks ([scanFrameCorner] long, [scanFrameStroke] thick) and the dim around it. Sized so a phone held
      * at arm's length fills it with a ticket on another phone.
