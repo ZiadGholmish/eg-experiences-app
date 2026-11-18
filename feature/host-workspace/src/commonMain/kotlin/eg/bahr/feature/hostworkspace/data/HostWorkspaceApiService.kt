@@ -10,6 +10,8 @@ import eg.bahr.feature.hostworkspace.model.BroadcastRequest
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutPageDto
+import eg.bahr.feature.hostworkspace.model.HostStatementDto
 import eg.bahr.feature.hostworkspace.model.HostTokensDto
 import eg.bahr.feature.hostworkspace.model.ManualBookingRequest
 import eg.bahr.feature.hostworkspace.model.PasswordChangeRequest
@@ -27,7 +29,7 @@ import io.ktor.http.encodeURLPathPart
 /**
  * Host mode's operations of openapi (M5-B0…B3): `signInWithPassword`, `changePassword`, `getHostMe`,
  * `listHostDepartures`, `getHostDeparture`, `broadcastToDeparture`, `createManualBooking`, `markManualBookingPaid`, and
- * (M5-B6) `boardTraveller` and `undoBoarding`.
+ * (M5-B6) `boardTraveller` and `undoBoarding`, and (M6-M2) `getHostStatement` and `listHostPayouts`.
  * [client] is core:network's host client: the host's bearer, never the traveller's. Refresh and sign-out belong to
  * `HostSession`. Nothing here is retried on its own; `X-Requested-With` is never sent, so the server always takes the
  * body path for the refresh token.
@@ -103,6 +105,21 @@ internal class HostWorkspaceApiService(
         departureId: String,
         ref: String,
     ): AppResult<Unit> = callApi { client.delete("host/departures/$departureId/board/${ref.encodeURLPathPart()}") }
+
+    /** [period] `YYYY-MM`, a Cairo month; null: the server's this month (the app never guesses it from the device clock). */
+    suspend fun statement(period: String? = null): AppResult<HostStatementDto> =
+        callApi { client.get("host/statement") { period?.let { parameter("period", it) } } }
+
+    suspend fun payouts(
+        page: Int,
+        size: Int,
+    ): AppResult<HostPayoutPageDto> =
+        callApi {
+            client.get("host/payouts") {
+                parameter("page", page)
+                parameter("size", size)
+            }
+        }
 
     private companion object {
         const val IDEMPOTENCY_KEY = "Idempotency-Key"

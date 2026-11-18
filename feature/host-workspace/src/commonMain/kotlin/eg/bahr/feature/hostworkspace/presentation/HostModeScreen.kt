@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -26,6 +27,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.compose.collectAsLazyPagingItems
 import eg.bahr.core.designsystem.components.BahrBadge
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
@@ -83,9 +87,10 @@ import eg.bahr.core.localization.generated.resources.host_profile_verified
 import eg.bahr.core.localization.generated.resources.host_seats_of
 import eg.bahr.core.localization.generated.resources.host_seats_of_held
 import eg.bahr.core.localization.generated.resources.host_sign_out
-import eg.bahr.core.localization.generated.resources.host_suspended_body
+import eg.bahr.core.localization.generated.resources.host_suspended_tab_body
 import eg.bahr.core.localization.generated.resources.host_suspended_title
 import eg.bahr.core.localization.generated.resources.host_tab_departures
+import eg.bahr.core.localization.generated.resources.host_tab_earnings
 import eg.bahr.core.localization.generated.resources.tab_profile
 import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
@@ -101,8 +106,11 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Host mode's own two tabs (M5-M1: Departures · Profile), drawn by host mode, not the traveller's bar. */
-internal enum class HostTab { Departures, Profile }
+/**
+ * Host mode's own tabs (M5-M1: Departures · Profile; M6-M2: Earnings between them), drawn by host mode, not the
+ * traveller's bar. The order is the bar's: an item's index is its entry's.
+ */
+internal enum class HostTab { Departures, Earnings, Profile }
 
 /**
  * Host mode (M5-M1), pushed from Profile: the sign-in while host mode's own session is signed out, else the host's
@@ -139,7 +147,8 @@ internal fun HostModeScreen(
         }
         is SessionState.SignedIn -> {
             RefreshesOnReturn(home::refresh)
-            var tab by rememberSaveable { mutableStateOf(HostTab.Departures) }
+            val suspended = state.access == HostAccess.Suspended
+            var tab by rememberHostTab(suspended)
             HostHomeContent(
                 state = state,
                 tab = tab,
@@ -151,9 +160,44 @@ internal fun HostModeScreen(
                         onRetry = home::refresh,
                         onSignOut = home::signOut,
                     ),
+                earnings = { modifier -> EarningsTab(suspended, modifier) },
             )
         }
     }
+}
+
+/**
+ * The tab on show, kept across a rotation. M6-M2, as the web (M6-W4): a suspended host lands on Earnings, the one thing
+ * still open to them, whatever tab was chosen before; they may still open the others (each says why it is closed).
+ */
+@Composable
+internal fun rememberHostTab(suspended: Boolean): MutableState<HostTab> {
+    val tab = rememberSaveable { mutableStateOf(HostTab.Departures) }
+    LaunchedEffect(suspended) { if (suspended) tab.value = HostTab.Earnings }
+    return tab
+}
+
+/** The Earnings tab with its own view model (kept while host mode is open, so a month chosen survives a tab switch). */
+@Composable
+private fun EarningsTab(
+    suspended: Boolean,
+    modifier: Modifier,
+    viewModel: HostEarningsViewModel = koinViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val payouts = viewModel.payouts.collectAsLazyPagingItems()
+    val again = {
+        viewModel.refresh()
+        payouts.refresh()
+    }
+    RefreshesOnReturn(again)
+    HostEarningsPane(
+        state = state,
+        payouts = payouts,
+        actions = HostEarningsActions(onRetry = again, onPreviousMonth = viewModel::previousMonth, onNextMonth = viewModel::nextMonth),
+        suspended = suspended,
+        modifier = modifier,
+    )
 }
 
 internal class HostHomeActions(
@@ -164,19 +208,41 @@ internal class HostHomeActions(
     val onSignOut: () -> Unit = {},
 )
 
-/** Signed in: who the host is decides what shows. Stateless, for the screenshot tests. */
+/**
+ * Signed in: who the host is decides what shows. Stateless, for the screenshot tests; [earnings] draws the Earnings
+ * tab (its own view model in the app, a fixed state in the tests). A suspended host (M6-M2, as M6-W4) gets the shell
+ * all the same: Earnings, with its banner, and the suspended notice on the other two tabs, which ask for nothing.
+ */
 @Composable
 internal fun HostHomeContent(
     state: HostHomeUiState,
     tab: HostTab,
     actions: HostHomeActions,
     windowInsets: Boolean = true,
+    earnings: @Composable (Modifier) -> Unit = {},
 ) {
     val surface = MaterialTheme.colorScheme.surface
     when (val access = state.access) {
         HostAccess.Loading -> BahrLoadingView(Modifier.background(surface))
         HostAccess.Suspended ->
-            HostBlocked(stringResource(Res.string.host_suspended_title), stringResource(Res.string.host_suspended_body), state, actions)
+            HostShell(
+                name = (state.session as? SessionState.SignedIn)?.accountName,
+                tab = tab,
+                actions = actions,
+                windowInsets = windowInsets,
+            ) {
+                when (tab) {
+                    HostTab.Earnings -> earnings(Modifier.weight(1f))
+                    else ->
+                        BlockedNotice(
+                            stringResource(Res.string.host_suspended_title),
+                            stringResource(Res.string.host_suspended_tab_body),
+                            state,
+                            actions,
+                            Modifier.weight(1f),
+                        )
+                }
+            }
         HostAccess.NotActive ->
             HostBlocked(
                 stringResource(Res.string.host_not_active_title),
@@ -200,37 +266,59 @@ internal fun HostHomeContent(
                 }
             }
         is HostAccess.Ready ->
-            Column(Modifier.fillMaxSize().background(surface)) {
-                Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.statusBars)) {
-                    HomeHeader(name = access.me.name, onExit = actions.onExit)
-                    when (tab) {
-                        HostTab.Departures -> DeparturesPane(state.departures, actions, Modifier.weight(1f))
-                        HostTab.Profile -> ProfilePane(access.me, state.signingOut, actions, Modifier.weight(1f))
-                    }
+            HostShell(name = access.me.name, tab = tab, actions = actions, windowInsets = windowInsets) {
+                when (tab) {
+                    HostTab.Departures -> DeparturesPane(state.departures, actions, Modifier.weight(1f))
+                    HostTab.Earnings -> earnings(Modifier.weight(1f))
+                    HostTab.Profile -> ProfilePane(access.me, state.signingOut, actions, Modifier.weight(1f))
                 }
-                BahrNavigationBar(
-                    props =
-                        BahrNavigationBar.Props(
-                            items =
-                                listOf(
-                                    BahrNavigationBar.Item(
-                                        label = stringResource(Res.string.host_tab_departures),
-                                        icon = BahrIcons.EventUpcoming,
-                                        selected = tab == HostTab.Departures,
-                                        testTag = HOST_TAB_DEPARTURES_TAG,
-                                    ),
-                                    BahrNavigationBar.Item(
-                                        label = stringResource(Res.string.tab_profile),
-                                        icon = BahrIcons.Person,
-                                        selected = tab == HostTab.Profile,
-                                        testTag = HOST_TAB_PROFILE_TAG,
-                                    ),
-                                ),
-                            onSelect = { index -> actions.onTab(HostTab.entries[index]) },
-                            windowInsets = windowInsets,
-                        ),
-                )
             }
+    }
+}
+
+/** The header, the tab's [content], and host mode's own bar: Departures · Earnings · Profile. */
+@Composable
+private fun HostShell(
+    name: String?,
+    tab: HostTab,
+    actions: HostHomeActions,
+    windowInsets: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.weight(1f).windowInsetsPadding(WindowInsets.statusBars)) {
+            HomeHeader(name = name, onExit = actions.onExit)
+            content()
+        }
+        BahrNavigationBar(
+            props =
+                BahrNavigationBar.Props(
+                    // In HostTab's order: onSelect maps an index back to its entry.
+                    items =
+                        listOf(
+                            BahrNavigationBar.Item(
+                                label = stringResource(Res.string.host_tab_departures),
+                                icon = BahrIcons.EventUpcoming,
+                                selected = tab == HostTab.Departures,
+                                testTag = HOST_TAB_DEPARTURES_TAG,
+                            ),
+                            BahrNavigationBar.Item(
+                                label = stringResource(Res.string.host_tab_earnings),
+                                icon = BahrIcons.Payments,
+                                selected = tab == HostTab.Earnings,
+                                testTag = HOST_TAB_EARNINGS_TAG,
+                            ),
+                            BahrNavigationBar.Item(
+                                label = stringResource(Res.string.tab_profile),
+                                icon = BahrIcons.Person,
+                                selected = tab == HostTab.Profile,
+                                testTag = HOST_TAB_PROFILE_TAG,
+                            ),
+                        ),
+                    onSelect = { index -> actions.onTab(HostTab.entries[index]) },
+                    windowInsets = windowInsets,
+                ),
+        )
     }
 }
 
@@ -533,48 +621,60 @@ private fun HostBlocked(
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.statusBars)) {
         HomeHeader(name = null, onExit = actions.onExit)
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(BahrSpacing.xl),
-            verticalArrangement = Arrangement.spacedBy(BahrSpacing.md, Alignment.CenterVertically),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        BlockedNotice(title, body, state, actions, Modifier.weight(1f))
+    }
+}
+
+/** Why host mode is closed here, with the two ways out (back to the traveller app, sign out); it asks for nothing. */
+@Composable
+private fun BlockedNotice(
+    title: String,
+    body: String,
+    state: HostHomeUiState,
+    actions: HostHomeActions,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(BahrSpacing.xl),
+        verticalArrangement = Arrangement.spacedBy(BahrSpacing.md, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .size(
+                        BahrSize.stateDisc,
+                    ).clip(BahrTheme.shapes.full)
+                    .background(MaterialTheme.colorScheme.tertiaryContainer),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .size(
-                            BahrSize.stateDisc,
-                        ).clip(BahrTheme.shapes.full)
-                        .background(MaterialTheme.colorScheme.tertiaryContainer),
-            ) {
-                Icon(
-                    BahrIcons.Block.outlined(),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier.size(BahrSize.iconState),
-                )
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { heading() },
+            Icon(
+                BahrIcons.Block.outlined(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(BahrSize.iconState),
             )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyLarge,
+            color = BahrTheme.colors.onSurfaceSecondary,
+            textAlign = TextAlign.Center,
+        )
+        HostOutlinedButton(stringResource(Res.string.host_mode_exit), actions.onExit)
+        TextButton(onClick = actions.onSignOut, enabled = !state.signingOut, modifier = Modifier.testTag(HOST_SIGN_OUT_TAG)) {
             Text(
-                text = body,
-                style = MaterialTheme.typography.bodyLarge,
-                color = BahrTheme.colors.onSurfaceSecondary,
-                textAlign = TextAlign.Center,
+                stringResource(Res.string.host_sign_out),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.error,
             )
-            HostOutlinedButton(stringResource(Res.string.host_mode_exit), actions.onExit)
-            TextButton(onClick = actions.onSignOut, enabled = !state.signingOut, modifier = Modifier.testTag(HOST_SIGN_OUT_TAG)) {
-                Text(
-                    stringResource(Res.string.host_sign_out),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
         }
     }
 }
@@ -611,6 +711,7 @@ internal fun departureRowTag(id: String) = "host_departure_$id"
 
 internal const val HOST_TAB_DEPARTURES_TAG = "host_tab_departures"
 internal const val HOST_TAB_PROFILE_TAG = "host_tab_profile"
+internal const val HOST_TAB_EARNINGS_TAG = "host_tab_earnings"
 internal const val HOST_EXIT_TAG = "host_mode_exit"
 internal const val HOST_PROFILE_EXIT_TAG = "host_profile_exit"
 internal const val HOST_SIGN_OUT_TAG = "host_sign_out"

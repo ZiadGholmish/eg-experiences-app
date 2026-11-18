@@ -7,14 +7,23 @@ import eg.bahr.feature.hostworkspace.model.BoardedBookingDto
 import eg.bahr.feature.hostworkspace.model.BoardedTripDto
 import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
+import eg.bahr.feature.hostworkspace.model.HostBalanceNowDto
 import eg.bahr.feature.hostworkspace.model.HostBroadcastDto
+import eg.bahr.feature.hostworkspace.model.HostCommissionTermsDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureStatus
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureTripDto
+import eg.bahr.feature.hostworkspace.model.HostEarningsFiguresDto
 import eg.bahr.feature.hostworkspace.model.HostLoginStateDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
 import eg.bahr.feature.hostworkspace.model.HostMoneyDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutDepartureDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutPageDto
+import eg.bahr.feature.hostworkspace.model.HostStatementDto
+import eg.bahr.feature.hostworkspace.model.HostStatementEntryType
+import eg.bahr.feature.hostworkspace.model.HostStatementLineDto
 import eg.bahr.feature.hostworkspace.model.HostTravellerDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +47,11 @@ internal class FakeHostWorkspaceRepository(
     var markPaid: (String, String) -> AppResult<HostDepartureDto> = { _, _ -> AppResult.Success(sampleDeparture()) },
     var board: (String, String, BoardingScan) -> AppResult<BoardingDto> = { _, _, _ -> AppResult.Success(sampleBoarding()) },
     var undoBoarding: (String, String) -> AppResult<Unit> = { _, _ -> AppResult.Success(Unit) },
+    /** Suspending, so a test can hold one month's answer back while another is asked for. */
+    var statement: suspend (String?) -> AppResult<HostStatementDto> = { AppResult.Success(sampleStatement(period = it ?: "2026-11")) },
+    var payouts: (Int, Int) -> AppResult<HostPayoutPageDto> = { page, size ->
+        AppResult.Success(HostPayoutPageDto(if (page == 0) samplePayouts() else emptyList(), page, size, 2, 1))
+    },
 ) : HostWorkspaceRepository {
     val sessionFlow = MutableStateFlow(initial)
     override val session: StateFlow<SessionState> get() = sessionFlow
@@ -55,6 +69,12 @@ internal class FakeHostWorkspaceRepository(
     val boardings = mutableListOf<Pair<String, BoardingScan>>()
     val undone = mutableListOf<String>()
     var signOuts = 0
+
+    /** Every period asked for (null: this month). */
+    val statementReads = mutableListOf<String?>()
+
+    /** (page, size) of every payouts page asked for. */
+    val payoutReads = mutableListOf<Pair<Int, Int>>()
 
     override suspend fun loadSession(): SessionState = sessionFlow.value
 
@@ -134,6 +154,19 @@ internal class FakeHostWorkspaceRepository(
     ): AppResult<Unit> {
         undone += ref
         return undoBoarding.invoke(departureId, ref)
+    }
+
+    override suspend fun statement(period: String?): AppResult<HostStatementDto> {
+        statementReads += period
+        return statement.invoke(period)
+    }
+
+    override suspend fun payouts(
+        page: Int,
+        size: Int,
+    ): AppResult<HostPayoutPageDto> {
+        payoutReads += page to size
+        return payouts.invoke(page, size)
     }
 }
 
@@ -257,3 +290,148 @@ internal fun sampleBoarding(
 } else {
     BoardingDto(result = result, reason = reason)
 }
+
+/** EGP in piastres, as the server sends it (`amount` rounded half up to the pound, the contract's rule). */
+internal fun egp(piastres: Long): HostMoneyDto {
+    val half = if (piastres < 0) -50 else 50
+    return HostMoneyDto(amount = (piastres + half) / 100, amountPiastres = piastres, currency = "EGP")
+}
+
+internal fun sampleFigures(
+    gross: Long = 1_800_00,
+    commission: Long = 270_00,
+    refunds: Long = 450_00,
+    payouts: Long = 1_000_00,
+    net: Long = 80_00,
+    hostShare: Long? = 1_080_00,
+) = HostEarningsFiguresDto(
+    gross = egp(gross),
+    commission = egp(commission),
+    refunds = egp(refunds),
+    payouts = egp(payouts),
+    net = egp(net),
+    hostShare = hostShare?.let(::egp),
+)
+
+internal fun percentTerms() =
+    HostCommissionTermsDto(
+        type = HostCommissionTermsDto.PERCENT_PER_SEAT,
+        percent = 15.0,
+        source = "DEFAULT",
+        cashBookings = HostCommissionTermsDto.CASH_CHARGED,
+    )
+
+internal fun fixedTerms() =
+    HostCommissionTermsDto(
+        type = HostCommissionTermsDto.FIXED_PER_BOOKING,
+        fee = egp(50_00),
+        source = HostCommissionTermsDto.SOURCE_HOST,
+        cashBookings = HostCommissionTermsDto.CASH_WAIVED,
+    )
+
+internal fun sampleLines() =
+    listOf(
+        HostStatementLineDto(
+            occurredAt = "2026-11-10T18:42:07+02:00",
+            entryType = HostStatementEntryType.COLLECT,
+            bookingId = "6e2b4d8f-1a3c-4e5b-9d7f-2c4e6a8b0d1f",
+            bookingRef = "BAHR-7K2M9QXA",
+            departureId = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
+            departureDate = "2026-11-21",
+            tripTitle = "الفجر على بحيرة البرلس",
+            gross = egp(1_800_00),
+            commission = egp(270_00),
+            refund = egp(0),
+            payout = egp(0),
+            hostAmount = egp(1_530_00),
+        ),
+        HostStatementLineDto(
+            occurredAt = "2026-11-12T09:15:00+02:00",
+            entryType = HostStatementEntryType.HOST_COLLECTED,
+            bookingId = "7f3c5e9a-2b4d-4f6c-8e0a-3d5f7b9c1e2a",
+            bookingRef = "BAHR-3H8N2RTB",
+            departureId = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
+            departureDate = "2026-11-21",
+            tripTitle = "الفجر على بحيرة البرلس",
+            gross = egp(0),
+            commission = egp(202_50),
+            refund = egp(0),
+            payout = egp(0),
+            hostAmount = egp(-202_50),
+        ),
+        HostStatementLineDto(
+            occurredAt = "2026-11-14T11:00:00+02:00",
+            entryType = HostStatementEntryType.PAYOUT,
+            bookingId = "8a4d6f0b-3c5e-4a7d-9f1b-4e6a8c0d2f3b",
+            bookingRef = "BAHR-9P4W6YCD",
+            departureId = "5e3a7c9d-1f4b-4d8c-0e2a-4b6c8d0e2f4a",
+            departureDate = "2026-11-07",
+            tripTitle = "الفجر على بحيرة البرلس",
+            gross = egp(0),
+            commission = egp(0),
+            refund = egp(0),
+            payout = egp(1_000_00),
+            hostAmount = egp(-1_000_00),
+        ),
+        HostStatementLineDto(
+            occurredAt = "2026-11-15T10:00:00+02:00",
+            entryType = "SOMETHING_NEW",
+            bookingId = "9b5e7a1c-4d6f-4b8e-0a2c-5f7b9d1e3a4c",
+            departureId = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
+            departureDate = "2026-11-21",
+            gross = egp(0),
+            commission = egp(0),
+            refund = egp(0),
+            payout = egp(0),
+            hostAmount = egp(0),
+        ),
+    )
+
+internal fun sampleStatement(
+    period: String = "2026-11",
+    lines: List<HostStatementLineDto> = sampleLines(),
+    balance: Long = 1_727_50,
+    commission: HostCommissionTermsDto? = percentTerms(),
+    // The sample lines added up, as the server would have: 1,800 paid, 270 + 202.50 commission, 1,000 sent.
+    totals: HostEarningsFiguresDto =
+        sampleFigures(commission = 472_50, refunds = 0, net = 327_50, hostShare = 1_327_50),
+    opening: Long = 1_400_00,
+    closing: Long = 1_727_50,
+) = HostStatementDto(
+    period = period,
+    from = "$period-01",
+    to = "$period-30",
+    opening = egp(opening),
+    lines = lines,
+    totals = totals,
+    closing = egp(closing),
+    balance = HostBalanceNowDto(amount = egp(balance), figures = sampleFigures(net = balance), asOf = "2026-11-18T14:05:00+02:00"),
+    commission = commission,
+)
+
+internal fun samplePayouts() =
+    listOf(
+        HostPayoutDto(
+            id = "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+            amount = egp(1_000_00),
+            status = HostPayoutDto.PAID,
+            method = HostPayoutDto.INSTAPAY,
+            reference = "IP-2611-48213",
+            paidOn = "2026-11-14",
+            paidAt = "2026-11-14T11:00:00+02:00",
+            departures =
+                listOf(HostPayoutDepartureDto("5e3a7c9d-1f4b-4d8c-0e2a-4b6c8d0e2f4a", "2026-11-07", "الفجر على بحيرة البرلس")),
+        ),
+        HostPayoutDto(
+            id = "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a",
+            amount = egp(2_250_50),
+            status = HostPayoutDto.VOID,
+            method = HostPayoutDto.BANK,
+            reference = "FT26103198765",
+            paidOn = "2026-10-31",
+            paidAt = "2026-10-31T16:20:00+02:00",
+            voidedAt = "2026-11-02T10:05:00+02:00",
+            departures =
+                listOf(HostPayoutDepartureDto("6f4b8d0e-2a5c-4e9d-1f3b-5c7d9e1f3a5b", "2026-10-24", "الفجر على بحيرة البرلس")),
+        ),
+    )

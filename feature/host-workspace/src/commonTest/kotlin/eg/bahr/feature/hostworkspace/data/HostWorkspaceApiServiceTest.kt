@@ -9,6 +9,11 @@ import eg.bahr.core.network.auth.HostSession
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.network.hostApiHttpClient
 import eg.bahr.core.testing.TEST_BASE_URL
+import eg.bahr.feature.hostworkspace.model.HostCommissionTermsDto
+import eg.bahr.feature.hostworkspace.model.HostDepartureDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutPageDto
+import eg.bahr.feature.hostworkspace.model.HostStatementDto
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData
@@ -23,6 +28,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -188,6 +194,96 @@ class HostWorkspaceApiServiceTest {
             assertIs<SessionState.SignedOut>(session.state.value)
         }
 
+    // ---------- M6-M2: earnings ----------
+
+    @Test
+    fun `the statement asks for a month only when given one - and reads balance - terms - lines to the piastre`() =
+        runTest {
+            val periods = mutableListOf<String?>()
+            val (repository, _, sent) =
+                service(MemoryStore(signedIn())) { request ->
+                    periods += request.url.parameters["period"]
+                    HttpStatusCode.OK to STATEMENT
+                }
+            val thisMonth = assertIs<AppResult.Success<HostStatementDto>>(repository.statement(null)).data
+            repository.statement("2026-10")
+            assertEquals(listOf(null, "2026-10"), periods)
+            assertEquals("/api/v1/host/statement", sent.first().path)
+            assertEquals("Bearer host-access", sent.first().headers[HttpHeaders.Authorization])
+
+            assertEquals("2026-11", thisMonth.period)
+            assertEquals(14750L, thisMonth.balance?.amount?.amountPiastres)
+            assertEquals(
+                114750L,
+                thisMonth.balance
+                    ?.figures
+                    ?.hostShare
+                    ?.amountPiastres,
+            )
+            val terms = assertNotNull(thisMonth.commission)
+            assertEquals(HostCommissionTermsDto.PERCENT_PER_SEAT, terms.type)
+            assertEquals(15.0, terms.percent)
+            assertNull(terms.fee)
+            assertEquals(HostCommissionTermsDto.CASH_CHARGED, terms.cashBookings)
+            val line = thisMonth.lines.single()
+            assertEquals("BAHR-7K2M9QXA", line.bookingRef)
+            assertEquals("2026-11-21", line.departureDate)
+            assertEquals(-20250L, line.hostAmount.amountPiastres)
+        }
+
+    @Test
+    fun `a statement from a server before M6-B11 still reads - no balance - no terms - no host share`() =
+        runTest {
+            val (repository, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to STATEMENT_BEFORE_M6_B11 }
+            val statement = assertIs<AppResult.Success<HostStatementDto>>(repository.statement(null)).data
+            assertNull(statement.balance)
+            assertNull(statement.commission)
+            assertNull(statement.totals.hostShare)
+            assertTrue(statement.lines.isEmpty())
+        }
+
+    @Test
+    fun `fixed terms carry a fee and no percent`() =
+        runTest {
+            val (repository, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to STATEMENT_FIXED }
+            val terms = assertNotNull(assertIs<AppResult.Success<HostStatementDto>>(repository.statement(null)).data.commission)
+            assertEquals(HostCommissionTermsDto.FIXED_PER_BOOKING, terms.type)
+            assertNull(terms.percent)
+            assertEquals(5000L, terms.fee?.amountPiastres)
+            assertEquals(HostCommissionTermsDto.SOURCE_HOST, terms.source)
+        }
+
+    @Test
+    fun `payouts are asked by page and size and a VOID one reads with when it was taken back`() =
+        runTest {
+            val asked = mutableListOf<Pair<String?, String?>>()
+            val (repository, _, sent) =
+                service(MemoryStore(signedIn())) { request ->
+                    asked += request.url.parameters["page"] to request.url.parameters["size"]
+                    HttpStatusCode.OK to PAYOUTS
+                }
+            val page = assertIs<AppResult.Success<HostPayoutPageDto>>(repository.payouts(page = 1, size = 20)).data
+            assertEquals("/api/v1/host/payouts", sent.single().path)
+            assertEquals(listOf<Pair<String?, String?>>("1" to "20"), asked)
+            assertEquals(listOf(HostPayoutDto.PAID, HostPayoutDto.VOID), page.items.map { it.status })
+            val void = page.items[1]
+            assertEquals("2026-11-02T10:05:00+02:00", void.voidedAt)
+            assertEquals(HostPayoutDto.BANK, void.method)
+            assertEquals("2026-10-24", void.departures.single().date)
+            assertNull(page.items[0].voidedAt)
+        }
+
+    @Test
+    fun `the manifests money from M6-B11 reads - and a manifest without it still does`() =
+        runTest {
+            val (repository, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to MANIFEST_WITH_MONEY }
+            val money = assertIs<AppResult.Success<HostDepartureDto>>(repository.departure("dep-1")).data.money
+            assertEquals(-13500L, money?.hostShare?.amountPiastres)
+
+            val (older, _, _) = service(MemoryStore(signedIn())) { HttpStatusCode.OK to MANIFEST }
+            assertNull(assertIs<AppResult.Success<HostDepartureDto>>(older.departure("dep-1")).data.money)
+        }
+
     private fun signedIn() = StoredSession(AuthTokens("host-access", "2099-01-01T00:00:00Z", "host-refresh-0", "2099-02-01T00:00:00Z"))
 
     private companion object {
@@ -208,5 +304,59 @@ class HostWorkspaceApiServiceTest {
                 """"source":"APP","bookedAt":"2026-11-10T18:42:07+02:00"},{"id":"b2","ref":"BAHR-3H8N2RTB","name":"—","phone":null,""" +
                 """"partySize":1,"paid":false,"source":"MANUAL","bookedAt":"2026-11-09T10:00:00+02:00"}],""" +
                 """"broadcast":{"lastSentAt":"2026-11-20T18:00:00+02:00","recipients":9,"nextAllowedAt":"2026-11-20T18:30:00+02:00"}},"error":null}"""
+
+        // openapi `HostEarningsFigures` / `HostBalanceNow` / `HostCommissionTerms` examples, in a `HostStatement`.
+        const val FIGURES =
+            """{"gross":{"amount":1800,"amountPiastres":180000,"currency":"EGP"},""" +
+                """"commission":{"amount":203,"amountPiastres":20250,"currency":"EGP"},""" +
+                """"refunds":{"amount":450,"amountPiastres":45000,"currency":"EGP"},""" +
+                """"payouts":{"amount":1000,"amountPiastres":100000,"currency":"EGP"},""" +
+                """"net":{"amount":148,"amountPiastres":14750,"currency":"EGP"},""" +
+                """"hostShare":{"amount":1148,"amountPiastres":114750,"currency":"EGP"}}"""
+        const val ZERO = """{"amount":0,"amountPiastres":0,"currency":"EGP"}"""
+        const val LINE =
+            """{"occurredAt":"2026-11-12T09:15:00+02:00","entryType":"HOST_COLLECTED",""" +
+                """"bookingId":"7f3c5e9a-2b4d-4f6c-8e0a-3d5f7b9c1e2a","bookingRef":"BAHR-7K2M9QXA",""" +
+                """"departureId":"3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e","departureDate":"2026-11-21",""" +
+                """"tripTitle":"Dawn boat on Lake Burullus","gross":$ZERO,""" +
+                """"commission":{"amount":203,"amountPiastres":20250,"currency":"EGP"},"refund":$ZERO,"payout":$ZERO,""" +
+                """"hostAmount":{"amount":-203,"amountPiastres":-20250,"currency":"EGP"}}"""
+        const val STATEMENT_HEAD =
+            """{"success":true,"data":{"period":"2026-11","from":"2026-11-01","to":"2026-11-30",""" +
+                """"opening":{"amount":0,"amountPiastres":0,"currency":"EGP"},"""
+        const val STATEMENT =
+            STATEMENT_HEAD + """"lines":[$LINE],"totals":$FIGURES,""" +
+                """"closing":{"amount":148,"amountPiastres":14750,"currency":"EGP"},""" +
+                """"balance":{"amount":{"amount":148,"amountPiastres":14750,"currency":"EGP"},"figures":$FIGURES,""" +
+                """"asOf":"2026-11-18T14:05:00+02:00"},""" +
+                """"commission":{"type":"PERCENT_PER_SEAT","percent":15,"fee":null,"source":"DEFAULT","cashBookings":"CHARGED"}},""" +
+                """"error":null}"""
+        const val STATEMENT_FIXED =
+            STATEMENT_HEAD + """"lines":[],"totals":$FIGURES,"closing":$ZERO,""" +
+                """"balance":{"amount":$ZERO,"figures":$FIGURES,"asOf":"2026-11-18T14:05:00+02:00"},""" +
+                """"commission":{"type":"FIXED_PER_BOOKING","percent":null,""" +
+                """"fee":{"amount":50,"amountPiastres":5000,"currency":"EGP"},"source":"HOST","cashBookings":"WAIVED"}},""" +
+                """"error":null}"""
+        const val STATEMENT_BEFORE_M6_B11 =
+            STATEMENT_HEAD + """"lines":[],"totals":{"gross":$ZERO,"commission":$ZERO,"refunds":$ZERO,"payouts":$ZERO,""" +
+                """"net":$ZERO},"closing":$ZERO},"error":null}"""
+        const val PAYOUTS =
+            """{"success":true,"data":{"items":[""" +
+                """{"id":"c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f","amount":{"amount":1000,"amountPiastres":100000,"currency":"EGP"},""" +
+                """"status":"PAID","method":"INSTAPAY","reference":"IP-2611-48213","paidOn":"2026-11-14",""" +
+                """"paidAt":"2026-11-14T11:00:00+02:00","departures":[{"id":"5e3a7c9d-1f4b-4d8c-0e2a-4b6c8d0e2f4a",""" +
+                """"date":"2026-11-07","tripTitle":"Dawn boat on Lake Burullus"}]},""" +
+                """{"id":"d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a","amount":{"amount":2251,"amountPiastres":225050,"currency":"EGP"},""" +
+                """"status":"VOID","method":"BANK","reference":"FT26103198765","paidOn":"2026-10-31",""" +
+                """"paidAt":"2026-10-31T16:20:00+02:00","voidedAt":"2026-11-02T10:05:00+02:00",""" +
+                """"departures":[{"id":"6f4b8d0e-2a5c-4e9d-1f3b-5c7d9e1f3a5b","date":"2026-10-24"}]}],""" +
+                """"page":1,"size":20,"totalItems":22,"totalPages":2},"error":null}"""
+        val MANIFEST_WITH_MONEY =
+            MANIFEST.replace(
+                ""","broadcast":""",
+                ""","money":{"gross":$ZERO,"commission":{"amount":135,"amountPiastres":13500,"currency":"EGP"},""" +
+                    """"refunds":$ZERO,"payouts":$ZERO,"net":{"amount":-135,"amountPiastres":-13500,"currency":"EGP"},""" +
+                    """"hostShare":{"amount":-135,"amountPiastres":-13500,"currency":"EGP"}},"broadcast":""",
+            )
     }
 }

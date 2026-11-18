@@ -10,6 +10,9 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kermit)
+            // The host's payouts on the Earnings tab, paged (M6-M2), as the other paged lists.
+            implementation(libs.androidx.paging.common)
+            implementation(libs.androidx.paging.compose)
         }
         // The ticket scanner's camera on Android (M5-M5): CameraX with ML Kit's bundled QR reader, and the permission
         // prompt (activity-compose). iOS uses AVFoundation from the platform libraries, so it needs nothing here.
@@ -24,6 +27,8 @@ kotlin {
         // The ApiService tests run the real host client (core:network's hostApiHttpClient) on a MockEngine.
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)
+            // asSnapshot for the Earnings view model's PagingData.
+            implementation(libs.androidx.paging.testing)
         }
     }
 }

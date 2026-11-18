@@ -13,6 +13,8 @@ import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
+import eg.bahr.feature.hostworkspace.model.HostPayoutPageDto
+import eg.bahr.feature.hostworkspace.model.HostStatementDto
 import eg.bahr.feature.hostworkspace.model.HostTokensDto
 import eg.bahr.feature.hostworkspace.model.ManualBookingRequest
 import eg.bahr.feature.hostworkspace.model.PasswordChangeRequest
@@ -100,6 +102,15 @@ internal interface HostWorkspaceRepository {
         departureId: String,
         ref: String,
     ): AppResult<Unit>
+
+    /** The host's statement for a Cairo month `YYYY-MM` ([period] null: this month, as the server counts it). M6-M2. */
+    suspend fun statement(period: String?): AppResult<HostStatementDto>
+
+    /** The payouts Bahr sent the host, newest first, a page at a time. M6-M2. */
+    suspend fun payouts(
+        page: Int,
+        size: Int,
+    ): AppResult<HostPayoutPageDto>
 }
 
 /** What the host gave the scanner: a QR code's text as read, or a reference typed by hand. */
@@ -220,6 +231,13 @@ internal class DefaultHostWorkspaceRepository(
         departureId: String,
         ref: String,
     ): AppResult<Unit> = api.undoBoarding(departureId, ref)
+
+    override suspend fun statement(period: String?): AppResult<HostStatementDto> = api.statement(period)
+
+    override suspend fun payouts(
+        page: Int,
+        size: Int,
+    ): AppResult<HostPayoutPageDto> = api.payouts(page, size)
 
     private fun HostTokensDto.toTokens(): AuthTokens? =
         refreshToken?.let { AuthTokens(accessToken, accessTokenExpiresAt, it, refreshTokenExpiresAt) }
