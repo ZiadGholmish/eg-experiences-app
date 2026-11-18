@@ -43,15 +43,60 @@ object BahrFormat {
         amount: Long,
         currency: String,
         arabic: Boolean,
+    ): String = "${grouped(amount)} ${currencyLabel(currency, arabic)}"
+
+    private fun currencyLabel(
+        currency: String,
+        arabic: Boolean,
+    ): String =
+        when {
+            currency != EGP -> currency
+            arabic -> EGP_ARABIC
+            else -> EGP
+        }
+
+    /**
+     * A contract `Money` to the piastre (M6-M2: a host's statement, where a percentage commission is rarely whole
+     * pounds): `1,250.50 EGP`, `450 EGP` (no `.00`), from [amountPiastres] when the server sent it, else the whole-pound
+     * [amount] (a server before M3-B3b). The pounds/piastres split is done on the digits, never by arithmetic on the
+     * amount. A negative amount (a host who owes Bahr) keeps its sign, isolated left to right so an Arabic line cannot
+     * move the minus to the other side of the digits.
+     */
+    fun money(
+        amount: Long,
+        amountPiastres: Long?,
+        currency: String,
+        arabic: Boolean,
     ): String {
-        val label =
-            when {
-                currency != EGP -> currency
-                arabic -> EGP_ARABIC
-                else -> EGP
+        val figure =
+            if (amountPiastres == null) {
+                grouped(amount)
+            } else {
+                val digits = amountPiastres.toString().removePrefix("-").padStart(PIASTRE_DIGITS + 1, '0')
+                val pounds = grouped(digits.dropLast(PIASTRE_DIGITS).toLong())
+                val piastres = digits.takeLast(PIASTRE_DIGITS)
+                val sign = if (amountPiastres < 0) "-" else ""
+                if (piastres == NO_PIASTRES) "$sign$pounds" else "$sign$pounds.$piastres"
             }
-        return "${grouped(amount)} $label"
+        // Only a negative figure needs the isolate: its minus is the one neutral character the bidi algorithm can move.
+        val shown = if (figure.startsWith('-')) "$LTR_ISOLATE$figure$POP_ISOLATE" else figure
+        return "$shown ${currencyLabel(currency, arabic)}"
     }
+
+    /**
+     * A percentage as the server sent it, up to two decimals and without a trailing `.0`: `15`, `12.5`, `7.25` (M6-M2:
+     * Bahr's commission). Western digits, hand-rolled like [rating]. Not money: nothing is computed from it.
+     */
+    fun percent(value: Double): String {
+        val hundredths = round(value * HUNDREDTHS).toLong()
+        val whole = hundredths / HUNDREDTHS
+        val fraction = (hundredths % HUNDREDTHS).toString().padStart(PIASTRE_DIGITS, '0').trimEnd('0')
+        return if (fraction.isEmpty()) whole.toString() else "$whole.$fraction"
+    }
+
+    private const val PIASTRE_DIGITS = 2
+    private const val NO_PIASTRES = "00"
+    private const val HUNDREDTHS = 100
 
     // Group the digits, not the sign: `-450` must not become `-,450`.
     private fun grouped(amount: Long): String {

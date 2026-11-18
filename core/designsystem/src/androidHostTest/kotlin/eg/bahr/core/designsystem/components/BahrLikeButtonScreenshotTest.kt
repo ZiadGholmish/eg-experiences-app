@@ -29,9 +29,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * MP-M4: the like pill at rest × {ar, en} × {light, dark}. Each row is one count (0, 3, 24, 120), liked and not, in the
- * card size and the hero size; the top half on a plain surface, the bottom half over a stand-in photo under the top scrim
- * the trip page draws. 0 to 99 share one width; 120 is the only wider pill.
+ * MP-M4: the like pill at rest × {ar, en} × {light, dark}. Each row is one count (0, 1, 9, 10, 24, 120), liked and not,
+ * in the card size and the hero size; the top half on a plain surface, the bottom half over a stand-in photo under the
+ * top scrim the trip page draws. MP-M6: the pill hugs its count, so 0 is a circle and each extra digit widens it.
  *
  * Record: `./gradlew :core:designsystem:recordRoborazziAndroidHostTest`; verify: `verifyRoborazziAndroidHostTest`.
  */
@@ -98,6 +98,6 @@ class BahrLikeButtonScreenshotTest {
     }
 
     private companion object {
-        val COUNTS = listOf(0, 3, 24, 120)
+        val COUNTS = listOf(0, 1, 9, 10, 24, 120)
     }
 }

@@ -9,6 +9,7 @@ import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.hostworkspace.data.FakeHostWorkspaceRepository
 import eg.bahr.feature.hostworkspace.data.apiError
 import eg.bahr.feature.hostworkspace.data.sampleDeparture
+import eg.bahr.feature.hostworkspace.data.sampleFigures
 import eg.bahr.feature.hostworkspace.data.sampleTravellers
 import eg.bahr.feature.hostworkspace.model.HostBroadcastDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureStatus
@@ -443,6 +444,25 @@ class HostDepartureViewModelTest {
             assertEquals(listOf("b2"), repository.markedPaid)
             assertNull(vm.uiState.value.markPaid)
             assertEquals(ManifestNotice.MarkedPaid("مصطفى رجب"), vm.uiState.value.notice)
+        }
+
+    @Test
+    fun `the dates money comes with the manifest and is replaced by a mark-paid answer`() =
+        runViewModelTest {
+            // M6-B11: the money row reads the server's figures from each answer; the app never adds the paid booking in.
+            val before = sampleFigures(gross = 0, commission = 0, refunds = 0, payouts = 0, net = 0, hostShare = 0)
+            val after = sampleFigures(gross = 0, commission = 135_00, refunds = 0, payouts = 0, net = -135_00, hostShare = -135_00)
+            val repository =
+                FakeHostWorkspaceRepository(
+                    departure = { AppResult.Success(sampleDeparture().copy(money = before)) },
+                    markPaid = { _, _ -> AppResult.Success(sampleDeparture().copy(money = after)) },
+                )
+            val vm = viewModel(repository)
+            assertEquals(before, assertIs<ManifestLoad.Loaded>(vm.uiState.value.load).departure.money)
+            vm.openMarkPaid(sampleTravellers()[1])
+            vm.confirmMarkPaid()
+            runCurrent()
+            assertEquals(after, assertIs<ManifestLoad.Loaded>(vm.uiState.value.load).departure.money)
         }
 
     @Test

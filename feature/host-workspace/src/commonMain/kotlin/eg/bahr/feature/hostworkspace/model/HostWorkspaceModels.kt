@@ -119,6 +119,8 @@ internal data class HostDepartureDto(
     val bookingsBoarded: Int? = null,
     /** Since M5-B6: the seats (people) of the boarded bookings, out of [seatsBooked]; the server's count, never the app's. */
     val seatsBoarded: Int? = null,
+    /** Since M6-B11: the date's money from the ledger (every month). Null from an older server: the row is not shown. */
+    val money: HostEarningsFiguresDto? = null,
 )
 
 @Serializable
@@ -243,3 +245,131 @@ internal object HostDepartureStatus {
     const val CANCELLED = "CANCELLED"
     const val COMPLETED = "COMPLETED"
 }
+
+/*
+ * Host earnings (M6-B8, M6-B8b, M6-B11): `getHostStatement` and `listHostPayouts`. Every figure is the server's; the app
+ * formats it and never adds one to another (rule 6). Fields M6-B11 added are nullable with a default (older servers).
+ */
+
+/** openapi `HostEarningsFigures`. [hostShare] since M6-B11 (gross − commission − refunds; below zero for cash alone). */
+@Serializable
+internal data class HostEarningsFiguresDto(
+    val gross: HostMoneyDto,
+    val commission: HostMoneyDto,
+    val refunds: HostMoneyDto,
+    val payouts: HostMoneyDto,
+    val net: HostMoneyDto,
+    val hostShare: HostMoneyDto? = null,
+)
+
+/** openapi `HostBalanceNow`: what Bahr owes the host now, whatever the month (negative: the host owes Bahr). */
+@Serializable
+internal data class HostBalanceNowDto(
+    val amount: HostMoneyDto,
+    val figures: HostEarningsFiguresDto? = null,
+    val asOf: String? = null,
+)
+
+/** openapi `HostCommissionTerms`: exactly one of [percent] (PERCENT_PER_SEAT) and [fee] (FIXED_PER_BOOKING). */
+@Serializable
+internal data class HostCommissionTermsDto(
+    val type: String,
+    val percent: Double? = null,
+    val fee: HostMoneyDto? = null,
+    val source: String? = null,
+    val cashBookings: String? = null,
+) {
+    companion object {
+        /** Despite the name, a percentage of each booking's total (openapi `HostCommissionPlanType`). */
+        const val PERCENT_PER_SEAT = "PERCENT_PER_SEAT"
+        const val FIXED_PER_BOOKING = "FIXED_PER_BOOKING"
+        const val SOURCE_HOST = "HOST"
+        const val SOURCE_DEFAULT = "DEFAULT"
+        const val CASH_CHARGED = "CHARGED"
+        const val CASH_WAIVED = "WAIVED"
+    }
+}
+
+/** openapi `HostStatement`: one Cairo month (`period`, `YYYY-MM`) by trip date, plus [balance] and [commission] now. */
+@Serializable
+internal data class HostStatementDto(
+    val period: String,
+    val from: String,
+    val to: String,
+    val opening: HostMoneyDto,
+    val lines: List<HostStatementLineDto> = emptyList(),
+    val totals: HostEarningsFiguresDto,
+    val closing: HostMoneyDto,
+    /** Since M6-B11. */
+    val balance: HostBalanceNowDto? = null,
+    /** Since M6-B11; null also when Bahr does not show hosts their terms. */
+    val commission: HostCommissionTermsDto? = null,
+)
+
+/** openapi `HostStatementLine`: one money event on one booking. */
+@Serializable
+internal data class HostStatementLineDto(
+    val occurredAt: String,
+    val entryType: String,
+    val bookingId: String,
+    val bookingRef: String? = null,
+    val departureId: String,
+    val departureDate: String? = null,
+    val tripTitle: String? = null,
+    val gross: HostMoneyDto,
+    val commission: HostMoneyDto,
+    val refund: HostMoneyDto,
+    val payout: HostMoneyDto,
+    val hostAmount: HostMoneyDto,
+)
+
+/** openapi `HostStatementEntryType`, as the host's statement has them (a value this build does not know is generic). */
+internal object HostStatementEntryType {
+    const val COLLECT = "COLLECT"
+    const val HOST_COLLECTED = "HOST_COLLECTED"
+    const val CANCELLATION = "CANCELLATION"
+    const val CANCELLATION_ADJUSTED = "CANCELLATION_ADJUSTED"
+    const val AFTER_TRIP_REFUND = "AFTER_TRIP_REFUND"
+    const val AFTER_TRIP_REFUND_ADJUSTED = "AFTER_TRIP_REFUND_ADJUSTED"
+    const val PAYOUT = "PAYOUT"
+    const val PAYOUT_VOIDED = "PAYOUT_VOIDED"
+}
+
+/** openapi `HostPayout`: one payout Bahr recorded sent. */
+@Serializable
+internal data class HostPayoutDto(
+    val id: String,
+    val amount: HostMoneyDto,
+    val status: String,
+    val method: String,
+    val reference: String,
+    val paidOn: String,
+    val paidAt: String? = null,
+    val voidedAt: String? = null,
+    val departures: List<HostPayoutDepartureDto> = emptyList(),
+) {
+    companion object {
+        const val PAID = "PAID"
+        const val VOID = "VOID"
+        const val BANK = "BANK"
+        const val INSTAPAY = "INSTAPAY"
+    }
+}
+
+/** openapi `HostPayoutDeparture`. */
+@Serializable
+internal data class HostPayoutDepartureDto(
+    val id: String,
+    val date: String? = null,
+    val tripTitle: String? = null,
+)
+
+/** openapi `HostPayoutPage`. */
+@Serializable
+internal data class HostPayoutPageDto(
+    val items: List<HostPayoutDto>,
+    val page: Int,
+    val size: Int,
+    val totalItems: Int,
+    val totalPages: Int,
+)

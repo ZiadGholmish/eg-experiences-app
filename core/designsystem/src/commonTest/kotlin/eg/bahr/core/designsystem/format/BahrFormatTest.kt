@@ -50,6 +50,37 @@ class BahrFormatTest {
     }
 
     @Test
+    fun `exact money shows piastres only when there are some`() {
+        assertEquals("450 EGP", BahrFormat.money(450, 45_000, "EGP", arabic = false))
+        assertEquals("1,250.50 EGP", BahrFormat.money(1_251, 125_050, "EGP", arabic = false))
+        assertEquals("0.05 ج.م", BahrFormat.money(0, 5, "EGP", arabic = true))
+        assertEquals("0 EGP", BahrFormat.money(0, 0, "EGP", arabic = false))
+    }
+
+    @Test
+    fun `exact money without piastres falls back to whole pounds`() {
+        // A server before M3-B3b sends no amountPiastres.
+        assertEquals("1,800 EGP", BahrFormat.money(1_800, null, "EGP", arabic = false))
+    }
+
+    @Test
+    fun `a negative exact amount keeps its sign inside a left to right isolate`() {
+        assertEquals("⁦-202.50⁩ ج.م", BahrFormat.money(-203, -20_250, "EGP", arabic = true))
+        assertEquals("⁦-1,450⁩ EGP", BahrFormat.money(-1_450, -145_000, "EGP", arabic = false))
+        assertEquals("⁦-0.50⁩ EGP", BahrFormat.money(-1, -50, "EGP", arabic = false))
+        assertEquals("⁦-40⁩ EGP", BahrFormat.money(-40, null, "EGP", arabic = false))
+    }
+
+    @Test
+    fun `a percentage has at most two decimals and no trailing zero`() {
+        assertEquals("15", BahrFormat.percent(15.0))
+        assertEquals("12.5", BahrFormat.percent(12.5))
+        assertEquals("7.25", BahrFormat.percent(7.25))
+        assertEquals("0", BahrFormat.percent(0.0))
+        assertEquals("33.33", BahrFormat.percent(33.333))
+    }
+
+    @Test
     fun `a currency other than EGP shows its code instead of a guessed symbol`() {
         assertEquals("450 USD", BahrFormat.money(450, "USD", arabic = true))
     }

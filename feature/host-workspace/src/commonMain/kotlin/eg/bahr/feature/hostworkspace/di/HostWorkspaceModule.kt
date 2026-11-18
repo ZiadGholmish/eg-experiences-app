@@ -5,6 +5,7 @@ import eg.bahr.feature.hostworkspace.data.DefaultHostWorkspaceRepository
 import eg.bahr.feature.hostworkspace.data.HostWorkspaceApiService
 import eg.bahr.feature.hostworkspace.data.HostWorkspaceRepository
 import eg.bahr.feature.hostworkspace.presentation.HostDepartureViewModel
+import eg.bahr.feature.hostworkspace.presentation.HostEarningsViewModel
 import eg.bahr.feature.hostworkspace.presentation.HostHomeViewModel
 import eg.bahr.feature.hostworkspace.presentation.HostScanViewModel
 import eg.bahr.feature.hostworkspace.presentation.HostSignInViewModel
@@ -21,6 +22,7 @@ val hostWorkspaceModule =
         single<HostWorkspaceRepository> { DefaultHostWorkspaceRepository(get(), get()) }
         viewModel { HostSignInViewModel(get()) }
         viewModel { HostHomeViewModel(get()) }
+        viewModel { HostEarningsViewModel(get()) }
         viewModel { (departureId: String) -> HostDepartureViewModel(departureId, get()) }
         viewModel { (departureId: String) -> HostScanViewModel(departureId, get()) }
     }

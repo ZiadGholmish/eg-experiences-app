@@ -2,13 +2,18 @@ package eg.bahr.core.designsystem.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -31,19 +36,24 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * MP-M4: the like pill's rolling count, its stable width and its touch target.
+ * MP-M4: the like pill's rolling count and its touch target; MP-M6: its width, which hugs the heart and the count and
+ * animates with the roll (round at 0).
  *
  * While a digit rolls its slot holds two texts, the leaving digit and the new one, so the digit texts on screen mid-roll
  * are the new count's plus one per rolling digit. Which way they roll is read from where the two sit: rolling up (a
  * rising count) the new digit is below the leaving one, rolling down above it.
  */
 @RunWith(RobolectricTestRunner::class)
+// Native graphics: text is measured with real fonts, which the widths below depend on (legacy graphics measures digits
+// at about zero width).
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "en-w360dp-h640dp-xhdpi")
-class BahrLikeButtonTest {
+open class BahrLikeButtonTest {
     @get:Rule
     val compose = createComposeRule()
 
@@ -100,20 +110,109 @@ class BahrLikeButtonTest {
     }
 
     @Test
-    fun `the pill keeps its width from no likes to 99, liked or not`() {
+    fun `the pill's width follows the count, liked or not`() {
         compose.mainClock.autoAdvance = true
         show(0)
         val widths =
-            listOf(0 to false, 1 to true, 9 to false, 10 to true, 99 to true).map { (n, isLiked) ->
+            listOf(0 to false, 1 to true, 9 to false, 10 to true, 99 to true, 100 to false).associate { (n, isLiked) ->
                 count = n
                 liked = isLiked
                 compose.waitForIdle()
-                width()
+                n to pill().width
             }
-        assertEquals(1, widths.distinct().size, "widths $widths")
-        count = 100
+        assertTrue(widths.getValue(0) < widths.getValue(1), "a first like grows the circle into a pill: $widths")
+        assertEquals(widths.getValue(1), widths.getValue(9), "one digit, one width (tabular digits): $widths")
+        assertTrue(widths.getValue(9) < widths.getValue(10), "a second digit widens it: $widths")
+        assertEquals(widths.getValue(10), widths.getValue(99), "$widths")
+        assertTrue(widths.getValue(99) < widths.getValue(100), "$widths")
+    }
+
+    @Test
+    fun `with no likes the card's pill is the heart alone, round, at the target's end`() = assertRoundAtEnd(BahrLikeButton.Size.Card)
+
+    @Test
+    fun `with no likes the hero's pill is the heart alone, round, at the target's end`() = assertRoundAtEnd(BahrLikeButton.Size.Hero)
+
+    private fun assertRoundAtEnd(size: BahrLikeButton.Size) {
+        compose.mainClock.autoAdvance = true
+        show(0, size = size)
+        val pill = pill()
+        assertEquals(pill.height, pill.width, "a circle")
+        val target = compose.onNodeWithTag(LIKE_BUTTON_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue(target.width > pill.width, "narrower than its 48dp target")
+        assertEquals(target.right, pill.boundsInRoot.right, "drawn at the target's end")
+    }
+
+    @Test
+    fun `the pill itself grows with the roll, its end edge still`() {
+        show(9)
+        val before = pill()
+        count = 10
+        midRoll()
+        val during = pill()
+        settle()
+        val after = pill()
+        assertTrue(
+            during.width in (before.width + 1) until after.width,
+            "9 → 10 animates: ${before.width}, ${during.width}, ${after.width}",
+        )
+        assertEquals(before.boundsInRoot.right, during.boundsInRoot.right, "it grows inward, from its end")
+        assertEquals(before.boundsInRoot.right, after.boundsInRoot.right)
+    }
+
+    /** In Arabic the end is the left: the round pill sits at the target's left and grows to the right from there. */
+    @Test
+    fun `in Arabic the pill is anchored at its left end, round and growing`() {
+        show(0, language = AppLanguage.ARABIC)
+        val round = pill()
+        val target = compose.onNodeWithTag(LIKE_BUTTON_TAG).fetchSemanticsNode().boundsInRoot
+        assertEquals(target.left, round.boundsInRoot.left, "drawn at the target's end, its left")
+        count = 9
+        settle()
+        val nine = pill()
+        count = 10
+        midRoll()
+        val during = pill()
+        assertTrue(during.width > nine.width, "growing: ${nine.width}, ${during.width}")
+        assertEquals(nine.boundsInRoot.left, during.boundsInRoot.left, "its left end stays put")
+        assertTrue(during.boundsInRoot.right > nine.boundsInRoot.right, "it grows toward the start, the right")
+    }
+
+    @Test
+    fun `the first like grows the circle into a pill, gradually`() {
+        show(0)
+        val round = pill().width
+        count = 1
+        liked = true
+        midRoll()
+        val during = pill().width
+        settle()
+        assertTrue(during in (round + 1) until pill().width, "0 → 1 animates: $round, $during, ${pill().width}")
+    }
+
+    @Test
+    fun `under reduce motion the pill takes its new width at once`() {
+        show(9, reducedMotion = true)
+        val before = pill().width
+        count = 10
+        compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
-        assertTrue(width() > widths.first(), "past 99 the pill grows")
+        compose.mainClock.advanceTimeByFrame()
+        val now = pill().width
+        settle()
+        assertTrue(now > before, "already wider: $before, $now")
+        assertEquals(pill().width, now, "no animation under reduce motion")
+    }
+
+    @Test
+    fun `the widest width a neighbour lays out against is the pill's at two digits`() {
+        compose.mainClock.autoAdvance = true
+        var widest = 0
+        show(10, alongside = { widest = with(LocalDensity.current) { bahrLikeButtonWidestWidth().roundToPx() } })
+        assertEquals(widest, targetWidth(), "at 10")
+        count = 99
+        compose.waitForIdle()
+        assertEquals(widest, targetWidth(), "at 99")
     }
 
     @Test
@@ -153,13 +252,18 @@ class BahrLikeButtonTest {
         liked: Boolean = false,
         reducedMotion: Boolean = false,
         size: BahrLikeButton.Size = BahrLikeButton.Size.Card,
+        alongside: @Composable () -> Unit = {},
+        language: AppLanguage = AppLanguage.ENGLISH,
     ) {
         this.count = count
         this.liked = liked
         compose.setContent {
-            ProvideAppLanguage(AppLanguage.ENGLISH) {
-                BahrTheme(locale = BahrLocale.English, reducedMotion = reducedMotion) {
-                    Box(Modifier.padding(CANVAS_PADDING)) {
+            ProvideAppLanguage(language) {
+                val locale = if (language == AppLanguage.ARABIC) BahrLocale.Arabic else BahrLocale.English
+                BahrTheme(locale = locale, reducedMotion = reducedMotion) {
+                    // At the end of the row, as both callers anchor it, so it grows toward the start.
+                    Box(Modifier.fillMaxWidth().padding(CANVAS_PADDING), contentAlignment = Alignment.TopEnd) {
+                        alongside()
                         // A photo under the pill that opens on a tap, as the trip page's do.
                         Box(Modifier.matchParentSize().clickable { photoTaps++ })
                         BahrLikeButton(
@@ -190,11 +294,23 @@ class BahrLikeButtonTest {
         compose.waitForIdle()
     }
 
-    private fun width(): Int =
+    private fun targetWidth(): Int =
         compose
             .onNodeWithTag(LIKE_BUTTON_TAG)
             .fetchSemanticsNode()
             .size.width
+
+    /** The drawn pill (not its touch target). */
+    private fun pill() =
+        compose.onNodeWithTag(LIKE_PILL_TAG, useUnmergedTree = true).fetchSemanticsNode().let {
+            Pill(it.size.width, it.size.height, it.boundsInRoot)
+        }
+
+    private data class Pill(
+        val width: Int,
+        val height: Int,
+        val boundsInRoot: Rect,
+    )
 
     /**
      * The digit texts inside the pill, each with how far its middle sits from the pill's middle (negative above). Bounds
@@ -229,3 +345,13 @@ class BahrLikeButtonTest {
         const val MID_ROLL_FRAMES = 3
     }
 }
+
+/** The same at the common fractional densities (MP-M6 review): 420dpi (2.625), 440dpi (2.75), 560dpi (3.5). */
+@Config(qualifiers = "en-w360dp-h640dp-420dpi")
+class BahrLikeButtonTest420dpi : BahrLikeButtonTest()
+
+@Config(qualifiers = "en-w360dp-h640dp-440dpi")
+class BahrLikeButtonTest440dpi : BahrLikeButtonTest()
+
+@Config(qualifiers = "en-w360dp-h640dp-560dpi")
+class BahrLikeButtonTest560dpi : BahrLikeButtonTest()

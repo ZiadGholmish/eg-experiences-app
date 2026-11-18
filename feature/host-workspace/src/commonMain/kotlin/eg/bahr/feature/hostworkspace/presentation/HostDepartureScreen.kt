@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.common.locale.AppLanguage
@@ -76,6 +78,13 @@ import eg.bahr.core.localization.generated.resources.host_manual_check_notice
 import eg.bahr.core.localization.generated.resources.host_manual_open
 import eg.bahr.core.localization.generated.resources.host_mark_paid_done
 import eg.bahr.core.localization.generated.resources.host_mode_subtitle
+import eg.bahr.core.localization.generated.resources.host_money_commission
+import eg.bahr.core.localization.generated.resources.host_money_gross
+import eg.bahr.core.localization.generated.resources.host_money_negative
+import eg.bahr.core.localization.generated.resources.host_money_note
+import eg.bahr.core.localization.generated.resources.host_money_refunds
+import eg.bahr.core.localization.generated.resources.host_money_share
+import eg.bahr.core.localization.generated.resources.host_money_title
 import eg.bahr.core.localization.generated.resources.host_not_available_body
 import eg.bahr.core.localization.generated.resources.host_not_available_title
 import eg.bahr.core.localization.generated.resources.host_privacy
@@ -91,6 +100,8 @@ import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureStatus
+import eg.bahr.feature.hostworkspace.model.HostEarningsFiguresDto
+import eg.bahr.feature.hostworkspace.model.HostMoneyDto
 import eg.bahr.feature.hostworkspace.model.HostTravellerDto
 import eg.bahr.feature.hostworkspace.presentation.components.AVATAR_TONES
 import eg.bahr.feature.hostworkspace.presentation.components.HostTopBar
@@ -278,6 +289,10 @@ private fun Manifest(
                 )
             }
         }
+        // M6-B11: the date's money from Bahr's books (an older server sends none, and the row stays away).
+        departure.money?.let { money ->
+            item(key = KEY_MONEY, contentType = KEY_MONEY) { MoneyRow(money, arabic) }
+        }
         item(key = KEY_SEATS, contentType = KEY_SEATS) {
             // A display hint (rule 3): the seats free now are the server's to decide when a booking is entered.
             val free = (departure.capacity - departure.seatsBooked - departure.seatsHeld).coerceAtLeast(0)
@@ -329,6 +344,88 @@ private fun Manifest(
                 onMarkPaid = { actions.onMarkPaid(traveller) },
             )
         }
+    }
+}
+
+/**
+ * The date's money (M6-M2), as the ledger has it: what guests paid in the app, Bahr's commission, and the host's part
+ * after commission and refunds (below zero on a date with only cash bookings, whose commission the host owes). Unlike
+ * "Collected" above, cash the host took is not in the first figure; the note says so. Formatted only (rule 6).
+ */
+@Composable
+private fun MoneyRow(
+    money: HostEarningsFiguresDto,
+    arabic: Boolean,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(BahrTheme.shapes.large)
+                .background(BahrTheme.colors.surfaceLow)
+                .padding(BahrSpacing.lg)
+                .testTag(MONEY_ROW_TAG),
+        verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+    ) {
+        Text(
+            stringResource(Res.string.host_money_title),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        // Two by two, as the share's label names all three parts before it (gross − commission − refunds, the server's).
+        Row(horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md)) {
+            MoneyFigure(stringResource(Res.string.host_money_gross), money.gross, arabic, Modifier.weight(1f))
+            MoneyFigure(stringResource(Res.string.host_money_commission), money.commission, arabic, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md)) {
+            MoneyFigure(stringResource(Res.string.host_money_refunds), money.refunds, arabic, Modifier.weight(1f))
+            money.hostShare?.let {
+                MoneyFigure(
+                    stringResource(Res.string.host_money_share),
+                    it,
+                    arabic,
+                    Modifier.weight(1f),
+                    emphasis = true,
+                )
+            }
+                ?: Spacer(Modifier.weight(1f))
+        }
+        // M6-B11: a date with cash bookings alone leaves the host's part below zero; say what that means (as the web).
+        if (money.hostShare?.negative == true) {
+            Text(
+                stringResource(Res.string.host_money_negative),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.testTag(MONEY_NEGATIVE_TAG),
+            )
+        }
+        Text(
+            stringResource(Res.string.host_money_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = BahrTheme.colors.onSurfaceSecondary,
+        )
+    }
+}
+
+@Composable
+private fun MoneyFigure(
+    label: String,
+    amount: HostMoneyDto,
+    arabic: Boolean,
+    modifier: Modifier = Modifier,
+    emphasis: Boolean = false,
+) {
+    // One reading per figure: its label, then the amount.
+    Column(modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            money(amount, arabic),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = if (emphasis) FontWeight.Bold else null,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.spokenMoney(amount, arabic),
+        )
     }
 }
 
@@ -549,9 +646,12 @@ internal const val MANUAL_OPEN_TAG = "host_manual_open"
 internal const val NOTICE_TAG = "host_notice"
 internal const val SCAN_OPEN_TAG = "host_scan_open"
 internal const val BOARDED_COUNT_TAG = "host_boarded_count"
+internal const val MONEY_ROW_TAG = "host_money_row"
+internal const val MONEY_NEGATIVE_TAG = "host_money_negative"
 private const val KEY_HEADER = "header"
 private const val KEY_NOTICE = "notice"
 private const val KEY_STATS = "stats"
+private const val KEY_MONEY = "money"
 private const val KEY_SEATS = "seats"
 private const val KEY_LIST_HEADER = "list_header"
 private const val KEY_EMPTY = "empty"
