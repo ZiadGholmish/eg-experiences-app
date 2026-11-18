@@ -80,6 +80,14 @@ data class BahrExtendedColors(
     val onSurfaceSecondary: Color,
     val onSurfaceDisabled: Color,
     val track: Color,
+    /**
+     * A seat that is held but not paid yet (it lapses unless paid), on the host's seat bars: the manifest's and each
+     * date's in "Your dates" (M6-M6, user decision 2026-11-18). Code-side, not tokens: tokens.json has no role for it.
+     * Amber, so it reads as "pending" beside the teal booked seats (`primary`) by hue, never coral (coral is the action
+     * colour), and at least 3:1 against [track] so a held seat never looks free: light 3.67:1 (on the card, 4.51:1),
+     * dark 6.11:1 (on the card, 8.87:1).
+     */
+    val seatHeld: Color,
     val scrim: Color,
     /** Base of the top/bottom image gradients. */
     val scrimInk: Color,
@@ -195,6 +203,12 @@ private val P = BahrPalette
 private val HERO_MID = Color(0xFF0B7D73)
 private val HERO_END = Color(0xFF0A6F87)
 
+/**
+ * The light themes' held seat (see [BahrExtendedColors.seatHeld]): the gold ramp's hue between `gold-40` (2.29:1 on the
+ * track, too faint) and `gold-30` (olive brown, reads as dirt not "pending"), at 3.67:1 on the track.
+ */
+private val SEAT_HELD_LIGHT = Color(0xFF9A6A08)
+
 private const val SURFACE_TRANSLUCENT_ALPHA = .94f
 private const val SCRIM_ALPHA = .5f
 private const val CTA_SHADOW_ALPHA = .34f
@@ -267,6 +281,7 @@ internal val LakeBurullus =
                 onSurfaceSecondary = P.Neutral30,
                 onSurfaceDisabled = P.Neutral70,
                 track = Color(0xFFD9E5E6),
+                seatHeld = SEAT_HELD_LIGHT,
                 scrim = P.Ink.copy(alpha = SCRIM_ALPHA),
                 scrimInk = P.Ink,
                 ctaShadow = P.Coral60.copy(alpha = CTA_SHADOW_ALPHA),
@@ -429,6 +444,8 @@ internal val Dark =
                 onSurfaceSecondary = Color(0xFFC3D3D6),
                 onSurfaceDisabled = Color(0xFF63777C),
                 track = DarkTokens.Track,
+                // `gold-60` (the scheme's secondary) holds 6.11:1 on the dark track.
+                seatHeld = P.Gold60,
                 errorStrong = DarkTokens.ErrorStrong,
                 badge = DarkTokens.ErrorStrong,
                 onBadge = DarkTokens.OnErrorStrong,

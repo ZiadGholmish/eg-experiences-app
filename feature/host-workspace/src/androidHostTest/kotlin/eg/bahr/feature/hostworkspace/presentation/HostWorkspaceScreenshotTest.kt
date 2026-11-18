@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.theme.BahrLocale
@@ -23,12 +26,15 @@ import eg.bahr.feature.hostworkspace.data.sampleMe
 import eg.bahr.feature.hostworkspace.data.sampleTravellers
 import eg.bahr.feature.hostworkspace.model.HostBroadcastDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureStatus
+import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
@@ -122,6 +128,77 @@ class HostWorkspaceScreenshotTest {
     @Test fun departuresDarkAr() = shoot("host_departures_dark", AppLanguage.ARABIC, dark = true) { Home(home(), HostTab.Departures) }
 
     @Test fun departuresDarkEn() = shoot("host_departures_dark", AppLanguage.ENGLISH, dark = true) { Home(home(), HostTab.Departures) }
+
+    /**
+     * M6-M6, each date's seat bar at its edges: a sold-out date (one solid bar), a 60-seat bus with held seats (the
+     * compact bar never draws per-seat cells), a called-off date that had bookings (muted), and a completed one. The
+     * day and title are the server's, in the request's language.
+     */
+    private fun fill(arabic: Boolean): List<HostDepartureSummaryDto> {
+        fun row(
+            id: String,
+            day: String,
+            dayEn: String,
+            status: String,
+            booked: Int,
+            held: Int,
+            capacity: Int,
+        ) = HostDepartureSummaryDto(
+            id = id,
+            date = "2026-11-21",
+            dayLabel = if (arabic) day else dayEn,
+            departTime = "05:00",
+            status = status,
+            tripSlug = "burullus-dawn-boat",
+            tripTitle = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+            seatsBooked = booked,
+            seatsHeld = held,
+            capacity = capacity,
+        )
+        return listOf(
+            row("full", "السبت 21 نوفمبر", "Sat 21 Nov", HostDepartureStatus.OPEN, booked = 18, held = 0, capacity = 18),
+            row("bus", "الأحد 22 نوفمبر", "Sun 22 Nov", HostDepartureStatus.OPEN, booked = 37, held = 5, capacity = 60),
+            row("off", "السبت 28 نوفمبر", "Sat 28 Nov", HostDepartureStatus.CANCELLED, booked = 9, held = 0, capacity = 18),
+            row("done", "الجمعة 20 نوفمبر", "Fri 20 Nov", HostDepartureStatus.COMPLETED, booked = 12, held = 0, capacity = 18),
+        )
+    }
+
+    @Test fun departuresFillAr() =
+        shoot("host_departures_fill", AppLanguage.ARABIC) {
+            Home(home(departures = HostDepartures.Loaded(fill(arabic = true))), HostTab.Departures)
+        }
+
+    @Test fun departuresFillEn() =
+        shoot("host_departures_fill", AppLanguage.ENGLISH) {
+            Home(home(departures = HostDepartures.Loaded(fill(arabic = false))), HostTab.Departures)
+        }
+
+    @Test fun departuresFillDarkAr() =
+        shoot("host_departures_fill_dark", AppLanguage.ARABIC, dark = true) {
+            Home(home(departures = HostDepartures.Loaded(fill(arabic = true))), HostTab.Departures)
+        }
+
+    @Test fun departuresFillDarkEn() =
+        shoot("host_departures_fill_dark", AppLanguage.ENGLISH, dark = true) {
+            Home(home(departures = HostDepartures.Loaded(fill(arabic = false))), HostTab.Departures)
+        }
+
+    /** M6-M6: the seat bar adds nothing to a screen reader; the card reads its counts once, from the text. */
+    @Test
+    fun dateCardReadsItsSeatsOnce() {
+        val departure = sampleDepartures().first()
+        show(AppLanguage.ENGLISH) { Home(home(), HostTab.Departures) }
+        val card = compose.onNodeWithTag(departureRowTag(departure.id)).fetchSemanticsNode()
+        val described = card.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        assertTrue(described.isEmpty(), "the card's bar must not add a description: $described")
+        val seats =
+            card.config
+                .getOrNull(SemanticsProperties.Text)
+                .orEmpty()
+                .map { it.text }
+                .filter { "of 18 booked" in it }
+        assertEquals(listOf("14 of 18 booked · 2 held, not paid yet"), seats)
+    }
 
     @Test fun departuresLoadingAr() =
         shoot("host_departures_loading", AppLanguage.ARABIC) {
@@ -411,6 +488,15 @@ class HostWorkspaceScreenshotTest {
         dark: Boolean = false,
         content: @Composable () -> Unit,
     ) {
+        show(language, dark, content)
+        compose.captureScreenshot("${prefix}_${language.tag}")
+    }
+
+    private fun show(
+        language: AppLanguage,
+        dark: Boolean = false,
+        content: @Composable () -> Unit,
+    ) {
         compose.setContent {
             ProvideAppLanguage(language) {
                 BahrTheme(
@@ -421,6 +507,5 @@ class HostWorkspaceScreenshotTest {
                 }
             }
         }
-        compose.captureScreenshot("${prefix}_${language.tag}")
     }
 }

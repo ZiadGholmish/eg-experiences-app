@@ -27,7 +27,7 @@ wins.
 | `surface / surfaceLowest / surfaceLow / surfaceContainer / surfaceDim` | `colorScheme.surface / surfaceContainerLowest / surfaceContainerLow / surfaceContainer / surfaceDim` | `theme/BahrColors.kt` |
 | `onSurface / onSurfaceVariant / outline / outlineVariant` | `colorScheme.*` | `theme/BahrColors.kt` |
 | *(not in tokens.json)* page background | `colorScheme.background` = `ref.palette.neutral.97` (Dusk: its warm `surfaceLow`, `#f8f7f5`), M4-M12 | `theme/BahrColors.kt` |
-| `primaryDim, primaryBright, primaryDeep, secondaryDim, tertiaryHover, quaternary*, success*, onSurfaceSecondary, onSurfaceDisabled, track, surfaceTranslucent`, scrims | `BahrTheme.colors.*` | `theme/BahrColors.kt` |
+| `primaryDim, primaryBright, primaryDeep, secondaryDim, tertiaryHover, quaternary*, success*, onSurfaceSecondary, onSurfaceDisabled, track, surfaceTranslucent`, `seatHeld` (code-side, M6-M6: a held seat on the host's seat bars, amber, ≥3:1 on `track`), scrims | `BahrTheme.colors.*` | `theme/BahrColors.kt` |
 | `typescale.display` | `typography.displaySmall` / `BahrTheme.type.display` | `theme/BahrType.kt` |
 | `typescale.headline / titleLarge / title` | `typography.headlineMedium / titleLarge / titleMedium` | `theme/BahrType.kt` |
 | `typescale.body / bodySmall` | `typography.bodyLarge / bodyMedium` | `theme/BahrType.kt` |

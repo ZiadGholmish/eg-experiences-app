@@ -95,6 +95,7 @@ import eg.bahr.feature.hostworkspace.model.HostDepartureStatus
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
 import eg.bahr.feature.hostworkspace.presentation.components.InitialDisc
+import eg.bahr.feature.hostworkspace.presentation.components.SeatBar
 import eg.bahr.feature.hostworkspace.presentation.components.cairoMoment
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -371,6 +372,8 @@ private fun DepartureRow(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
+        val calledOff = item.status == HostDepartureStatus.CANCELLED
+        // M6-M6: the counts line is the card's one description; the bar under it is the same fact at a glance (silent).
         Text(
             text =
                 if (item.seatsHeld > 0) {
@@ -379,7 +382,16 @@ private fun DepartureRow(
                     stringResource(Res.string.host_seats_of, item.seatsBooked, item.capacity)
                 },
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (calledOff) BahrTheme.colors.onSurfaceSecondary else MaterialTheme.colorScheme.primary,
+        )
+        SeatBar(
+            booked = item.seatsBooked,
+            held = item.seatsHeld,
+            capacity = item.capacity,
+            description = null,
+            compact = true,
+            muted = calledOff,
+            modifier = Modifier.padding(top = BahrSpacing.xs),
         )
     }
 }
