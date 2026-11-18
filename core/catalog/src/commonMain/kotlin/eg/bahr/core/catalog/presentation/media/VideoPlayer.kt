@@ -65,3 +65,13 @@ internal expect fun VideoSurface(
  */
 @Composable
 internal expect fun HideSystemBars()
+
+/**
+ * Lets a phone turn the app sideways while [allowed] (the viewer is open, M6-M5: the app is otherwise locked to portrait,
+ * and a landscape video is watched turned), and holds it to the orientation the app declares otherwise. Android: the
+ * activity's requested orientation, back to the manifest's, also on the host's first frame, so a process restored with
+ * the viewer's unlock still set starts locked. iOS: nothing; the SwiftUI app's delegate widens its orientations while the
+ * selected tab's viewer is open (`TabBarModel.fullScreen`, the same signal as the status bar's).
+ */
+@Composable
+internal expect fun ViewerRotation(allowed: Boolean)

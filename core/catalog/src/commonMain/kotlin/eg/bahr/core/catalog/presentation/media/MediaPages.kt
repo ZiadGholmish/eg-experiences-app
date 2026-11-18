@@ -226,7 +226,8 @@ private fun BoxScope.VideoPoster(
         modifier =
             modifier
                 .align(Alignment.Center)
-                .fillMaxWidth()
+                // The largest box of the video's proportions that fits, sideways too (M6-M5): no fillMaxWidth, which
+                // forced the full width and, on a phone held sideways, a box taller than the screen (cut top and bottom).
                 .aspectRatio(item.aspectRatio, matchHeightConstraintsFirst = item.aspectRatio < 1f),
     ) {
         item.lqip?.let {
@@ -314,7 +315,8 @@ private fun BoxScope.VideoPlayback(item: ViewerMedia.Video) {
         modifier =
             Modifier
                 .align(Alignment.Center)
-                .fillMaxWidth()
+                // The largest box of the video's proportions that fits, sideways too (M6-M5): no fillMaxWidth, which
+                // forced the full width and, on a phone held sideways, a box taller than the screen (cut top and bottom).
                 .aspectRatio(item.aspectRatio, matchHeightConstraintsFirst = item.aspectRatio < 1f),
     ) {
         VideoSurface(player, Modifier.fillMaxSize())

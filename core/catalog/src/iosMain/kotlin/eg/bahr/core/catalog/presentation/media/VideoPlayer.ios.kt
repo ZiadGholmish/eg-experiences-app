@@ -158,6 +158,9 @@ internal actual fun VideoSurface(
 @Composable
 internal actual fun HideSystemBars() = Unit
 
+@Composable
+internal actual fun ViewerRotation(allowed: Boolean) = Unit
+
 private const val MS_PER_SECOND = 1000.0
 
 /** CMTime's usual timescale for video (600 divides every common frame rate). */

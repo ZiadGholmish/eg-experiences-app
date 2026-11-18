@@ -88,6 +88,10 @@
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
 
+	<!-- Orientation (M6-M5, user 2026-11-18) is not here but in the target's build settings, which generate it: iPhone
+	     only (TARGETED_DEVICE_FAMILY = 1, "we don't need the iPad"), INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone
+	     = portrait, so the app launches portrait. While the full-screen photo and video viewer is open the app delegate
+	     answers more (ViewerRotation in AppTabs.swift), which takes the place of this list at run time. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 </dict>

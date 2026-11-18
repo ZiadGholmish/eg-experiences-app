@@ -3,6 +3,8 @@ package eg.bahr.core.catalog.presentation.media
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -116,6 +118,33 @@ internal actual fun HideSystemBars() {
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
+
+@Composable
+internal actual fun ViewerRotation(allowed: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, allowed) {
+        val activity = view.context.findActivity()
+        // FULL_USER: any way the phone is held, but the person's rotation lock still holds (the system's rotate button).
+        activity?.requestOrientation(if (allowed) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else activity.declaredOrientation())
+        onDispose { if (allowed) activity?.requestOrientation(activity.declaredOrientation()) }
+    }
+}
+
+/** Only when it changes: each set is a call to the window manager. */
+private fun Activity.requestOrientation(orientation: Int) {
+    if (requestedOrientation != orientation) requestedOrientation = orientation
+}
+
+/** The manifest's `screenOrientation` for this activity (portrait in the app), or unspecified if it cannot be read. */
+private fun Activity.declaredOrientation(): Int =
+    try {
+        // The int overload (deprecated at 33, not removed) on every API level: Robolectric 4.17 cannot answer the
+        // ComponentInfoFlags one, so the host tests could not run the viewer.
+        @Suppress("DEPRECATION")
+        packageManager.getActivityInfo(componentName, 0).screenOrientation
+    } catch (_: PackageManager.NameNotFoundException) {
+        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
 
 private tailrec fun Context.findActivity(): Activity? =
     when (this) {
