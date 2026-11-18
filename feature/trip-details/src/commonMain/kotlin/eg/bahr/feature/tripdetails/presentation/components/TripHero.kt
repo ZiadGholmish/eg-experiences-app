@@ -128,7 +128,9 @@ internal fun TripHero(
                     Modifier
                         .align(Alignment.TopEnd)
                         .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(BahrSpacing.md),
+                        // Its 48dp touch target is laid out around the 44dp pill (MP-M4): less padding above and
+                        // below by the difference, so the drawn pill stays level with Back.
+                        .padding(horizontal = BahrSpacing.md, vertical = BahrSpacing.md - HeartTargetSlop),
                 props = BahrLikeButton.Props(liked = it.liked, count = it.count, size = BahrLikeButton.Size.Hero, onToggle = onLike),
             )
         }
@@ -212,3 +214,6 @@ private fun BackButton(
 
 /** The handoff's hero is a 390x330 crop. */
 private const val HeroAspectRatio = 390f / 330f
+
+/** How far the hero heart's 48dp touch target reaches above and below its 44dp pill. */
+private val HeartTargetSlop = (BahrSize.touchTarget - BahrSpacing.minTouch) / 2

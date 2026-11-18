@@ -231,6 +231,12 @@ object BahrMotion {
     /** How far the timer's circle swells at the top of a pulse (1 = no swell). */
     const val CountdownPulseScale = 1.08f
 
+    /**
+     * The like pill's heart pop (MP-M4): on a tap that likes, the heart swells to this over [Short] and
+     * settles back over [Medium]. Small: a confirmation, not a celebration.
+     */
+    const val LikePopScale = 1.25f
+
     /** CSS `ease-in-out` (`cubic-bezier(.42,0,.58,1)`): the shimmer's easing in the handoff. */
     val EaseInOut = CubicBezierEasing(.42f, 0f, .58f, 1f)
 

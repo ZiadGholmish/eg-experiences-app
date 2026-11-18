@@ -65,6 +65,12 @@ object BahrFormat {
         return if (amount < 0) "-$grouped" else grouped
     }
 
+    /**
+     * A count shown as digits (MP-M4: a trip's likes): `12`, `1,234`. Western digits in Arabic too; grouped as [money]
+     * groups, so a big count reads as a number rather than a code.
+     */
+    fun count(n: Int): String = grouped(n.toLong())
+
     fun time(t: LocalTime): String = "${t.hour.twoDigits()}:${t.minute.twoDigits()}"
 
     /**

@@ -24,6 +24,13 @@ class BahrFormatTest {
     }
 
     @Test
+    fun `a count is plain western digits and grouped past a thousand`() {
+        assertEquals("0", BahrFormat.count(0))
+        assertEquals("12", BahrFormat.count(12))
+        assertEquals("1,234", BahrFormat.count(1_234))
+    }
+
+    @Test
     fun `amounts beyond the Int range are grouped too`() {
         // The contract's amount is int64; the handoff's Int signature would have overflowed here.
         assertEquals("3,000,000,000 EGP", BahrFormat.egp(3_000_000_000, arabic = false))

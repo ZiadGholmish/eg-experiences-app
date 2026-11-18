@@ -1,0 +1,103 @@
+package eg.bahr.core.designsystem.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.test.junit4.createComposeRule
+import eg.bahr.core.common.locale.AppLanguage
+import eg.bahr.core.designsystem.theme.BahrLocale
+import eg.bahr.core.designsystem.theme.BahrSpacing
+import eg.bahr.core.designsystem.theme.BahrTheme
+import eg.bahr.core.designsystem.theme.BahrThemeName
+import eg.bahr.core.localization.ProvideAppLanguage
+import eg.bahr.core.testing.captureScreenshot
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * MP-M4: the like pill at rest × {ar, en} × {light, dark}. Each row is one count (0, 3, 24, 120), liked and not, in the
+ * card size and the hero size; the top half on a plain surface, the bottom half over a stand-in photo under the top scrim
+ * the trip page draws. 0 to 99 share one width; 120 is the only wider pill.
+ *
+ * Record: `./gradlew :core:designsystem:recordRoborazziAndroidHostTest`; verify: `verifyRoborazziAndroidHostTest`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "en-w360dp-h760dp-xhdpi")
+class BahrLikeButtonScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Test
+    fun pillsArabic() = snap(AppLanguage.ARABIC)
+
+    @Test
+    fun pillsEnglish() = snap(AppLanguage.ENGLISH)
+
+    @Test
+    fun pillsDarkArabic() = snap(AppLanguage.ARABIC, BahrThemeName.Dark)
+
+    @Test
+    fun pillsDarkEnglish() = snap(AppLanguage.ENGLISH, BahrThemeName.Dark)
+
+    private fun snap(
+        language: AppLanguage,
+        theme: BahrThemeName = BahrThemeName.LakeBurullus,
+    ) {
+        val arabic = language == AppLanguage.ARABIC
+        compose.setContent {
+            ProvideAppLanguage(language) {
+                BahrTheme(locale = if (arabic) BahrLocale.Arabic else BahrLocale.English, theme = theme) {
+                    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        Pills(Modifier.padding(BahrSpacing.gutter))
+                        // A stand-in photo: a bright sky over dark water, the hardest ground for the translucent pill.
+                        val c = MaterialTheme.colorScheme
+                        Box(Modifier.fillMaxWidth()) {
+                            ImageGround(Modifier.matchParentSize(), scrimTop = true) {
+                                Box(
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Brush.verticalGradient(listOf(c.primaryContainer, c.primary, c.onPrimaryContainer))),
+                                )
+                            }
+                            Pills(Modifier.padding(BahrSpacing.gutter))
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.captureScreenshot("like_pills${if (theme == BahrThemeName.Dark) "_dark" else ""}_${language.tag}")
+    }
+
+    @Composable
+    private fun Pills(modifier: Modifier) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+            COUNTS.forEach { count ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
+                    BahrLikeButton(props = BahrLikeButton.Props(liked = false, count = count))
+                    BahrLikeButton(props = BahrLikeButton.Props(liked = true, count = count))
+                    BahrLikeButton(props = BahrLikeButton.Props(liked = count % 2 == 0, count = count, size = BahrLikeButton.Size.Hero))
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val COUNTS = listOf(0, 3, 24, 120)
+    }
+}

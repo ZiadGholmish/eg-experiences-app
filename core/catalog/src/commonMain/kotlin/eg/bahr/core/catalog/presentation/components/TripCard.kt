@@ -154,8 +154,14 @@ fun TripCard(
 
 private const val TITLE_LINES = 2
 
-/** How far inside its box the card's heart is drawn: its padding, and the 48dp touch target around the 34dp pill. */
+/** How far inside its box the card's heart is drawn, top and bottom: its padding, and the 48dp touch target around the 34dp pill. */
 private val HeartSlop = BahrSpacing.xs + (BahrSize.touchTarget - BahrSize.likeButton) / 2
+
+/**
+ * The same at its sides: its padding only. The pill is wider than the 48dp target since MP-M4, so the target adds nothing
+ * there, and a badge beside it keeps its gap from the drawn pill.
+ */
+private val HeartSideSlop = BahrSpacing.xs
 
 /**
  * What sits over a card's photo (MP-M1): the [heart] at the top end, and the [badges] (the trip's, then a multi-day
@@ -188,7 +194,8 @@ private fun PhotoCorners(
         // The heart's box is its touch target: the drawn pill sits [HeartSlop] inside it. Badges keep a gap from the pill
         // itself, not from the invisible target, so they may reach into the slop.
         val slop = if (heartPlaceable == null) 0 else HeartSlop.roundToPx()
-        val beside = if (heartPlaceable == null) full else (width - inset - heartWidth + slop - gap).coerceAtLeast(0)
+        val sideSlop = if (heartPlaceable == null) 0 else HeartSideSlop.roundToPx()
+        val beside = if (heartPlaceable == null) full else (width - inset - heartWidth + sideSlop - gap).coerceAtLeast(0)
         var besideY = inset
         var belowY = if (heartPlaceable == null) 0 else heartHeight - slop + gap
         val placed =
