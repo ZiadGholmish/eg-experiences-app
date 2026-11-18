@@ -1,0 +1,46 @@
+# The hosted checkout. The fake provider's page (payment.fake.checkout-base-url, http://localhost:8084/fake-checkout/…)
+# answers nothing, so the person's part is played by the provider's signed callback (scripts/pay.js), and the browser is
+# then closed as a person would close it. The app reads the booking from the server either way, never from the browser.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # A Custom Tab over the app.
+      - extendedWaitUntil:
+          visible:
+            text: .*localhost.*
+          timeout: 15000
+      - takeScreenshot: ${PLATFORM}-${LANG}-checkout
+      - runScript: ../scripts/pay.js
+      # Back closes the tab (a first back may only dismiss Chrome's "Minimize tab" tip). Only while the tab is up: one
+      # back too many would leave the held-seats screen.
+      - repeat:
+          times: 3
+          while:
+            visible:
+              text: .*localhost.*
+          commands:
+            - back
+            - waitForAnimationToEnd:
+                timeout: 3000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # ASWebAuthenticationSession first asks "“Bahr” Wants to Use “localhost” to Sign In" (a system alert, in the
+      # simulator's language, English). The app leaves the session when the booking turns CONFIRMED; if the alert is
+      # still up then, Cancel closes it.
+      - extendedWaitUntil:
+          visible:
+            text: .*Wants to Use.*
+          timeout: 15000
+      - takeScreenshot: ${PLATFORM}-${LANG}-checkout
+      - runScript: ../scripts/pay.js
+      - runFlow:
+          when:
+            visible:
+              text: Cancel
+          commands:
+            - tapOn: Cancel

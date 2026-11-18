@@ -1,0 +1,103 @@
+# ME-3: browse Home → open the suite's seeded trip → pick its date and two people → hold → sign in with the fake provider
+# at the payment gate → pay with the fake provider → the confirmation with its reference. Arabic or English (LANG).
+#
+# Env (maestro/run.sh sets them): APP_ID, PLATFORM (android|ios), LANG (ar|en), PHONE (this run's guest and payer, unique
+# per platform and language so the fake provider finds the right booking), GUEST (a name), PROVIDER_PORT.
+appId: ${APP_ID}
+name: Book and pay
+tags: [booking]
+---
+- runFlow: common/launch.yaml
+
+# Home: the trip seeded by maestro/support/stack.mjs (its card's tag holds the slug, the same in both languages).
+- scrollUntilVisible:
+    element:
+      id: trip_row:maestro-sunrise-sail
+    timeout: 20000
+- takeScreenshot: ${PLATFORM}-${LANG}-1-home
+- tapOn:
+    id: trip_row:maestro-sunrise-sail
+
+# The trip page: "Choose a date" scrolls to the dates; the one date (Thu 7 Jan 2027); "Continue".
+- extendedWaitUntil:
+    visible:
+      id: trip_cta
+    timeout: 15000
+- tapOn:
+    id: trip_cta
+- tapOn:
+    id: trip_date_row
+- takeScreenshot: ${PLATFORM}-${LANG}-2-trip
+- tapOn:
+    id: trip_cta
+
+# Date and people: two people, the guest's name and mobile, hold the seats.
+- extendedWaitUntil:
+    visible:
+      id: booking_form
+    timeout: 15000
+- tapOn: ${output.t.morePeople}
+- tapOn:
+    id: booking_name_field
+- inputText: ${GUEST}
+# The keyboard's Next moves to the phone (on iOS the field is under the keyboard, where a tap would hit a key).
+- pressKey: Enter
+- inputText: ${PHONE}
+- runFlow: common/dismiss-keyboard.yaml
+- takeScreenshot: ${PLATFORM}-${LANG}-3-party
+- tapOn:
+    id: booking_hold_button
+
+# A hold just placed may ask first whether to remind before the seats are released: the push pre-prompt, shown while
+# the system's notification permission is undecided (iOS here; launchApp's permissions settle it on Android). It covers
+# the held-seats screen, whose elements iOS then hides from automation. Not now: the flow is about paying.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: ${output.t.notNow}
+          timeout: 15000
+          optional: true
+- runFlow:
+    when:
+      visible:
+        text: ${output.t.notNow}
+    commands:
+      - tapOn: ${output.t.notNow}
+
+# The held seats: the server's total for two (2 × 300 EGP; never computed here), the payer, pay.
+- extendedWaitUntil:
+    visible:
+      id: hold_pay
+    timeout: 20000
+- assertVisible:
+    text: ${output.t.total}
+- tapOn:
+    id: checkout_payer_name
+- inputText: ${GUEST}
+- runFlow: common/dismiss-keyboard.yaml
+- takeScreenshot: ${PLATFORM}-${LANG}-4-hold
+- tapOn:
+    id: hold_pay
+
+# Paying needs an account (IDENTITY_GATE AT_CHECKOUT): sign in with the fake provider, put the profile off, pay again.
+- runFlow: common/fake-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: hold_pay
+    timeout: 15000
+- tapOn:
+    id: hold_pay
+
+# The fake provider's hosted checkout opens (nothing answers there); the provider's callback pays, then back to the app.
+- runFlow: common/checkout.yaml
+
+# The confirmation: the reference the server minted, as the provider confirmed it.
+- extendedWaitUntil:
+    visible:
+      id: ticket_ref
+    timeout: 30000
+- assertVisible: ${output.ref}
+- takeScreenshot: ${PLATFORM}-${LANG}-5-confirmed

@@ -1,0 +1,35 @@
+# A fresh install's state (so a fresh device id, so a fresh fake customer), in LANG. Arabic is the app's default, so
+# English goes through Profile → Language, as a person would; the device's own locale does not change the app.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    permissions: { all: allow }
+- runScript:
+    file: ../scripts/strings.js
+    env:
+      SHOWN: ar
+- extendedWaitUntil:
+    visible:
+      text: ${output.t.homeTab}
+    timeout: 30000
+# Seen on iOS: after clearState the app may reopen on the tab a previous flow left it on. Start from Home explicitly.
+- tapOn: ${output.t.homeTab}
+- runFlow:
+    when:
+      true: ${LANG == 'en'}
+    commands:
+      # Still Arabic here: the tab's Arabic label.
+      - tapOn: ${output.t.profileTab}
+      - tapOn:
+          id: profile_language
+      - tapOn: English
+      - runScript:
+          file: ../scripts/strings.js
+          env:
+            SHOWN: ${LANG}
+      - extendedWaitUntil:
+          visible:
+            text: ${output.t.homeTab}
+          timeout: 10000
+      - tapOn: ${output.t.homeTab}

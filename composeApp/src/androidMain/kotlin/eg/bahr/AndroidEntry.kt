@@ -23,6 +23,7 @@ import eg.bahr.feature.booking.di.HoldReminders
 import eg.bahr.feature.notifications.navigation.UnreadAlerts
 import eg.bahr.push.PUSH_REF
 import eg.bahr.push.PUSH_TYPE
+import eg.bahr.testing.exposeTestTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -59,6 +60,8 @@ fun Application.startApp(
     paymentReturnUrl: String,
 ) {
     paymentReturnUrlInUse = paymentReturnUrl
+    // Maestro (ME-3) finds composables by test tag in debug builds only.
+    exposeTestTags = isDebug
     pushChannelIdInUse = pushChannelId
     pushSmallIconInUse = pushSmallIcon
     val push = AndroidPush.start(this, appScope, pushChannelId, pushChannelName)

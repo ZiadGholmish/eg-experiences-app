@@ -35,6 +35,7 @@ import eg.bahr.navigation.AppTabs
 import eg.bahr.navigation.AppTabsState
 import eg.bahr.navigation.badgeCount
 import eg.bahr.navigation.title
+import eg.bahr.testing.testTagsAsResourceIds
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -146,7 +147,7 @@ private fun App(content: @Composable () -> Unit) {
                 onDismissed = { shown -> errors.dismiss(shown.id) },
             ) {
                 // The page's off-white (M4-M12) under every screen, before the tab Scaffold paints it too.
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTagsAsResourceIds()) {
                     content()
                 }
             }

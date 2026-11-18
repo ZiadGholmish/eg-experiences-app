@@ -292,6 +292,67 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
   death drops the queue. Errors that *are* the screen's state stay in
   the `UiState`.
 
+### End to end against the e2e stack (ME-3)
+
+`maestro/run.sh` runs the app on the Android emulator and the iOS simulator against bahr-be's e2e stack (fresh images,
+empty volumes, fixed clock from Mon 4 Jan 2027 08:00 Cairo, no internet; `../bahr-be/AGENTS.md` → End-to-end system
+tests). Two Maestro flows, each in Arabic and in English, on each platform:
+
+- `maestro/flows/sign-in.yaml`: Profile → "Continue with Google" (the local build's fake sign-in) → profile put off →
+  Profile shows the account and "Sign out".
+- `maestro/flows/book-and-pay.yaml`: Home → the suite's seeded trip → its date, two people, name and mobile → hold →
+  pay: the fake sign-in at the payment gate, Vodafone Cash → the fake provider's checkout → the confirmation, whose
+  reference must be the one the provider confirmed.
+
+```bash
+cd ../bahr-be
+docker compose -p bahr-e2e ps            # must be empty (or: make e2e-down)
+make e2e KEEP=1 ONLY=SEED                # build, start, seed SEED-01, keep it up (SKIP_BUILD=1 reuses the images)
+cd ../mobile-app
+~/Library/Android/sdk/emulator/emulator -avd Pixel_9_Pro_XL &   # an emulator; never a physical phone
+maestro/run.sh                           # android and ios (or: maestro/run.sh android | ios)
+cd ../bahr-be && make e2e-down           # remove the stack (containers, networks, volumes)
+```
+
+Run it again on a fresh stack (`make e2e-down && make e2e KEEP=1 ONLY=SEED SKIP_BUILD=1`): the seed refuses a stack
+that already holds its data (fixed names). Reports (JUnit per flow) and screenshots land in `build/maestro/`.
+
+How it works:
+
+- **Seed over HTTP** (`maestro/support/stack.mjs setup`, Node, no dependencies): as staff (the stack's fixture ADMIN), a
+  host "Lagoon Boats", its published trip "Sunrise sail on Burullus" (`maestro-sunrise-sail`, 300 EGP, SEED-01's places
+  and photo) and one date, Thu 7 Jan 2027 06:00, 20 seats. Each booking flow takes 2.
+- **The app against the stack, no committed default changed.** Android: `-PLOCAL_BASE_URL=http://10.0.2.2:18084/api/v1/`
+  (a `-P` beats `local.properties`, `androidApp/build.gradle.kts`) and no payment return link (the stack only takes
+  `http://site.e2e.invalid`); iOS: `xcodebuild … BASE_URL=http://127.0.0.1:18084/api/v1/`. Both are the `local`/Debug
+  builds, whose fake sign-in makes the ID tokens the stack's fake verifier takes. Note that a Gradle property also comes
+  from `~/.gradle/gradle.properties` or an `ORG_GRADLE_PROJECT_LOCAL_BASE_URL` variable, and then beats `local.properties`
+  too; it only ever reaches the `local` flavor's BuildConfig. Each flow starts with `clearState`,
+  so a fresh install (a new device id in DataStore) signs in as a fresh customer.
+- **Paying with the fake provider.** The app starts a Vodafone Cash payment; the fake provider answers with its
+  "hosted checkout" (`http://localhost:8084/fake-checkout/…`, where nothing answers), which opens in a Custom Tab /
+  `ASWebAuthenticationSession`. The flow then plays the payer: `scripts/pay.js` asks the runner's fake-provider endpoint
+  (`stack.mjs provider`, 127.0.0.1:18090), which finds the guest's PAYMENT_PENDING booking through the console
+  (`/admin/bookings?phone=…`), takes its payment's provider reference and amount as the server recorded them, and posts
+  the provider's signed callback to `/webhooks/fake` (secret read from the api container, as bahr-admin's ME-4 suite
+  does; `E2E_WEBHOOK_SECRET` overrides). The flow closes the browser and the app reads CONFIRMED from the server.
+  `test_cash` is not used: the e2e profile does not offer it, and the step is about the provider path.
+- **Selectors**: test tags (Android reports them as resource ids in debug builds only: `composeApp`'s root sets
+  `testTagsAsResourceId` when `startApp` gets `isDebug`; iOS as accessibility identifiers), the seeded trip's tag
+  `trip_row:maestro-sunrise-sail`, and, where there is no tag (a modal sheet is its own window on Android), the app's
+  copy from `maestro/flows/scripts/strings.js`. Each copy entry names its `core:localization` key, and
+  `node maestro/support/check-strings.mjs` (run first by `run.sh`) fails when one no longer matches either `strings.xml`.
+- **iOS system alert**: the checkout's "… Wants to Use … to Sign In" alert is in the simulator's language; `run.sh` sets
+  the simulator to English (and restarts it) when it is not.
+- **Rate limits**: every request reaches the stack from one forwarder address. A full run is 8 flows: well within the
+  api's per-address budgets (60 sign-ins, holds and device registrations per 10 minutes).
+
+Env: `ANDROID_SERIAL` (default `emulator-5554`; anything not `emulator-…` is refused), `IOS_SIMULATOR` (`iPhone 17
+Pro`), `PROVIDER_PORT`, `E2E_API_URL`/`E2E_ADMIN_URL`, `SKIP_BUILD=1` (install the last build). The runner neither
+starts nor stops the stack or the emulator; it boots the simulator if needed (shut it down with
+`xcrun simctl shutdown all`). It installs its builds as `eg.bahr.app.local` on the emulator and the simulator, replacing a local
+install there: afterwards "Bahr Local" points at the (removed) stack until you reinstall a local build.
+
 ## Known gaps
 
 - **No payment step.** `BookingScreen` goes from a seat *hold* straight to the

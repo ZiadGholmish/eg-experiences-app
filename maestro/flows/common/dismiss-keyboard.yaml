@@ -1,0 +1,9 @@
+# Closes the keyboard on Android, where Maestro's hideKeyboard is reliable. On iOS a Compose text field keeps the keyboard
+# until focus leaves it, and hideKeyboard fails; the flows' buttons sit in the sticky bar above the keyboard, so it stays.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard

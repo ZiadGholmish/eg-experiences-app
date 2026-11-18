@@ -334,7 +334,7 @@ internal fun GuestDetails(
             shape = BahrTheme.shapes.medium,
             colors = BahrTextFields.colors(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().testTag(NAME_FIELD_TAG),
         )
         OutlinedTextField(
             value = phone,
@@ -471,3 +471,6 @@ private fun SectionLabel(text: String) {
 
 /** The phone field, for tests (BookingKeyboardTest measures it against the sticky bar). */
 internal const val PHONE_FIELD_TAG = "booking_phone_field"
+
+/** The guest's name (ME-3: the Maestro flows type into it). */
+internal const val NAME_FIELD_TAG = "booking_name_field"
