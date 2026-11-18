@@ -8,6 +8,7 @@ import eg.bahr.core.datastore.TicketCodeStore
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
@@ -85,6 +86,12 @@ internal interface BookingRepository {
 
     /** [session] once the secure store has been read, so a tap right after launch does not see "unknown" as signed out. */
     suspend fun currentSession(): SessionState
+
+    /**
+     * The signed-in account's name and phone (`getMe`, MP-M5), which "Your details" starts with; null when nobody is
+     * signed in or the read failed (the form then simply starts empty, as a guest's does).
+     */
+    suspend fun accountContact(): AccountContactDto?
 }
 
 /** A pass-through, except the boarding codes (M5-M4), which are kept for offline use in [tickets]. */
@@ -186,6 +193,11 @@ internal class DefaultBookingRepository(
     override val session: StateFlow<SessionState> = authSession.state
 
     override suspend fun currentSession(): SessionState = authSession.load()
+
+    override suspend fun accountContact(): AccountContactDto? {
+        if (authSession.load() !is SessionState.SignedIn) return null
+        return (api.me() as? AppResult.Success)?.data
+    }
 }
 
 private fun TicketCodeDto.stored() = StoredTicketCode(ref = ref, qrPayload = qrPayload, validFrom = validFrom, validUntil = validUntil)

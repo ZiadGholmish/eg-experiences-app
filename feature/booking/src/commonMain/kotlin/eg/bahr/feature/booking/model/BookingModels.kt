@@ -352,3 +352,14 @@ internal data class TicketCodeDto(
     val validFrom: String,
     val validUntil: String,
 )
+
+/**
+ * openapi `Account` (`getMe`), only the two fields "Your details" starts with for a signed-in person (MP-M5): the name
+ * and phone Profile → Personal info shows. Its own copy, as feature:settings and feature:trip-details have theirs: a
+ * feature never imports another's types. Both absent until the account sets them.
+ */
+@Serializable
+internal data class AccountContactDto(
+    val name: String? = null,
+    val phone: String? = null,
+)

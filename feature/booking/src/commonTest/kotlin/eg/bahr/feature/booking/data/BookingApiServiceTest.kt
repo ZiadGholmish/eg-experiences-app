@@ -132,6 +132,30 @@ class BookingApiServiceTest {
         }
 
     @Test
+    fun `the account read for Your details is a GET of me - only the name and phone are kept`() =
+        runTest {
+            val result = service(ACCOUNT).me()
+
+            val sent = requests.single()
+            assertEquals(HttpMethod.Get, sent.method)
+            assertEquals("/api/v1/me", sent.url.encodedPath)
+            assertIs<AppResult.Success<*>>(result)
+            val account = (result as AppResult.Success).data
+            assertEquals("Nada Hassan", account.name)
+            assertEquals("01001234567", account.phone)
+        }
+
+    @Test
+    fun `an account with no name or phone yet decodes to nulls`() =
+        runTest {
+            val result = service(ACCOUNT_INCOMPLETE).me()
+
+            val account = (result as AppResult.Success).data
+            assertNull(account.name)
+            assertNull(account.phone)
+        }
+
+    @Test
     fun `no seats is a failure carrying the contract's code`() =
         runTest {
             val result = service(NO_SEATS, HttpStatusCode.Conflict).placeHold(request)
@@ -498,6 +522,20 @@ class BookingApiServiceTest {
             "partySize":2,"pricePerPerson":{"amount":450,"currency":"EGP"},"total":{"amount":900,"currency":"EGP"},
             "holdExpiresAt":"2026-10-09T22:42:30.549567+03:00","serverNow":"2026-10-09T22:27:30.549567+03:00",
             "seatsRemaining":10}}
+            """.trimIndent()
+
+        /** openapi `Account` as `getMe` serves it (M3-B10: the phone is the national Egyptian mobile). */
+        val ACCOUNT =
+            """
+            {"success":true,"data":{"id":"0199c3a0-5eed-7000-8000-000000000901","name":"Nada Hassan","phone":"01001234567",
+            "email":"nada@example.com","locale":"ar","providers":["google"],"profileComplete":true},"error":null}
+            """.trimIndent()
+
+        /** Right after a first sign-in: neither the name nor the phone is set yet. */
+        val ACCOUNT_INCOMPLETE =
+            """
+            {"success":true,"data":{"id":"0199c3a0-5eed-7000-8000-000000000901","locale":"en","providers":["apple"],
+            "profileComplete":false},"error":null}
             """.trimIndent()
 
         val NO_SEATS =

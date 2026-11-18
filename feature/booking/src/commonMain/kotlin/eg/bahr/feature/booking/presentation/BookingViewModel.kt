@@ -9,6 +9,7 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.ActiveHoldStore
 import eg.bahr.core.datastore.StoredHold
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingTripDto
@@ -21,7 +22,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -138,6 +143,9 @@ internal data class BookingUiState(
  * contact, then place the seat hold (its length is the server's policy).
  *
  * [departureId] is the date picked on the trip page; it starts selected if it can still be booked.
+ *
+ * Signed in, "Your details" starts with the account's name and phone (MP-M5); a guest's starts empty. Either way the
+ * fields are the hold's lead contact only: editing them never changes the account.
  */
 internal class BookingViewModel(
     private val slug: String,
@@ -154,8 +162,20 @@ internal class BookingViewModel(
     /** Keeps [BookingUiState.holdBlock]'s "in 5 hours" current and lifts the block when its time is up. */
     private var blockTicker: Job? = null
 
+    /**
+     * The person has typed in (or cleared) the field (MP-M5): the account's details, however late they arrive, never
+     * replace it. A blank check would not do: it would refill a field the person emptied on purpose.
+     */
+    private var nameTyped = false
+    private var phoneTyped = false
+
+    /** The field still holds the account's details, untouched: a sign-out takes them off again (they are its PII). */
+    private var nameFromAccount = false
+    private var phoneFromAccount = false
+
     init {
         load()
+        viewModelScope.launch { followAccount() }
     }
 
     /** The trip and its live dates, each landing on its own. */
@@ -191,7 +211,11 @@ internal class BookingViewModel(
             it.copy(partySize = (it.partySize - 1).coerceAtLeast(BookingUiState.MIN_PARTY_SIZE), holdError = null)
         }
 
-    fun setGuestName(name: String) = _uiState.update { it.copy(guestName = name.take(BookingUiState.NAME_MAX_LENGTH), holdError = null) }
+    fun setGuestName(name: String) {
+        nameTyped = true
+        nameFromAccount = false
+        _uiState.update { it.copy(guestName = name.take(BookingUiState.NAME_MAX_LENGTH), holdError = null) }
+    }
 
     /**
      * Keeps exactly what was typed (MV-M12): cleaning on every key took a typed space or dash back out of the
@@ -199,7 +223,58 @@ internal class BookingViewModel(
      * pattern accepts only when checked and sent ([BookingUiState.cleanGuestPhone]).
      */
     fun setGuestPhone(phone: String) {
+        phoneTyped = true
+        phoneFromAccount = false
         _uiState.update { it.copy(guestPhone = phone, holdError = null) }
+    }
+
+    /**
+     * Signed in → the account's name and phone into the fields not typed in; signed out → the account's details off
+     * again. Follows a sign-in or sign-out made while the form is open (from the Profile tab). [collectLatest] drops an
+     * account read still in flight when the sign-in ends, so the last account's details cannot land after it.
+     * Runs beside [load]: the form never waits for the account.
+     */
+    private suspend fun followAccount() {
+        repository.session
+            .filter { it !is SessionState.Unknown }
+            .map { it is SessionState.SignedIn }
+            .distinctUntilChanged()
+            .collectLatest { signedIn -> if (signedIn) fillFromAccount() else forgetAccountDetails() }
+    }
+
+    private suspend fun fillFromAccount() {
+        val account = repository.accountContact() ?: return
+        val name =
+            account.name
+                ?.trim()
+                ?.takeIf { it.isNotEmpty() }
+                ?.take(BookingUiState.NAME_MAX_LENGTH)
+        // The national form Profile's edit shows ("01090880757", also for a "+20…" kept): the field's check takes both.
+        val phone = account.phone?.let(PhoneNumbers::normalizeMobile)?.takeIf { it.isNotEmpty() }
+        val fillName = name != null && !nameTyped
+        val fillPhone = phone != null && !phoneTyped
+        if (fillName) nameFromAccount = true
+        if (fillPhone) phoneFromAccount = true
+        _uiState.update {
+            it.copy(
+                guestName = if (fillName && name != null) name else it.guestName,
+                guestPhone = if (fillPhone && phone != null) phone else it.guestPhone,
+            )
+        }
+    }
+
+    private fun forgetAccountDetails() {
+        val clearName = nameFromAccount
+        val clearPhone = phoneFromAccount
+        nameFromAccount = false
+        phoneFromAccount = false
+        if (!clearName && !clearPhone) return
+        _uiState.update {
+            it.copy(
+                guestName = if (clearName) "" else it.guestName,
+                guestPhone = if (clearPhone) "" else it.guestPhone,
+            )
+        }
     }
 
     fun placeHold() {

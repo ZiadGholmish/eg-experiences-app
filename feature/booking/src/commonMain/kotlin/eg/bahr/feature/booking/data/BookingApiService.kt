@@ -3,6 +3,7 @@ package eg.bahr.feature.booking.data
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.auth.withInstallSecret
 import eg.bahr.core.network.callApi
+import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
@@ -135,6 +136,9 @@ internal class BookingApiService(
         callApi {
             client.post("bookings/$ref/payments") { setBody(request) }
         }
+
+    /** `getMe` (MP-M5): the signed-in account's name and phone, which "Your details" starts with. Read only. */
+    suspend fun me(): AppResult<AccountContactDto> = callApi { client.get("me") }
 
     private companion object {
         const val IDEMPOTENCY_KEY = "Idempotency-Key"

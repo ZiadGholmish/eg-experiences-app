@@ -5,6 +5,7 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.StoredTicketCode
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCalendarDto
 import eg.bahr.feature.booking.model.BookingCancellationDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
@@ -45,6 +46,8 @@ internal class FakeBookingRepository(
     /** The cancellation quote (M6-M1): not served by default, so a ticket shows no cancel unless a test asks. */
     var cancellationQuote: suspend (ref: String) -> AppResult<BookingCancellationQuoteDto> = { unset() },
     var cancel: suspend (ref: String, key: String) -> AppResult<BookingDto> = { _, _ -> unset() },
+    /** The account's `getMe` (MP-M5): none by default, so "Your details" starts empty as before unless a test asks. */
+    var accountContact: suspend () -> AccountContactDto? = { null },
     signedIn: Boolean = true,
     /**
      * A store the codes go through as in [DefaultBookingRepository] (M6-M1 review #1): a code read saves into it, a
@@ -59,6 +62,15 @@ internal class FakeBookingRepository(
     val payments = mutableListOf<Pair<String, StartPaymentRequest>>()
 
     override suspend fun currentSession(): SessionState = session.value
+
+    /** How many times the account was read. */
+    var accountReads = 0
+        private set
+
+    override suspend fun accountContact(): AccountContactDto? {
+        accountReads++
+        return if (session.value is SessionState.SignedIn) accountContact.invoke() else null
+    }
 
     /** Every boarding-code read, every offline lookup and every code forgotten, by reference, in order. */
     val ticketReads = mutableListOf<String>()
