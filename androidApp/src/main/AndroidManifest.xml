@@ -61,12 +61,26 @@
             android:name=".HoldReminderReceiver"
             android:exported="false" />
 
+        <!-- screenOrientation portrait (M6-M5, user 2026-11-18): every screen is designed for a portrait phone; in
+             landscape the no-connection message falls below the fold, the host manifest's sticky actions take half the
+             screen and the map card covers the map. In the manifest rather than a runtime setRequestedOrientation so a
+             cold start held sideways never draws a landscape frame first. Phones only in effect: at targetSdk 36,
+             Android 16+ ignores the lock on displays of smallest width >= 600dp (tablets, an unfolded foldable), which
+             then rotate freely; tablets on Android 15 and older are locked too (letterboxed when held sideways).
+             configChanges keeps orientation|screenSize|screenLayout: those still rotate, fold/unfold and resize in split
+             screen, and Compose relayouts them without recreating the activity (and its NavHost). The one exception: the
+             full-screen photo and video viewer lets the phone turn sideways while it is open and puts this lock back when
+             it closes (core:catalog's ViewerRotation, user 2026-11-18); configChanges keeps it open across that turn.
+             tools:ignore: lint's LockedOrientationActivity (ChromeOS) and DiscouragedApi ("ignored from Android 16")
+             warnings are the trade-off above, chosen on purpose. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|layoutDirection|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
-            android:windowSoftInputMode="adjustResize">
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi">
             <!-- singleTask: a link tapped while the app runs reaches this instance through onNewIntent,
                  instead of stacking a second activity with its own NavHost on top of the first. -->
             <intent-filter>

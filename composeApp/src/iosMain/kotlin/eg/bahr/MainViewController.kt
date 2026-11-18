@@ -97,7 +97,8 @@ interface AppTabBar {
     /**
      * The selected tab's full-screen photo and video viewer (MV-M3) opened ([fullScreen] true) or closed: hide the status
      * bar and the home indicator while it is open; the status bar is the SwiftUI app's, which the Compose roots cannot
-     * hide. Not the tab bar: [setBarHidden] already says it for that tab.
+     * hide. Not the tab bar: [setBarHidden] already says it for that tab. Also lets the iPhone turn sideways meanwhile,
+     * and back upright when it closes (M6-M5: the app delegate's orientations; Android does it in `core:catalog`).
      */
     fun setFullScreen(fullScreen: Boolean)
 }

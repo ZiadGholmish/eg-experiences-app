@@ -104,6 +104,8 @@ fun MediaViewerHost(
     val controller = remember { MediaViewerController() }
     CompositionLocalProvider(LocalMediaViewer provides controller) {
         val session = controller.session
+        // Sideways only while the viewer is open; the close puts the app back to portrait at once, under the fade (M6-M5).
+        ViewerRotation(allowed = session != null && controller.shown)
         Box(Modifier.fillMaxSize()) {
             // While the viewer is open the page under it is not there for a screen reader: focus stays in the viewer.
             Box(Modifier.fillMaxSize().then(if (session != null) Modifier.clearAndSetSemantics {} else Modifier)) { content() }

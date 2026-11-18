@@ -55,6 +55,24 @@ class MediaViewerScreenshotTest {
     @Test
     fun videoPosterEnglish() = snap("media_viewer_video_poster", AppLanguage.ENGLISH, MediaViewerState(gallery, startIndex = 1))
 
+    // Landscape (M6-M5): a phone turned sideways while the viewer is open. The video fills the height, centred, uncut.
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun videoPosterLandscapeArabic() = snap("media_viewer_video_poster_land", AppLanguage.ARABIC, MediaViewerState(gallery, startIndex = 1))
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun videoPosterLandscapeEnglish() =
+        snap("media_viewer_video_poster_land", AppLanguage.ENGLISH, MediaViewerState(gallery, startIndex = 1))
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun photoLandscapeArabic() = snap("media_viewer_photo_land", AppLanguage.ARABIC, MediaViewerState(gallery, startIndex = 2))
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun photoLandscapeEnglish() = snap("media_viewer_photo_land", AppLanguage.ENGLISH, MediaViewerState(gallery, startIndex = 2))
+
     @Test
     fun errorArabic() = snap("media_viewer_error", AppLanguage.ARABIC, MediaViewerState(gallery, startIndex = 0), failing = true)
 
@@ -89,6 +107,9 @@ class MediaViewerScreenshotTest {
     }
 
     private companion object {
+        /** A phone held sideways: wider than the 16:9 video, so the height is what limits it. */
+        const val LANDSCAPE = "en-w800dp-h360dp-land-xhdpi"
+
         /** A muted teal block, 900×560 like the seeded trip photos. */
         const val PHOTO_COLOUR = 0xFF3F7F86.toInt()
         const val PHOTO_WIDTH = 900

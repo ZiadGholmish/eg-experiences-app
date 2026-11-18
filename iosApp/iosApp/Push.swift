@@ -35,6 +35,11 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         return true
     }
 
+    /// Not push, but this is the app's one delegate (M6-M5): portrait, wider while the photo and video viewer is open.
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        ViewerRotation.orientations
+    }
+
     /// At start and whenever it rotates. Never logged.
     func messaging(_ messaging: Messaging, didReceiveRegistrationToken fcmToken: String?) {
         MainViewControllerKt.onPushToken(token: fcmToken)

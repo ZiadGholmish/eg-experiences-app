@@ -1,5 +1,6 @@
 package eg.bahr.core.catalog.presentation.media
 
+import android.content.pm.ActivityInfo
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.semantics.SemanticsActions
@@ -136,5 +137,46 @@ class MediaViewerHostTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         assertEquals(listOf(true, false), opened)
+    }
+
+    /**
+     * M6-M5: the app is portrait-only, and the open viewer lets the phone turn sideways. The test activity declares no
+     * orientation (unspecified), which is what closing must put back: the manifest's value, not a fixed one.
+     */
+    @Test
+    fun `while open the phone may turn sideways - closing puts the declared orientation back`() {
+        showReview()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, compose.activity.requestedOrientation)
+
+        compose.onAllNodesWithTag(REVIEW_PHOTO_TAG)[0].performClick()
+        compose.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, compose.activity.requestedOrientation)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, compose.activity.requestedOrientation)
+    }
+
+    @Test
+    fun `the close button puts the declared orientation back too`() {
+        showReview()
+        compose.onAllNodesWithTag(REVIEW_PHOTO_TAG)[1].performClick()
+        compose.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_FULL_USER, compose.activity.requestedOrientation)
+
+        compose.onNodeWithTag(MEDIA_VIEWER_CLOSE_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, compose.activity.requestedOrientation)
+    }
+
+    /** A process restored with the viewer's unlock still on the activity: the host locks it again on its first frame. */
+    @Test
+    fun `a stale unlock is undone when the host first draws`() {
+        compose.runOnUiThread { compose.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_USER }
+
+        showReview()
+        compose.waitForIdle()
+
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, compose.activity.requestedOrientation)
     }
 }

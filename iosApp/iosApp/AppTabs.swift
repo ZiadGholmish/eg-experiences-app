@@ -220,6 +220,33 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
 
     func setFullScreen(fullScreen: Bool) {
         self.fullScreen = fullScreen
+        // The viewer is watched sideways too (M6-M5): the same signal as the status bar's.
+        ViewerRotation.update(allowed: fullScreen)
+    }
+}
+
+/// The app is portrait-only on iPhone (M6-M5, user 2026-11-18), except while the selected tab's full-screen photo and
+/// video viewer is open (closing fade included, `TabBarModel.fullScreen`): then the phone may turn it sideways, and
+/// closing puts it back upright. The app delegate answers `orientations`, which takes the place of the Info.plist's
+/// portrait-only list at run time; the plist keeps the launch upright.
+enum ViewerRotation {
+    /// Portrait, or any way but upside down (the iPhone's own rule for apps) while the viewer is open.
+    private(set) static var orientations: UIInterfaceOrientationMask = .portrait
+
+    static func update(allowed: Bool) {
+        let mask: UIInterfaceOrientationMask = allowed ? .allButUpsideDown : .portrait
+        guard mask != orientations else { return }
+        orientations = mask
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            // Asks the window again: a phone already held sideways turns the viewer at once.
+            scene.windows.forEach { $0.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            // Closing while sideways: back upright now, not at the next turn of the phone.
+            if !allowed {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { error in
+                    NSLog("ViewerRotation: portrait refused: %@", error.localizedDescription)
+                }
+            }
+        }
     }
 }
 
