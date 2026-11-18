@@ -296,13 +296,22 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
 
 `maestro/run.sh` runs the app on the Android emulator and the iOS simulator against bahr-be's e2e stack (fresh images,
 empty volumes, fixed clock from Mon 4 Jan 2027 08:00 Cairo, no internet; `../bahr-be/AGENTS.md` → End-to-end system
-tests). Two Maestro flows, each in Arabic and in English, on each platform:
+tests). Five Maestro flows, each in Arabic and in English, on each platform:
 
 - `maestro/flows/sign-in.yaml`: Profile → "Continue with Google" (the local build's fake sign-in) → profile put off →
   Profile shows the account and "Sign out".
 - `maestro/flows/book-and-pay.yaml`: Home → the suite's seeded trip → its date, two people, name and mobile → hold →
-  pay: the fake sign-in at the payment gate, Vodafone Cash → the fake provider's checkout → the confirmation, whose
-  reference must be the one the provider confirmed.
+  pay: the fake sign-in at the payment gate, Vodafone Cash → the stack's fake checkout page, **Pay** → back in the app
+  through the return link → the confirmation, whose reference must be the page's and CONFIRMED on the server.
+- `maestro/flows/declined.yaml` (ME-3c): the same way to the payment with the fake provider's declining payer
+  `01000000402` (402 `PAYMENT_DECLINED`): the app's "didn't go through" line, Pay ready again, the booking HELD.
+- `maestro/flows/provider-down.yaml` (ME-3c): payer `01000000503` (the fake provider unreachable: 500
+  `INTERNAL_ERROR`): the app's generic "Something went wrong. Try again." line, the booking HELD.
+- `maestro/flows/page-fail.yaml` (ME-3c): the checkout page's **Fail** → back in the app through the return link →
+  the "didn't go through" line (the app reads HELD after a started payment), the booking HELD.
+
+The booking flows share `common/hold-and-pay.yaml` (browse → hold → the sign-in gate → pay), `common/checkout.yaml`
+(the page) and `common/payment-refused.yaml` (the failure end).
 
 ```bash
 cd ../bahr-be
@@ -321,34 +330,40 @@ How it works:
 
 - **Seed over HTTP** (`maestro/support/stack.mjs setup`, Node, no dependencies): as staff (the stack's fixture ADMIN), a
   host "Lagoon Boats", its published trip "Sunrise sail on Burullus" (`maestro-sunrise-sail`, 300 EGP, SEED-01's places
-  and photo) and one date, Thu 7 Jan 2027 06:00, 20 seats. Each booking flow takes 2.
-- **The app against the stack, no committed default changed.** Android: `-PLOCAL_BASE_URL=http://10.0.2.2:18084/api/v1/`
-  (a `-P` beats `local.properties`, `androidApp/build.gradle.kts`) and no payment return link (the stack only takes
-  `http://site.e2e.invalid`); iOS: `xcodebuild … BASE_URL=http://127.0.0.1:18084/api/v1/`. Both are the `local`/Debug
-  builds, whose fake sign-in makes the ID tokens the stack's fake verifier takes. Note that a Gradle property also comes
-  from `~/.gradle/gradle.properties` or an `ORG_GRADLE_PROJECT_LOCAL_BASE_URL` variable, and then beats `local.properties`
-  too; it only ever reaches the `local` flavor's BuildConfig. Each flow starts with `clearState`,
-  so a fresh install (a new device id in DataStore) signs in as a fresh customer.
-- **Paying with the fake provider.** The app starts a Vodafone Cash payment; the fake provider answers with its
-  "hosted checkout" (`http://localhost:8084/fake-checkout/…`, where nothing answers), which opens in a Custom Tab /
-  `ASWebAuthenticationSession`. The flow then plays the payer: `scripts/pay.js` asks the runner's fake-provider endpoint
-  (`stack.mjs provider`, 127.0.0.1:18090), which finds the guest's PAYMENT_PENDING booking through the console
-  (`/admin/bookings?phone=…`), takes its payment's provider reference and amount as the server recorded them, and posts
-  the provider's signed callback to `/webhooks/fake` (secret read from the api container, as bahr-admin's ME-4 suite
-  does; `E2E_WEBHOOK_SECRET` overrides). The flow closes the browser and the app reads CONFIRMED from the server.
+  and photo) and one date, Thu 7 Jan 2027 06:00, 40 seats. Each booking flow takes 2 (32 in a run; the failure
+  flows keep theirs held).
+- **The app against the stack, no committed default changed.** Android: `-PLOCAL_BASE_URL=http://10.0.2.2:18084/api/v1/
+  -PLOCAL_PAYMENT_RETURN_URL=eg.bahr.app.local://checkout` (a `-P` beats `local.properties`,
+  `androidApp/build.gradle.kts`); iOS: `xcodebuild … BASE_URL=http://127.0.0.1:18084/api/v1/
+  PAYMENT_RETURN_URL=eg.bahr.app.local://checkout` (on the command line `//` is not an xcconfig comment). The stack
+  lists that return prefix (bahr-be ME-3b). Both are the `local`/Debug builds, whose fake sign-in makes the ID tokens
+  the stack's fake verifier takes. Note that a Gradle property also comes from `~/.gradle/gradle.properties` or an
+  `ORG_GRADLE_PROJECT_LOCAL_BASE_URL` variable, and then beats `local.properties` too; it only ever reaches the `local`
+  flavor's BuildConfig. Each flow starts with `clearState`, so a fresh install (a new device id in DataStore) signs in
+  as a fresh customer.
+- **Paying with the fake provider (ME-3c).** The app starts a Vodafone Cash payment with its return link; the stack's
+  fake provider answers with its hosted checkout page, `/e2e/checkout/<providerRef>?returnUrl=…` on the address the app
+  reached the api at (`10.0.2.2:18084` from the emulator, `127.0.0.1:18084` from the simulator). It opens in a Custom
+  Tab / `ASWebAuthenticationSession` (on iOS after the system's "… Wants to Use … to Sign In" alert, Continue). The
+  flow taps the page's Pay or Fail button: the page posts the provider's signed callback itself and redirects (302) to
+  `eg.bahr.app.local://checkout/<ref>`. Android's Custom Tab hands that link to the app (`MainActivity`, `singleTask`),
+  iOS's session closes on its scheme; the app then reads the booking from the server. Nothing runs on the runner's side
+  and nothing is pressed to leave the browser. `scripts/booking.js` checks the result on the server: the guest's booking
+  (one phone per platform, language and flow) read through the console as the stack's fixture staff account.
   `test_cash` is not used: the e2e profile does not offer it, and the step is about the provider path.
 - **Selectors**: test tags (Android reports them as resource ids in debug builds only: `composeApp`'s root sets
   `testTagsAsResourceId` when `startApp` gets `isDebug`; iOS as accessibility identifiers), the seeded trip's tag
   `trip_row:maestro-sunrise-sail`, and, where there is no tag (a modal sheet is its own window on Android), the app's
   copy from `maestro/flows/scripts/strings.js`. Each copy entry names its `core:localization` key, and
   `node maestro/support/check-strings.mjs` (run first by `run.sh`) fails when one no longer matches either `strings.xml`.
-- **iOS system alert**: the checkout's "… Wants to Use … to Sign In" alert is in the simulator's language; `run.sh` sets
+- **iOS system alert**: the checkout's "… Wants to Use … to Sign In" alert (Continue) is in the simulator's language; `run.sh` sets
   the simulator to English (and restarts it) when it is not.
-- **Rate limits**: every request reaches the stack from one forwarder address. A full run is 8 flows: well within the
-  api's per-address budgets (60 sign-ins, holds and device registrations per 10 minutes).
+- **Rate limits**: every request reaches the stack from one forwarder address. A full run is 20 flows (16 holds, 2 seats each on the
+  suite's 40-seat date, the failure flows' held to the end): within the api's per-address budgets (60 sign-ins, holds
+  and device registrations per 10 minutes).
 
 Env: `ANDROID_SERIAL` (default `emulator-5554`; anything not `emulator-…` is refused), `IOS_SIMULATOR` (`iPhone 17
-Pro`), `PROVIDER_PORT`, `E2E_API_URL`/`E2E_ADMIN_URL`, `SKIP_BUILD=1` (install the last build). The runner neither
+Pro`), `E2E_API_URL`/`E2E_ADMIN_URL`, `SKIP_BUILD=1` (install the last build). The runner neither
 starts nor stops the stack or the emulator; it boots the simulator if needed (shut it down with
 `xcrun simctl shutdown all`). It installs its builds as `eg.bahr.app.local` on the emulator and the simulator, replacing a local
 install there: afterwards "Bahr Local" points at the (removed) stack until you reinstall a local build.

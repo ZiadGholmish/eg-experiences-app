@@ -1,0 +1,111 @@
+# The way to the payment every booking flow shares: Home → the suite's seeded trip → its date and two people → hold →
+# the payer → pay → the fake sign-in at the payment gate (IDENTITY_GATE AT_CHECKOUT) → pay again. Ends right after that
+# second tap: the caller checks what the payment did.
+#
+# Env (the calling flow passes its own): PHONE (the guest's mobile, unique per platform, language and flow), GUEST
+# (a name), PAYER (optional: the payer's mobile when it is not the guest's, e.g. a fake provider's scripted number).
+appId: ${APP_ID}
+---
+- runFlow: launch.yaml
+
+# Home: the trip seeded by maestro/support/stack.mjs (its card's tag holds the slug, the same in both languages).
+- scrollUntilVisible:
+    element:
+      id: trip_row:maestro-sunrise-sail
+    timeout: 20000
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-1-home
+- tapOn:
+    id: trip_row:maestro-sunrise-sail
+
+# The trip page: "Choose a date" scrolls to the dates; the one date (Thu 7 Jan 2027); "Continue".
+- extendedWaitUntil:
+    visible:
+      id: trip_cta
+    timeout: 15000
+- tapOn:
+    id: trip_cta
+- tapOn:
+    id: trip_date_row
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-2-trip
+- tapOn:
+    id: trip_cta
+
+# Date and people: two people, the guest's name and mobile, hold the seats.
+- extendedWaitUntil:
+    visible:
+      id: booking_form
+    timeout: 15000
+- tapOn: ${output.t.morePeople}
+- tapOn:
+    id: booking_name_field
+- inputText: ${GUEST}
+# The keyboard's Next moves to the phone (on iOS the field is under the keyboard, where a tap would hit a key).
+- pressKey: Enter
+- inputText: ${PHONE}
+- runFlow: dismiss-keyboard.yaml
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-3-party
+- tapOn:
+    id: booking_hold_button
+
+# A hold just placed may ask first whether to remind before the seats are released: the push pre-prompt, shown while
+# the system's notification permission is undecided (iOS here; launchApp's permissions settle it on Android). It covers
+# the held-seats screen, whose elements iOS then hides from automation. Not now: the flow is about paying.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: ${output.t.notNow}
+          timeout: 15000
+          optional: true
+- runFlow:
+    when:
+      visible:
+        text: ${output.t.notNow}
+    commands:
+      - tapOn: ${output.t.notNow}
+
+# The held seats: the server's total for two (2 × 300 EGP; never computed here), the payer, pay.
+- extendedWaitUntil:
+    visible:
+      id: hold_pay
+    timeout: 20000
+- assertVisible:
+    text: ${output.t.total}
+# The payer's mobile starts as the guest's; a flow that needs the provider's scripted payer types that one instead.
+- runFlow:
+    when:
+      true: ${typeof PAYER !== 'undefined' && !!PAYER}
+    commands:
+      # To the end of the page first: below the fold the field sits under the sticky pay bar, where a tap would press
+      # Pay (seen on iOS). At the end, the page's bottom padding keeps the field above the bar. Tapped mid-field, right
+      # of the left-to-right number, the cursor lands after it, so the erase clears it all.
+      - repeat:
+          times: 2
+          commands:
+            - scroll
+      - tapOn:
+          id: checkout_payer_phone
+      - eraseText: 20
+      - inputText: ${PAYER}
+      - runFlow: dismiss-keyboard.yaml
+      # The pay button names the number the request goes to: fail here, not at the provider, if the typing missed.
+      - assertVisible:
+          text: .*${PAYER}.*
+- tapOn:
+    id: checkout_payer_name
+- inputText: ${GUEST}
+- runFlow: dismiss-keyboard.yaml
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-4-hold
+- tapOn:
+    id: hold_pay
+
+# Paying needs an account (IDENTITY_GATE AT_CHECKOUT): sign in with the fake provider, put the profile off, pay again.
+- runFlow: fake-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: hold_pay
+    timeout: 15000
+- tapOn:
+    id: hold_pay

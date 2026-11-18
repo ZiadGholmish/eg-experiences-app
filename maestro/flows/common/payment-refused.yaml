@@ -1,0 +1,20 @@
+# After a payment that did not go through: the held seats again, with the app's line saying why (MESSAGE; by default
+# "Your payment didn't go through…", error_payment_declined), Pay ready for another try, and the booking still HELD on
+# the server. Env: PHONE (the guest's), MESSAGE (optional).
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: checkout_payment_problem
+    timeout: 30000
+- assertVisible:
+    id: checkout_payment_problem
+    text: "${typeof MESSAGE !== 'undefined' && MESSAGE ? MESSAGE : output.t.declined}"
+- assertVisible:
+    id: hold_pay
+    enabled: true
+- runScript:
+    file: ../scripts/booking.js
+    env:
+      STATUS: HELD
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-6-held

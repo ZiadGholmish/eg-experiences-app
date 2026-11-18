@@ -1,0 +1,17 @@
+# ME-3c: the payer gives up on the provider's page: its Fail button → back in the app through the return link, the
+# app's "didn't go through" line over the held seats, and the hold still HELD on the server (the seats stay theirs
+# until the hold's deadline; another try may work). Arabic or English (LANG).
+#
+# Env: as book-and-pay.yaml.
+appId: ${APP_ID}
+name: Payment failed on the provider's page
+tags: [booking, payment-failure]
+---
+- runFlow: common/hold-and-pay.yaml
+- runFlow:
+    file: common/checkout.yaml
+    env:
+      BUTTON: Fail
+- runFlow: common/payment-refused.yaml
+# The booking the page failed is the one the server still holds.
+- assertTrue: ${output.booking.ref == output.pageRef}

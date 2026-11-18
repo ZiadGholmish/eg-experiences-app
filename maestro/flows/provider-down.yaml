@@ -1,0 +1,17 @@
+# ME-3c: the payment provider cannot be reached: the payer is the fake provider's scripted unreachable wallet
+# (01000000503 → 500 INTERNAL_ERROR, the server's answer for a provider that is down). No page opens; the app shows its
+# "try again" line, and the hold is kept (HELD). Arabic or English (LANG).
+#
+# Env: as book-and-pay.yaml.
+appId: ${APP_ID}
+name: Payment provider down
+tags: [booking, payment-failure]
+---
+- runFlow:
+    file: common/hold-and-pay.yaml
+    env:
+      PAYER: '01000000503'
+- runFlow:
+    file: common/payment-refused.yaml
+    env:
+      MESSAGE: ${output.t.tryAgain}

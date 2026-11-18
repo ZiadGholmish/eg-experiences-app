@@ -10,6 +10,8 @@ var keys = {
   profileTab: 'tab_profile',
   homeTab: 'tab_home',
   notNow: 'push_prompt_not_now',
+  declined: 'error_payment_declined',
+  tryAgain: 'error_generic',
 };
 var strings = {
   ar: {
@@ -18,6 +20,8 @@ var strings = {
     profileTab: 'حسابي',
     homeTab: 'الرئيسية',
     notNow: 'مش دلوقتي',
+    declined: 'الدفع متمش. جرّب تاني أو ادفع بطريقة تانية.',
+    tryAgain: 'حدث خطأ ما. حاول مرة أخرى.',
     total: '600 ج.م',
   },
   en: {
@@ -26,6 +30,8 @@ var strings = {
     profileTab: 'Profile',
     homeTab: 'Home',
     notNow: 'Not now',
+    declined: 'Your payment didn’t go through. Try again, or pay another way.',
+    tryAgain: 'Something went wrong. Try again.',
     total: '600 EGP',
   },
 };

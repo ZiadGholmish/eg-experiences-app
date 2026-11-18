@@ -9,14 +9,13 @@
 #
 # What it does:
 #   1. seeds this suite's host, trip and date through the console's API (maestro/support/stack.mjs setup);
-#   2. starts the fake payment provider's "the payer paid" endpoint on 127.0.0.1:$PROVIDER_PORT (stopped on exit);
-#   3. per platform: builds the app against the stack (a command-line override; local.properties and the xcconfigs
-#      stay as they are), installs it, and runs sign-in.yaml and book-and-pay.yaml in Arabic and in English.
+#   2. per platform: builds the app against the stack with its payment return link (a command-line override;
+#      local.properties and the xcconfigs stay as they are), installs it, and runs each flow in Arabic and in English:
+#      sign-in, book-and-pay (Pay on the stack's fake checkout page), declined, provider-down and page-fail.
 # Reports and screenshots: build/maestro/<platform>/ (JUnit: build/maestro/<platform>-<flow>-<lang>.xml).
 #
-# Env: ANDROID_SERIAL (emulator-5554), IOS_SIMULATOR (iPhone 17 Pro), PROVIDER_PORT (18090), E2E_API_URL / E2E_ADMIN_URL
-# (http://127.0.0.1:18084 / :18082), E2E_WEBHOOK_SECRET (read from the stack's api container by default),
-# SKIP_BUILD=1 (install the last build).
+# Env: ANDROID_SERIAL (emulator-5554), IOS_SIMULATOR (iPhone 17 Pro), E2E_API_URL / E2E_ADMIN_URL
+# (http://127.0.0.1:18084 / :18082), SKIP_BUILD=1 (install the last build).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -24,10 +23,14 @@ ROOT=$(pwd)
 PLATFORMS=${1:-all}
 ANDROID_SERIAL=${ANDROID_SERIAL:-emulator-5554}
 IOS_SIMULATOR=${IOS_SIMULATOR:-iPhone 17 Pro}
-export PROVIDER_PORT=${PROVIDER_PORT:-18090}
 API_URL=${E2E_API_URL:-http://127.0.0.1:18084}
+ADMIN_URL=${E2E_ADMIN_URL:-http://127.0.0.1:18082}
 OUT=$ROOT/build/maestro
 APP_ID=eg.bahr.app.local
+# The checkout page sends the browser back here (the manifest / CFBundleURLTypes claim the scheme; the e2e stack lists
+# the prefix in PAYMENT_RETURN_URL_PREFIXES, ME-3b). The app adds /<ref>.
+PAYMENT_RETURN_URL=eg.bahr.app.local://checkout
+FLOWS=(sign-in book-and-pay declined provider-down page-fail)
 
 # The stack's api as each platform reaches it: the emulator's 10.0.2.2 is the Mac; the simulator shares the Mac's network.
 ANDROID_BASE_URL="http://10.0.2.2:${API_URL##*:}/api/v1/"
@@ -57,24 +60,15 @@ node maestro/support/check-strings.mjs
 say "seeding the suite's trip"
 node maestro/support/stack.mjs setup
 
-say "starting the fake provider on 127.0.0.1:$PROVIDER_PORT"
-node maestro/support/stack.mjs provider >"$OUT/provider.log" 2>&1 &
-PROVIDER_PID=$!
-trap 'kill "$PROVIDER_PID" 2>/dev/null || true' EXIT
-for _ in $(seq 1 20); do
-  curl -fsS "http://127.0.0.1:$PROVIDER_PORT/health" >/dev/null 2>&1 && break
-  sleep 0.5
-done
-curl -fsS "http://127.0.0.1:$PROVIDER_PORT/health" >/dev/null
-
-# One guest phone per platform and language: the fake provider finds the booking to pay by it.
+# One guest phone per platform, language and flow (the guest's mobile finds the flow's booking on the server, and a
+# phone's own holds never meet another flow's): 0100000<flow>8<platform><language>. Never a fake provider's scripted
+# payer (…202, …402, …503).
 phone_for() {
-  case "$1-$2" in
-    android-ar) echo 01000000811 ;;
-    android-en) echo 01000000812 ;;
-    ios-ar) echo 01000000821 ;;
-    ios-en) echo 01000000822 ;;
-  esac
+  local platform=$1 lang=$2 flow=$3 p l f
+  case $platform in android) p=1 ;; ios) p=2 ;; esac
+  case $lang in ar) l=1 ;; en) l=2 ;; esac
+  case $flow in sign-in | book-and-pay) f=0 ;; declined) f=1 ;; provider-down) f=2 ;; page-fail) f=3 ;; esac
+  echo "0100000${f}8${p}${l}"
 }
 
 FAILED=0
@@ -82,11 +76,11 @@ FAILED=0
 run_flows() {
   local platform=$1 device=$2
   for lang in ar en; do
-    for flow in sign-in book-and-pay; do
+    for flow in "${FLOWS[@]}"; do
       say "$platform $lang $flow"
       if ! maestro --device "$device" test "maestro/flows/$flow.yaml" \
-        -e APP_ID="$APP_ID" -e PLATFORM="$platform" -e LANG="$lang" \
-        -e PHONE="$(phone_for "$platform" "$lang")" -e GUEST="Maestro Traveller" -e PROVIDER_PORT="$PROVIDER_PORT" \
+        -e APP_ID="$APP_ID" -e PLATFORM="$platform" -e LANG="$lang" -e FLOW="$flow" \
+        -e PHONE="$(phone_for "$platform" "$lang" "$flow")" -e GUEST="Maestro Traveller" -e ADMIN_URL="$ADMIN_URL" \
         --format junit --output "$OUT/$platform-$flow-$lang.xml" \
         --test-output-dir "$OUT/$platform"; then
         FAILED=1
@@ -109,11 +103,15 @@ run_android() {
   fi
   if [[ ${SKIP_BUILD:-} != 1 ]]; then
     say "android: building against $ANDROID_BASE_URL"
-    # -P beats local.properties (androidApp/build.gradle.kts): the stack's api, and no payment return link (the stack
-    # takes return links only under http://site.e2e.invalid).
-    ./gradlew :androidApp:assembleLocalDebug -PLOCAL_BASE_URL="$ANDROID_BASE_URL" -PLOCAL_PAYMENT_RETURN_URL= -q
+    # -P beats local.properties (androidApp/build.gradle.kts): the stack's api and the app's payment return link.
+    ./gradlew :androidApp:assembleLocalDebug -PLOCAL_BASE_URL="$ANDROID_BASE_URL" \
+      -PLOCAL_PAYMENT_RETURN_URL="$PAYMENT_RETURN_URL" -q
   fi
   adb -s "$ANDROID_SERIAL" install -r androidApp/build/outputs/apk/local/debug/androidApp-local-debug.apk
+  # An emulator left alone turns its screen off, and Maestro then sees only black: wake it and keep it on while charging.
+  adb -s "$ANDROID_SERIAL" shell input keyevent KEYCODE_WAKEUP
+  adb -s "$ANDROID_SERIAL" shell wm dismiss-keyguard
+  adb -s "$ANDROID_SERIAL" shell svc power stayon true
   run_flows android "$ANDROID_SERIAL"
 }
 
@@ -130,14 +128,15 @@ run_ios() {
   }
   if [[ ${SKIP_BUILD:-} != 1 ]]; then
     say "ios: building against $IOS_BASE_URL"
-    # A build setting on the command line beats every xcconfig (README → Running on a physical iPhone).
+    # A build setting on the command line beats every xcconfig (README → Running on a physical iPhone); unlike in an
+    # xcconfig, its `//` is not a comment.
     xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug -sdk iphonesimulator \
       -destination "id=$udid" -derivedDataPath build/maestro-ios-derived \
-      BASE_URL="$IOS_BASE_URL" PAYMENT_RETURN_URL= build -quiet
+      BASE_URL="$IOS_BASE_URL" PAYMENT_RETURN_URL="$PAYMENT_RETURN_URL" build -quiet
   fi
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null
-  # The checkout's system alert ("… Wants to Use … to Sign In", Cancel) is in the simulator's language, and
+  # The checkout's system alert ("… Wants to Use … to Sign In", Continue) is in the simulator's language, and
   # checkout.yaml matches its English text: pin the simulator to English (the app's own language is set in the app).
   # A changed system language needs a restart to take effect.
   if [[ $(xcrun simctl spawn "$udid" defaults read -g AppleLanguages 2>/dev/null | tr -d ' \n"()') != en* ]]; then
