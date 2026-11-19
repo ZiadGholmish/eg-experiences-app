@@ -174,6 +174,7 @@ internal fun TripsSectionDto.seeAllAction(): HomeAction? {
     return when (target.type) {
         SeeAllType.CATEGORY -> HomeAction.OpenCategory(target.value, title, rowTitleSharedKey(id))
         SeeAllType.SECTION -> HomeAction.OpenSection(target.value, title, rowTitleSharedKey(id))
+        SeeAllType.COLLECTION -> HomeAction.OpenCollection(target.value, title, rowTitleSharedKey(id))
         else -> null
     }
 }

@@ -275,14 +275,15 @@ app while the test scrolls it:
 ## Deep links
 
 `https://<host>/t/{slug}` opens the trip page, with the trip list under it so back goes to the list.
-Android claims it with an App Links intent filter (`autoVerify="true"`), iOS with the Associated
+`https://<host>/c/{slug}` (MC-M1) opens a campaign's page (a collection of trips) the same way.
+Android claims both with an App Links intent filter (`autoVerify="true"`), iOS with the Associated
 Domains entitlement (`applinks:<host>`). The backend proves the app owns the host by serving
 `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` (bahr-be M1-B5).
 
 - **One parser for both platforms**: `composeApp/.../deeplink/DeepLink.kt`. It accepts only the
-  flavor's host (any port), https (plus http in `local`), `/t/{slug}` with an optional trailing slash,
-  and a slug that passes the backend's `chk_trip_slug` rule (`^[a-z0-9]+(-[a-z0-9]+)*$`, at most 160
-  characters). It reads `?lang=` (`ar`/`en`) but does not switch the app's language. Anything else
+  flavor's host (any port), https (plus http in `local`), `/t/{slug}` or `/c/{slug}` with an optional
+  trailing slash, and a slug that passes the backend's `chk_trip_slug` rule (`^[a-z0-9]+(-[a-z0-9]+)*$`,
+  at most 160 characters for a trip, 80 for a campaign). It reads `?lang=` (`ar`/`en`) but does not switch the app's language. Anything else
   opens the trip list.
 - **Host per environment**: the `appLinks(...)` call per flavor in `androidApp/build.gradle.kts`
   fills both the manifest placeholder and `BuildConfig.APP_LINK_HOST`. On iOS it is `APP_LINK_HOST`
@@ -473,11 +474,12 @@ install there: afterwards "Bahr Local" points at the (removed) stack until you r
   empty image box.
 - **Neither app is signable for a store.** The Android release build (`:androidApp`) uses the
   debug keystore, and the iOS target has an empty `AppIcon` asset.
-- **No install referrer.** The Play Store link carries `referrer=slug%3D<slug>`, but the app does not
-  read it yet, so a first launch after installing from a share link opens the list, not the trip.
-- **`/b/{ref}` opens the app on iOS.** The AASA claims `/t/*` and `/b/*`; the app has no
+- **No install referrer.** The Play Store link carries `referrer=slug%3D<slug>` (a campaign page's
+  `referrer=collection%3D<slug>`), but the app does not read it yet, so a first launch after installing
+  from a share link opens the list, not the trip or the campaign.
+- **`/b/{ref}` opens the app on iOS.** The AASA claims `/t/*`, `/b/*` and `/c/*`; the app has no
   confirmation-from-link yet, so a `/b/` link opens the trip list instead of the web page. Android
-  claims only `/t/`.
+  claims only `/t/` and `/c/`.
 - **Design tokens are provisional** until the claude.ai/design system is synced
   — see `docs/design-language.md`.
 

@@ -89,9 +89,12 @@ import eg.bahr.feature.splash.navigation.splashScreen
 import eg.bahr.feature.tripdetails.navigation.TripDetailRoute
 import eg.bahr.feature.tripdetails.navigation.navigateToTripDetail
 import eg.bahr.feature.tripdetails.navigation.tripDetailScreen
+import eg.bahr.feature.triplisting.navigation.CollectionRoute
 import eg.bahr.feature.triplisting.navigation.categoryTripsScreen
+import eg.bahr.feature.triplisting.navigation.collectionScreen
 import eg.bahr.feature.triplisting.navigation.likedTripsScreen
 import eg.bahr.feature.triplisting.navigation.navigateToCategoryTrips
+import eg.bahr.feature.triplisting.navigation.navigateToCollection
 import eg.bahr.feature.triplisting.navigation.navigateToLikedTrips
 import eg.bahr.feature.triplisting.navigation.navigateToSectionTrips
 import eg.bahr.feature.triplisting.navigation.sectionTripsScreen
@@ -237,6 +240,8 @@ fun AppNavHost(
                             HomeAction.OpenHosts -> navController.navigateToHosts()
                             // A review card's author name (MP-M2): their profile page in Home's stack (MP-M3: "private" without an id).
                             is HomeAction.OpenTraveller -> navController.navigateToTravellerProfile(action.publicId)
+                            // A `collection` banner or a collection row's "See all" (MC-M1): the campaign's page.
+                            is HomeAction.OpenCollection -> navController.navigateToCollection(action.slug, action.title, action.sharedKey)
                         }
                     },
                     // Search opens full screen in this tab (M3-M0b); the map is a tab (M4-M8), which the pill switches to.
@@ -381,6 +386,18 @@ fun AppNavHost(
                     onSignIn = { navController.navigateToSignIn() },
                 )
 
+                // A campaign's page (MC-M1), in Home's stack: from a banner, a row's "See all" or the link /c/{slug}. Ended,
+                // its "Back to Home" returns to this tab's root (Home: campaigns open nowhere else), unless a booking is under
+                // way below it (leaveEndedCampaign).
+                collectionScreen(
+                    onBack = { navController.popBackStack() },
+                    onHome = {
+                        if (navController.leaveEndedCampaign(tab) && tab != AppTab.Home) tabs.select(AppTab.Home)
+                    },
+                    onTripClick = navController::navigateToTripDetail,
+                    onSignIn = { navController.navigateToSignIn() },
+                )
+
                 // Account → Liked trips (MP-M1): a card opens its trip on top; signed out, the sign-in sheet.
                 likedTripsScreen(
                     onBack = { navController.popBackStack() },
@@ -512,6 +529,27 @@ internal fun NavController.isShowing(route: TripDetailRoute): Boolean {
     return top.destination.hasRoute<TripDetailRoute>() && top.toRoute<TripDetailRoute>() == route
 }
 
+/**
+ * An ended campaign's "Back to Home" (MC-M1 review #1). A booking under way (date + party, or held seats) stays: a
+ * campaign link opened over it ([tripLinkPlacement] `OnTop`) must not drop the hold, so only the campaign goes and the
+ * booking is back in front. Otherwise back to [tab]'s root. True when it went to the root. Internal for
+ * AppNavHostRootsTest.
+ */
+internal fun NavController.leaveEndedCampaign(tab: AppTab): Boolean {
+    if (hasBookingInProgress()) {
+        popBackStack()
+        return false
+    }
+    popToRoot(tab)
+    return true
+}
+
+/** The same campaign link already on top (iOS may hand one over twice): not pushed again. Internal for AppNavHostRootsTest. */
+internal fun NavController.isShowingCollection(slug: String): Boolean {
+    val top = currentBackStackEntry ?: return false
+    return top.destination.hasRoute<CollectionRoute>() && top.toRoute<CollectionRoute>().slug == slug
+}
+
 /** How a link or a tapped push opens in Home's stack. Internal for TabBarPathsTest (MV-M8). */
 internal class NavControllerDeepLinkDestinations(
     private val navController: NavHostController,
@@ -533,6 +571,15 @@ internal class NavControllerDeepLinkDestinations(
         val placement = tripLinkPlacement(bookingInProgress = navController.hasBookingInProgress())
         navController.navigateToTripDetail(route) {
             // Otherwise whatever was open goes and Home stays: back from the linked trip is Home.
+            if (placement == TripLinkPlacement.AboveList) popUpTo<TripListRoute>()
+        }
+    }
+
+    override fun openCollection(slug: String) {
+        if (navController.isShowingCollection(slug)) return
+        val placement = tripLinkPlacement(bookingInProgress = navController.hasBookingInProgress())
+        navController.navigateToCollection(slug) {
+            // As a trip link: whatever was open goes and Home stays, unless a booking is under way.
             if (placement == TripLinkPlacement.AboveList) popUpTo<TripListRoute>()
         }
     }

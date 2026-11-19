@@ -5,6 +5,7 @@ import eg.bahr.feature.triplisting.data.DefaultTripListingRepository
 import eg.bahr.feature.triplisting.data.TripListingApiService
 import eg.bahr.feature.triplisting.data.TripListingRepository
 import eg.bahr.feature.triplisting.presentation.CategoryTripsViewModel
+import eg.bahr.feature.triplisting.presentation.CollectionViewModel
 import eg.bahr.feature.triplisting.presentation.LikedTripsViewModel
 import eg.bahr.feature.triplisting.presentation.SectionTripsViewModel
 import org.koin.core.module.dsl.viewModel
@@ -22,4 +23,6 @@ val tripListingModule =
         // Liked trips (MP-M1): the session decides between the sign-in card and the list.
         viewModel { LikedTripsViewModel(get(), get(), session = get<AuthSession>().state, hearts = get()) }
         viewModel { (sectionId: String, title: String?) -> SectionTripsViewModel(sectionId, title, get(), get(), hearts = get()) }
+        // A campaign's page (MC-M1).
+        viewModel { (slug: String, title: String?) -> CollectionViewModel(slug, title, get(), get(), hearts = get()) }
     }

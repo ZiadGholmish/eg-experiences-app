@@ -32,6 +32,9 @@ internal interface DeepLinkDestinations {
         placeOpened: Boolean = false,
     )
 
+    /** A campaign's page (MC-M1), placed as [openTrip] places a trip. */
+    fun openCollection(slug: String)
+
     fun openList()
 }
 
@@ -163,6 +166,7 @@ internal class DeepLinkInbox {
         placeOpenedFor = null
         when (link) {
             is DeepLink.Trip -> destinations.openTrip(link.slug, link.date, placeOpened = placeOpened && link.date != null)
+            is DeepLink.Collection -> destinations.openCollection(link.slug)
             DeepLink.Unknown -> destinations.openList()
         }
     }

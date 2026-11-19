@@ -9,11 +9,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import eg.bahr.core.designsystem.theme.BahrDestination
 import eg.bahr.feature.triplisting.presentation.CategoryTripsScreen
+import eg.bahr.feature.triplisting.presentation.CollectionScreen
 import eg.bahr.feature.triplisting.presentation.LikedTripsScreen
 import eg.bahr.feature.triplisting.presentation.SectionTripsScreen
 
 /*
- * The trip lists' public surface (split from feature:trips, M3-M16): the category page and a Home row's "See all",
+ * The trip lists' public surface (split from feature:trips, M3-M16): the category page, a Home row's "See all" and a
+ * campaign's page (MC-M1),
  * for the app's NavHost, and how to reach them. A trip tapped in them is the caller's lambda, so this feature never
  * imports another feature.
  *
@@ -63,6 +65,30 @@ fun NavGraphBuilder.sectionTripsScreen(
 }
 
 /**
+ * A campaign's page (MC-M1), from a Home banner, a row's "See all" or the link `/c/{slug}`. [onHome] is "Back to Home"
+ * on a campaign that has ended. [onSignIn] as on [categoryTripsScreen].
+ */
+fun NavGraphBuilder.collectionScreen(
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onTripClick: (slug: String) -> Unit,
+    onSignIn: () -> Unit,
+) {
+    pageWithHeaderMorph<CollectionRoute> { entry ->
+        val route = entry.toRoute<CollectionRoute>()
+        CollectionScreen(
+            slug = route.slug,
+            title = route.title,
+            onBack = onBack,
+            onHome = onHome,
+            onTripClick = onTripClick,
+            sharedKey = route.sharedKey,
+            onSignIn = onSignIn,
+        )
+    }
+}
+
+/**
  * A page Home opens (M4-M6): its AnimatedVisibilityScope is handed down for the header morph
  * (`bahrSharedBounds`), on an opaque page ([BahrDestination], M3-M12).
  */
@@ -87,6 +113,14 @@ fun NavController.navigateToSectionTrips(
     sharedKey: String? = null,
     builder: NavOptionsBuilder.() -> Unit = {},
 ) = navigate(SectionTripsRoute(sectionId, title, sharedKey), builder)
+
+/** [sharedKey]: the Home row title that morphs into the campaign's heading (a "See all"); null from a banner or a link. */
+fun NavController.navigateToCollection(
+    slug: String,
+    title: String? = null,
+    sharedKey: String? = null,
+    builder: NavOptionsBuilder.() -> Unit = {},
+) = navigate(CollectionRoute(slug, title, sharedKey), builder)
 
 /**
  * Account → Liked trips (MP-M1), pushed from Profile. A card opens its trip ([onTripClick]); signed out, the page's

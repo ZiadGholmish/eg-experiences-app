@@ -41,8 +41,10 @@ import eg.bahr.feature.splash.navigation.SplashRoute
 import eg.bahr.feature.tripdetails.navigation.TripDetailRoute
 import eg.bahr.feature.tripdetails.navigation.navigateToTripDetail
 import eg.bahr.feature.triplisting.navigation.CategoryTripsRoute
+import eg.bahr.feature.triplisting.navigation.CollectionRoute
 import eg.bahr.feature.triplisting.navigation.SectionTripsRoute
 import eg.bahr.feature.triplisting.navigation.navigateToCategoryTrips
+import eg.bahr.feature.triplisting.navigation.navigateToCollection
 import eg.bahr.feature.triplisting.navigation.navigateToSectionTrips
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -199,6 +201,31 @@ class TabBarPathsTest {
         assertBar(visible = false, "trip from a notification's booking")
     }
 
+    /**
+     * MC-M1: a campaign link opens its page over Home (whatever was open goes), bar hidden; the same link handed over
+     * twice (iOS) is one page, so one Back is Home. A banner or a row's "See all" pushes it on top of Home too.
+     */
+    @Test
+    fun `a campaign link opens its page over Home once - bar hidden - Back shows it`() {
+        show(AppTab.Home)
+        onUi { nav.navigateToTripDetail(SLUG) }
+
+        onUi { destinations().openCollection(COLLECTION) }
+        assertBar(visible = false, "linked campaign")
+        assertTrue(nav.isShowingCollection(COLLECTION))
+        assertFalse(nav.isShowingCollection("another-campaign"))
+
+        onUi { destinations().openCollection(COLLECTION) }
+        onUi { nav.popBackStack() }
+        assertBar(visible = true, "one Back from the linked campaign is Home")
+
+        onUi { nav.navigateToCollection(COLLECTION, title = "Featured") }
+        assertBar(visible = false, "a banner's or a row's campaign")
+        onUi { nav.navigateToTripDetail(SLUG) }
+        assertBar(visible = false, "trip from a campaign")
+        assertFalse(nav.isShowingCollection(COLLECTION), "only the top entry counts")
+    }
+
     /** MV-M3's viewer over the trip page: open hides the bar (it already is), close leaves it hidden; Back shows it. */
     @Test
     fun `the viewer opened and closed on a trip page leaves the bar hidden`() {
@@ -312,6 +339,7 @@ class TabBarPathsTest {
                                     composable<ProfileRoute> {}
                                     composable<CategoryTripsRoute> {}
                                     composable<SectionTripsRoute> {}
+                                    composable<CollectionRoute> {}
                                     composable<BookingConfirmedRoute> {}
                                     composable<ReviewsRoute> { viewer = LocalMediaViewer.current }
                                     composable<TripDetailRoute> { viewer = LocalMediaViewer.current }
@@ -352,6 +380,7 @@ class TabBarPathsTest {
         const val SLUG = "lake-burullus-birds"
         const val SECTION = "leaving-soon"
         const val CATEGORY = "birds"
+        const val COLLECTION = "all-in-trips"
         const val REF = "BRL-7K4M2X9P"
         const val DATE = "2026-11-20"
 

@@ -33,6 +33,14 @@ class SeeAllActionTest {
         assertNull(row.copy(seeAll = HomeSeeAllDto("map", "x")).seeAllAction())
     }
 
+    @Test
+    fun `a row drawn from a collection - see all opens the campaign page with the row's title`() {
+        val row = row(totalItems = 12, seeAll = HomeSeeAllDto("collection", "all-in-trips"))
+
+        assertEquals(HomeAction.OpenCollection("all-in-trips", "Featured", rowTitleSharedKey(row.id)), row.seeAllAction())
+        assertNull(row.copy(totalItems = 2).seeAllAction(), "the row already shows them all")
+    }
+
     private fun row(
         totalItems: Int?,
         seeAll: HomeSeeAllDto?,

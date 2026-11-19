@@ -21,7 +21,15 @@ internal sealed interface DeepLink {
         val date: String? = null,
     ) : DeepLink
 
-    /** Anything else, including a malformed trip link: the app opens on the trip list. */
+    /**
+     * A campaign's share link (MC-M1), `https://<host>/c/{slug}`: the trips staff picked. It carries no language: the
+     * page reads in the app's.
+     */
+    data class Collection(
+        val slug: String,
+    ) : DeepLink
+
+    /** Anything else, including a malformed trip or campaign link: the app opens on the trip list. */
     data object Unknown : DeepLink
 }
 
@@ -30,7 +38,8 @@ internal sealed interface DeepLink {
  *
  * Deliberately strict, and a hand-written grammar rather than a general URL parser, so that what is
  * accepted is exactly what is written here: the configured [host] (any port), `https` (plus `http`
- * when [allowsHttp], the local flavor only), and the path `/t/{slug}` with at most one trailing slash.
+ * when [allowsHttp], the local flavor only), and the path `/t/{slug}` or, since MC-M1, `/c/{slug}`, with at most one
+ * trailing slash.
  * Query parameters other than `lang` and `date` (M3-M5) and the fragment are ignored.
  */
 internal class DeepLinkParser(
@@ -44,6 +53,9 @@ internal class DeepLinkParser(
         val (scheme, authority, path, query) = match.destructured
         if (!isAllowedScheme(scheme.lowercase()) || !isOurHost(authority)) return DeepLink.Unknown
 
+        CollectionPath.matchEntire(path)?.groupValues?.get(1)?.let { slug ->
+            return if (slug.length <= COLLECTION_SLUG_MAX_LENGTH && Slug.matches(slug)) DeepLink.Collection(slug) else DeepLink.Unknown
+        }
         val slug = TripPath.matchEntire(path)?.groupValues?.get(1) ?: return DeepLink.Unknown
         if (slug.length > SLUG_MAX_LENGTH || !Slug.matches(slug)) return DeepLink.Unknown
 
@@ -99,6 +111,12 @@ internal class DeepLinkParser(
 
         /** `trip.slug varchar(160)`. */
         const val SLUG_MAX_LENGTH = 160
+
+        /** `/c/{slug}` or `/c/{slug}/` (MC-M1), as [TripPath]. */
+        val CollectionPath = Regex("""^/c/([^/]+)/?$""")
+
+        /** `trip_collection.slug varchar(80)`, the trip slug's shape (`chk_trip_collection_slug`, bahr-be V600). */
+        const val COLLECTION_SLUG_MAX_LENGTH = 80
 
         const val LANG_PARAM = "lang"
     }

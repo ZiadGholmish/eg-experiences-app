@@ -3,13 +3,15 @@ package eg.bahr.feature.triplisting.data
 import eg.bahr.core.catalog.data.TRIP_PAGE_SIZE
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.callApi
+import eg.bahr.feature.triplisting.model.CollectionDto
 import eg.bahr.feature.triplisting.model.TripCardPageDto
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.http.encodeURLPathPart
 
 /**
- * A Home row's "See all", and the account's liked trips (MP-M1). `GET /trips` (the category page) is core:catalog's
+ * A Home row's "See all", the account's liked trips (MP-M1) and a campaign's page (MC-M1). `GET /trips` (the category page) is core:catalog's
  * `TripListApiService`, shared with Home (M4-M1c). Every request carries the signed-in account's token (core:network's
  * `bahrAuth`): "See all" needs none but gets `likedByMe` with it (MP-B1); liked trips need it.
  */
@@ -42,6 +44,23 @@ internal class TripListingApiService(
     ): AppResult<TripCardPageDto> =
         callApi {
             client.get("me/likes") {
+                parameter("page", page)
+                parameter("size", size)
+            }
+        }
+
+    /**
+     * `getCollection` (MC-B1): a campaign's header and a page of its trips, in the order staff put them. NOT_FOUND when
+     * the slug is unknown or the campaign is not live (unpublished, not started, ended).
+     */
+    suspend fun collection(
+        slug: String,
+        page: Int = 0,
+        size: Int = PAGE_SIZE,
+    ): AppResult<CollectionDto> =
+        callApi {
+            // Encoded as one path segment: a Home banner's slug is server data, never checked against the slug rule here.
+            client.get("collections/${slug.encodeURLPathPart()}") {
                 parameter("page", page)
                 parameter("size", size)
             }

@@ -242,6 +242,29 @@ class DeepLinkInboxTest {
         assertEquals(listOf("trip:burullus-dawn"), destinations.calls)
     }
 
+    @Test
+    fun `a campaign link opens its page - MC-M1 - and never switches the language`() {
+        val inbox = DeepLinkInbox()
+        val destinations = RecordingDestinations().apply { language = AppLanguage.ENGLISH }
+
+        inbox.offer("https://bahr.eg/c/all-in-trips?lang=ar")
+        inbox.dispatch(parser, destinations)
+
+        assertEquals(listOf("collection:all-in-trips"), destinations.calls)
+        assertNull(inbox.pending.value)
+    }
+
+    @Test
+    fun `a push whose link is a campaign link opens it like any link`() {
+        val inbox = DeepLinkInbox()
+        val destinations = RecordingDestinations()
+
+        inbox.offer("https://bahr.eg/c/all-in-trips", placeOpened = true)
+        inbox.dispatch(parser, destinations)
+
+        assertEquals(listOf("collection:all-in-trips"), destinations.calls)
+    }
+
     private class RecordingDestinations : DeepLinkDestinations {
         val calls = mutableListOf<String>()
 
@@ -259,6 +282,10 @@ class DeepLinkInboxTest {
             placeOpened: Boolean,
         ) {
             calls += "trip:$slug" + (date?.let { "@$it" } ?: "") + (if (placeOpened) ":place-opened" else "")
+        }
+
+        override fun openCollection(slug: String) {
+            calls += "collection:$slug"
         }
 
         override fun openList() {

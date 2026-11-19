@@ -3,6 +3,7 @@ package eg.bahr.feature.triplisting.data
 import eg.bahr.core.catalog.data.TripCardCache
 import eg.bahr.core.catalog.data.TripListRepository
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.feature.triplisting.model.CollectionDto
 import eg.bahr.feature.triplisting.model.TripCardPageDto
 
 /**
@@ -19,6 +20,12 @@ internal interface TripListingRepository : TripListRepository {
 
     /** One page of the signed-in account's liked trips (MP-M1), newest like first. */
     suspend fun likedTrips(page: Int): AppResult<TripCardPageDto>
+
+    /** A campaign's header and one page of its trips (MC-M1); NOT_FOUND once it is not live. */
+    suspend fun collection(
+        slug: String,
+        page: Int,
+    ): AppResult<CollectionDto>
 }
 
 /**
@@ -44,5 +51,14 @@ internal class DefaultTripListingRepository(
     override suspend fun likedTrips(page: Int): AppResult<TripCardPageDto> =
         api.likedTrips(page = page).also { result ->
             if (result is AppResult.Success) cards.remember(result.data.items)
+        }
+
+    // Remembered too: a trip opened from a campaign is text-first on its page.
+    override suspend fun collection(
+        slug: String,
+        page: Int,
+    ): AppResult<CollectionDto> =
+        api.collection(slug = slug, page = page).also { result ->
+            if (result is AppResult.Success) cards.remember(result.data.trips.items)
         }
 }

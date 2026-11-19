@@ -11,6 +11,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
+import eg.bahr.core.common.locale.AppLanguage
+import eg.bahr.di.AppLanguageState
 import eg.bahr.feature.booking.navigation.BookingConfirmedRoute
 import eg.bahr.feature.booking.navigation.BookingRoute
 import eg.bahr.feature.booking.navigation.HoldRoute
@@ -45,6 +47,12 @@ import eg.bahr.feature.settings.navigation.navigateToTravellerProfile
 import eg.bahr.feature.splash.navigation.SplashRoute
 import eg.bahr.feature.tripdetails.navigation.TripDetailRoute
 import eg.bahr.feature.tripdetails.navigation.navigateToTripDetail
+import eg.bahr.feature.triplisting.navigation.CollectionRoute
+import eg.bahr.feature.triplisting.navigation.navigateToCollection
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -282,6 +290,53 @@ class AppNavHostRootsTest {
         }
     }
 
+    /**
+     * MC-M1 review #1: a campaign link that lands while seats are held opens on top of the hold; when that campaign has
+     * ended, "Back to Home" takes only the campaign away, so the held seats (and their countdown) are back in front.
+     * Without a booking it is Home's root.
+     */
+    @Test
+    fun `an ended campaign's Back to Home keeps a booking under way`() {
+        show(start = TripListRoute)
+        onUi {
+            nav.navigateToTripDetail(SLUG)
+            nav.navigateToBooking(SLUG, DEPARTURE)
+            nav.navigateToHold(hold)
+        }
+        val languageScope = CoroutineScope(Dispatchers.Unconfined)
+        val destinations =
+            NavControllerDeepLinkDestinations(
+                nav,
+                AppLanguageState(stored = MutableStateFlow(AppLanguage.ARABIC), store = {}, scope = languageScope),
+            )
+        onUi { destinations.openCollection(COLLECTION) }
+        val withHold =
+            listOf(
+                TripListRoute::class.simpleName,
+                TripDetailRoute::class.simpleName,
+                BookingRoute::class.simpleName,
+                HoldRoute::class.simpleName,
+            )
+        assertEquals(withHold + CollectionRoute::class.simpleName, screens(), "opened on top of the hold")
+
+        var wentHome = true
+        onUi { wentHome = nav.leaveEndedCampaign(AppTab.Home) }
+
+        assertFalse(wentHome)
+        assertEquals(withHold, screens(), "the held seats are still there, in front")
+
+        // No booking: back to Home's root.
+        show(start = TripListRoute)
+        onUi {
+            nav.navigateToTripDetail(SLUG)
+            nav.navigateToCollection(COLLECTION)
+        }
+        onUi { wentHome = nav.leaveEndedCampaign(AppTab.Home) }
+        assertTrue(wentHome)
+        assertEquals(listOf(TripListRoute::class.simpleName), screens())
+        languageScope.cancel()
+    }
+
     @Test
     fun `with the root not on the stack - Done starts the tab over at it`() {
         // A Home NavHost whose root was popped (a link opened with nothing under it).
@@ -440,6 +495,7 @@ class AppNavHostRootsTest {
                         composable<HoldRoute> {}
                         composable<BookingConfirmedRoute> {}
                         composable<WriteReviewRoute> {}
+                        composable<CollectionRoute> {}
                     }
                 }
             }
@@ -480,6 +536,7 @@ class AppNavHostRootsTest {
 
     private companion object {
         const val SLUG = "lake-burullus-birds"
+        const val COLLECTION = "all-in-trips"
         const val OTHER_SLUG = "rosetta-day"
         const val PUBLIC_ID = "3f9c2a7e5b1d4c8e9a0f6b2d7c4e1a95"
         const val DEPARTURE = "dep-1"

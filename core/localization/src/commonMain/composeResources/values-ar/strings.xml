@@ -1007,4 +1007,12 @@
     <string name="host_line_taken_back_on">اترجع %1$s</string>
     <string name="host_payout_method_other">تحويل تاني</string>
     <string name="host_amount_minus">ناقص %1$s</string>
+    <!-- MC-M1: صفحة الحملة (رحلات اخترناها)، بتتفتح من بانر في الرئيسية أو "شوف الكل" أو اللينك
+         https://<site>/c/{slug}. "خلصت" هو معنى NOT_FOUND هنا: اتشالت، أو وقتها خلص، أو مش موجودة. -->
+    <string name="collection_title_fallback">رحلات مختارة</string>
+    <string name="collection_empty">مفيش رحلات في الحملة دي دلوقتي. ارجع تاني قريب.</string>
+    <string name="collection_ended_title">الحملة دي خلصت</string>
+    <string name="collection_ended_body">ممكن رحلاتها تكون لسه متاحة. بص على الرئيسية.</string>
+    <string name="collection_back_home">ارجع للرئيسية</string>
+    <string name="action_share">شارك</string>
 </resources>

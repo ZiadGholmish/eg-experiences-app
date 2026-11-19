@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,14 +37,16 @@ import eg.bahr.core.designsystem.theme.BahrTheme
  */
 
 /**
- * The app bar of a list opened from Home: a round back button. The list's title sits in the larger
- * heading under it. Carries the status-bar inset itself (edge-to-edge; each screen handles its own
+ * The app bar of a list opened from Home: a round back button, and [actions] at the end when given (MC-M1). The
+ * list's title sits in the larger heading under it. Carries the status-bar inset itself (edge-to-edge; each screen handles its own
  * top inset).
  */
 @Composable
 fun ListTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    // MC-M1: buttons at the end side (a campaign's Share); none by default, so every other list's bar is unchanged.
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier =
@@ -52,6 +56,10 @@ fun ListTopBar(
                 .padding(horizontal = BahrSpacing.lg, vertical = BahrSpacing.md),
     ) {
         BahrBackButton(props = BahrBackButton.Props(onClick = onBack))
+        if (actions != null) {
+            Spacer(Modifier.weight(1f))
+            actions()
+        }
     }
 }
 

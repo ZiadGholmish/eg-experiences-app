@@ -18,6 +18,8 @@ internal fun HomeActionDto.toHomeAction(): HomeAction? {
     return when (type) {
         "trip" -> HomeAction.OpenTrip(target)
         "category" -> HomeAction.OpenCategory(target)
+        // MC-M1: a campaign. The server sends a campaign that is not live as `none`, so this one was live when read.
+        "collection" -> HomeAction.OpenCollection(target)
         else -> null
     }
 }

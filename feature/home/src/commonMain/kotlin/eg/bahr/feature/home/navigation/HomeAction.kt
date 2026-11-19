@@ -65,4 +65,15 @@ sealed interface HomeAction {
         val title: String? = null,
         val sharedKey: String? = null,
     ) : HomeAction
+
+    /**
+     * `collection` (MC-M1): a campaign's page, the trips staff picked for [slug] (`getCollection`). From a banner
+     * (`HomeAction.type`, no [title]) or a row's "See all" drawn from a collection (`HomeSeeAll.type`; [title] is the
+     * row's, [sharedKey] the row title that morphs into the page's heading).
+     */
+    data class OpenCollection(
+        val slug: String,
+        val title: String? = null,
+        val sharedKey: String? = null,
+    ) : HomeAction
 }

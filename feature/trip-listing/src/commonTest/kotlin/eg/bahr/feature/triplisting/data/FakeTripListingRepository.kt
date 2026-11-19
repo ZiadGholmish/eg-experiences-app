@@ -2,12 +2,14 @@ package eg.bahr.feature.triplisting.data
 
 import eg.bahr.core.catalog.model.BadgeDto
 import eg.bahr.core.catalog.model.FacetDto
+import eg.bahr.core.catalog.model.ImageDto
 import eg.bahr.core.catalog.model.NextDepartureDto
 import eg.bahr.core.catalog.model.TripCardDto
 import eg.bahr.core.catalog.model.TripPageDto
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.MoneyDto
+import eg.bahr.feature.triplisting.model.CollectionDto
 import eg.bahr.feature.triplisting.model.TripCardPageDto
 
 /**
@@ -24,7 +26,18 @@ internal class FakeTripListingRepository(
     var listFiltered: (suspend (query: TripQuery) -> AppResult<TripPageDto>)? = null,
     var sectionTrips: suspend (sectionId: String, page: Int) -> AppResult<TripCardPageDto> = { _, _ -> unset() },
     var likedTrips: suspend (page: Int) -> AppResult<TripCardPageDto> = { unset() },
+    var collection: suspend (slug: String, page: Int) -> AppResult<CollectionDto> = { _, _ -> unset() },
 ) : TripListingRepository {
+    val collectionRequests = mutableListOf<Pair<String, Int>>()
+
+    override suspend fun collection(
+        slug: String,
+        page: Int,
+    ): AppResult<CollectionDto> {
+        collectionRequests += slug to page
+        return collection.invoke(slug, page)
+    }
+
     val likedRequests = mutableListOf<Int>()
 
     override suspend fun likedTrips(page: Int): AppResult<TripCardPageDto> {
@@ -102,6 +115,26 @@ internal object TripFixtures {
         totalItems: Long = trips.size.toLong(),
     ) = AppResult.Success(
         TripPageDto(items = trips, page = page, size = trips.size, totalItems = totalItems, totalPages = totalPages, facets = facets),
+    )
+
+    /** openapi `Collection` (MC-B1): a campaign's header with one page of its trips. */
+    fun collectionPage(
+        trips: List<TripCardDto>,
+        page: Int = 0,
+        totalPages: Int = 1,
+        totalItems: Long = trips.size.toLong(),
+        title: String = "Bus, guide and lunch, all in",
+        text: String? = "Every trip here includes the bus from Cairo, a guide and lunch.",
+        hero: ImageDto? = null,
+    ) = AppResult.Success(
+        CollectionDto(
+            slug = "all-in-trips",
+            title = title,
+            text = text,
+            hero = hero,
+            shareUrl = "https://bahr.eg/c/all-in-trips",
+            trips = TripCardPageDto(items = trips, page = page, size = trips.size, totalItems = totalItems, totalPages = totalPages),
+        ),
     )
 
     fun sectionPage(

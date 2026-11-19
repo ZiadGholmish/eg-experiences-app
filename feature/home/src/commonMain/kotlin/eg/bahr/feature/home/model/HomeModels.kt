@@ -87,7 +87,8 @@ internal data class TripsSectionDto(
 
 /**
  * openapi `HomeSeeAll`. [type] is `category` ([value] a category key: the category page) or `section`
- * ([value] the section id: `GET /home/sections/{id}/trips`); kept a string so a new type only hides the link.
+ * ([value] the section id: `GET /home/sections/{id}/trips`) or, since MC-B1, `collection` ([value] a collection slug:
+ * the campaign's page); kept a string so a new type only hides the link.
  */
 @Serializable
 internal data class HomeSeeAllDto(
@@ -99,6 +100,9 @@ internal data class HomeSeeAllDto(
 internal object SeeAllType {
     const val CATEGORY = "category"
     const val SECTION = "section"
+
+    /** MC-M1: the row is drawn from a collection; "See all" opens its campaign page (`value` = the slug). */
+    const val COLLECTION = "collection"
 }
 
 /** `type: categories`: category chips. */

@@ -75,6 +75,27 @@ class DeepLinkParserTest {
     }
 
     @Test
+    fun `a campaign link opens its page - MC-M1`() {
+        assertEquals(DeepLink.Collection("all-in-trips"), prod.parse("https://bahr.eg/c/all-in-trips"))
+        assertEquals(DeepLink.Collection("all-in-trips"), prod.parse("https://bahr.eg/c/all-in-trips/?utm_source=wa#top"))
+        // It carries no language: a `lang` on it is ignored.
+        assertEquals(DeepLink.Collection("all-in-trips"), prod.parse("https://bahr.eg/c/all-in-trips?lang=en"))
+        assertEquals(DeepLink.Collection("all-in-trips"), local.parse("http://localhost:8084/c/all-in-trips"))
+        assertUnknown("http://bahr.eg/c/all-in-trips")
+        assertUnknown("https://evil.example/c/all-in-trips")
+    }
+
+    @Test
+    fun `a campaign slug is the trip slug's shape - at most 80 characters like its column`() {
+        listOf("All-In", "all_in", "-all", "all--in", "all%20in", "", "a/b").forEach { assertUnknown("https://bahr.eg/c/$it") }
+        assertUnknown("https://bahr.eg/c/all-in-trips//")
+        assertUnknown("https://bahr.eg/C/all-in-trips")
+        val longest = "a".repeat(80)
+        assertEquals(DeepLink.Collection(longest), prod.parse("https://bahr.eg/c/$longest"))
+        assertUnknown("https://bahr.eg/c/${"a".repeat(81)}")
+    }
+
+    @Test
     fun `other paths open the list`() {
         listOf(
             "https://bahr.eg",

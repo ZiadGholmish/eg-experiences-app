@@ -42,6 +42,8 @@ class AndroidPushTest {
             trips += Triple(slug, date, placeOpened)
         }
 
+        override fun openCollection(slug: String) = Unit
+
         override fun openList() = Unit
     }
 

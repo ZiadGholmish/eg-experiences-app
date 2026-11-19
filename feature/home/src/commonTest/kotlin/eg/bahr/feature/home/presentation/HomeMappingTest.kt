@@ -22,6 +22,21 @@ class HomeMappingTest {
     }
 
     @Test
+    fun `a collection banner opens the campaign page of its slug - and draws the forward circle when asked`() {
+        assertEquals(HomeAction.OpenCollection("all-in-trips"), HomeActionDto("collection", "all-in-trips").toHomeAction())
+        assertNull(HomeActionDto("collection", " ").toHomeAction())
+        val slide =
+            HomeBannerDto(
+                "b",
+                null,
+                ImageDto("https://cdn.invalid/b.png", 900, 560),
+                HomeActionDto("collection", "all-in-trips"),
+                showForward = true,
+            )
+        assertTrue(slide.showsForward())
+    }
+
+    @Test
     fun `no url banner is tappable until the app has an in-app browser`() {
         assertNull(HomeActionDto("url", "https://bahr.eg/about").toHomeAction())
         assertNull(HomeActionDto("url", "http://bahr.eg/about").toHomeAction())

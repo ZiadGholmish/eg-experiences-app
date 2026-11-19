@@ -974,4 +974,12 @@
     <string name="host_line_taken_back_on">Taken back on %1$s</string>
     <string name="host_payout_method_other">Other transfer</string>
     <string name="host_amount_minus">minus %1$s</string>
+    <!-- MC-M1: a campaign's page (a collection: trips staff picked), opened from a Home banner, a row's "See all" or the link
+         https://<site>/c/{slug}. "Ended" is what the server's NOT_FOUND means here: unpublished, over, or never there. -->
+    <string name="collection_title_fallback">Picked trips</string>
+    <string name="collection_empty">No trips in this campaign right now. Check back soon.</string>
+    <string name="collection_ended_title">This campaign has ended</string>
+    <string name="collection_ended_body">Its trips may still be on sale. Have a look on Home.</string>
+    <string name="collection_back_home">Back to Home</string>
+    <string name="action_share">Share</string>
 </resources>

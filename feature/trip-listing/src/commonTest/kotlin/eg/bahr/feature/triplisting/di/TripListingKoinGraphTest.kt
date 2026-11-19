@@ -17,6 +17,7 @@ import eg.bahr.core.testing.jsonMockEngine
 import eg.bahr.core.testing.runKoinGraphTest
 import eg.bahr.feature.triplisting.data.TripListingRepository
 import eg.bahr.feature.triplisting.presentation.CategoryTripsViewModel
+import eg.bahr.feature.triplisting.presentation.CollectionViewModel
 import eg.bahr.feature.triplisting.presentation.LikedTripsViewModel
 import eg.bahr.feature.triplisting.presentation.SectionTripsViewModel
 import io.ktor.client.HttpClient
@@ -59,6 +60,7 @@ class TripListingKoinGraphTest {
             koin.get<TripListRepository>()
             koin.get<CategoryTripsViewModel> { parametersOf("birds", null) }
             koin.get<SectionTripsViewModel> { parametersOf("s-1", "Featured") }
+            koin.get<CollectionViewModel> { parametersOf("all-in-trips", null) }
             koin.get<LikedTripsViewModel>()
             // One heart store for the app, the card cache's too (MP-M1).
             check(koin.get<TripHearts>() === koin.get<TripLikeStore>())
