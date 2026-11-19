@@ -1,0 +1,11 @@
+#include "Local.xcconfig"
+
+// The LocalOptimized build configuration (MV-M16): the Local app (bundle id eg.bahr.app.local, the LAN api, development
+// signing, fake sign-in) with the optimised (release) Kotlin framework. Smoothness and heat are measured on it: a
+// Debug Kotlin/Native framework is unoptimised and scrolls and runs hot by itself, and a Release build signs only with
+// the eg.bahr.app profile (push, Sign in with Apple, associated domains).
+//
+// Kotlin's embedAndSignAppleFrameworkForXcode takes the framework's build type from CONFIGURATION when it is named
+// Debug or Release, and reads KOTLIN_FRAMEWORK_BUILD_TYPE only for any other name (Kotlin 2.4's XcodeEnvironment):
+// hence a configuration of its own; `-configuration Debug KOTLIN_FRAMEWORK_BUILD_TYPE=release` still links debug.
+KOTLIN_FRAMEWORK_BUILD_TYPE = release

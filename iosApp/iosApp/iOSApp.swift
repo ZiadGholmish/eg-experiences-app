@@ -35,9 +35,13 @@ struct iOSApp: App {
 /// - `BAHR_DEBUG_OPEN_LINK`: a Universal Link, handed over as SwiftUI's `onOpenURL` would (the Local build has no
 ///   Associated Domains, so `simctl openurl` opens Safari instead).
 /// - `BAHR_DEBUG_OPEN_PUSH`: a tapped notification's `link`, as `PushAppDelegate` hands it over.
+/// - `BAHR_DEBUG_FRAME_PROBE` (MV-M16): logs the main thread's frame times, see [FrameProbe].
 enum DebugLaunch {
     static func run(tabs: TabBarModel) {
         let env = ProcessInfo.processInfo.environment
+        if env["BAHR_DEBUG_FRAME_PROBE"] == "1" {
+            FrameProbe.shared.start()
+        }
         if let link = env["BAHR_DEBUG_OPEN_LINK"], !link.isEmpty {
             tabs.showHomeForLink()
             MainViewControllerKt.onDeepLink(url: link)
@@ -46,6 +50,68 @@ enum DebugLaunch {
             tabs.showHomeForLink()
             MainViewControllerKt.onPushOpened(link: link, type: nil, ref: nil)
         }
+    }
+}
+
+/// Debug builds only, and only with `BAHR_DEBUG_FRAME_PROBE=1` (MV-M16): how late the main thread's frames are while
+/// the scroll tests run. Instruments' Animation Hitches and `XCTHitchMetric` do not run on the simulator, so this is
+/// what compares two builds there; on a phone, Instruments says more. Compose composes, measures and records each frame
+/// on the main thread, so a frame that overruns shows up here as a late display-link tick.
+///
+/// Every [FrameProbe.windowSeconds] it logs one line (`BahrFrameProbe frames=… hitchMs=… seconds=… p50Ms=… p95Ms=…
+/// maxMs=…`): a tick later than [FrameProbe.lateFactor] frames counts its overrun as hitch time, as Apple's hitch ratio
+/// does. Read it with `xcrun simctl spawn <udid> log show --predicate 'eventMessage CONTAINS "BahrFrameProbe"'`.
+/// The probe asks for the display's top rate, which by itself draws nothing: Compose still renders only when invalid.
+final class FrameProbe: NSObject {
+    static let shared = FrameProbe()
+    private static let windowSeconds: CFTimeInterval = 5
+    private static let lateFactor = 1.5
+
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private var windowStart: CFTimeInterval = 0
+    private var intervals: [CFTimeInterval] = []
+    private var hitch: CFTimeInterval = 0
+
+    func start() {
+        guard link == nil else { return }
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        let top = Float(UIScreen.main.maximumFramesPerSecond)
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: top, maximum: top, preferred: top)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let budget = 1.0 / Double(UIScreen.main.maximumFramesPerSecond)
+        if last > 0 {
+            let interval = now - last
+            intervals.append(interval)
+            if interval > budget * Self.lateFactor { hitch += interval - budget }
+        } else {
+            windowStart = now
+        }
+        last = now
+        if now - windowStart >= Self.windowSeconds {
+            report(seconds: now - windowStart)
+            windowStart = now
+            intervals.removeAll(keepingCapacity: true)
+            hitch = 0
+        }
+    }
+
+    private func report(seconds: CFTimeInterval) {
+        let sorted = intervals.sorted()
+        func ms(_ quantile: Double) -> String {
+            guard !sorted.isEmpty else { return "0" }
+            let value = sorted[min(sorted.count - 1, Int(Double(sorted.count) * quantile))]
+            return String(format: "%.1f", value * 1000)
+        }
+        NSLog(
+            "BahrFrameProbe frames=%d hitchMs=%.1f seconds=%.2f p50Ms=%@ p95Ms=%@ maxMs=%@",
+            sorted.count, hitch * 1000, seconds, ms(0.5), ms(0.95), ms(1.0)
+        )
     }
 }
 #endif

@@ -128,8 +128,9 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 
 `Configuration/*.xcconfig` are the iOS counterpart of the Android product
 flavors: `Debug` builds against `Local.xcconfig`, `Dev` (scheme `iosApp Dev`,
-bundle id `eg.bahr.app.dev`, M3-M19a) against `Dev.xcconfig`, `Release` against
-`Prod.xcconfig`. Real Google/Apple sign-in and push need ids and files only the
+bundle id `eg.bahr.app.dev`, M3-M19a) against `Dev.xcconfig`, `LocalOptimized`
+(the Local app with the optimised Kotlin framework, see below) against
+`LocalOptimized.xcconfig`, `Release` against `Prod.xcconfig`. Real Google/Apple sign-in and push need ids and files only the
 account owner has; `docs/setup-signin-push.md` lists each one and where it goes,
 and the app builds without any of them. `BASE_URL` reaches Swift through `Info.plist`, and
 `ContentView` hands it to the shared entry point:
@@ -163,8 +164,8 @@ setting given on the command line overrides every xcconfig, and the `/$()/`
 trick is only needed inside xcconfig files (where `//` starts a comment):
 
 ```bash
-xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
-  -destination 'platform=iOS,name=<your iPhone>' \
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration LocalOptimized \
+  -destination 'platform=iOS,name=<your iPhone>' -allowProvisioningUpdates \
   BASE_URL="http://$(ipconfig getifaddr en0):8084/api/v1/" build
 ```
 
@@ -178,6 +179,98 @@ Confirmed on a physical iPhone. This is the iOS side of Android's `LOCAL_LAN_HOS
 Signing is automatic against `DEVELOPMENT_TEAM = 474WXSCVBC`. Simulator builds
 are ad-hoc signed (`CODE_SIGNING_ALLOWED[sdk=iphonesimulator*] = NO`), so
 anyone can run one without that team; a device build needs their own.
+
+### The optimised Kotlin framework (`LocalOptimized`, MV-M16)
+
+**Use `LocalOptimized` for any iPhone build you try or show.** A `Debug` build links the **debug** Kotlin/Native framework: unoptimised, it
+scrolls with hitches and runs warm by itself, so never judge smoothness or heat
+on it. A `Release` build signs only with the `eg.bahr.app` profile (push, Sign
+in with Apple, associated domains). The `LocalOptimized` configuration is the
+Local app (bundle id `eg.bahr.app.local`, the LAN api, development signing,
+fake sign-in) with the **release** framework:
+
+```bash
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -configuration LocalOptimized \
+  -destination 'id=<xcodebuild device id>' -allowProvisioningUpdates \
+  BASE_URL="http://$(ipconfig getifaddr en0):8084/api/v1/" build
+xcrun devicectl device install app --device <devicectl id> \
+  <derived data>/Build/Products/LocalOptimized-iphoneos/Bahr.app
+```
+
+`-configuration LocalOptimized` picks `Configuration/LocalOptimized.xcconfig`
+(Local plus `KOTLIN_FRAMEWORK_BUILD_TYPE = release`); `-allowProvisioningUpdates`
+lets Xcode make the development profile; `devicectl … install` replaces the app
+and keeps its data (the signed-in session). It is not a Release build in every
+respect: Swift keeps `DEBUG` (fake sign-in needs it), so the app also runs with
+`isDebug` and Ktor's request logging (INFO) on. Keep that in mind when reading
+its numbers. Expect the release link
+(`linkReleaseFrameworkIosArm64`) to take several minutes.
+
+Why a configuration of its own: `embedAndSignAppleFrameworkForXcode` takes the
+framework's build type from `CONFIGURATION` when it is named `Debug` or
+`Release` and reads `KOTLIN_FRAMEWORK_BUILD_TYPE` only for any other name, so
+`-configuration Debug KOTLIN_FRAMEWORK_BUILD_TYPE=release` still links debug.
+
+### Measuring scrolling (`iosAppUITests`, MV-M16)
+
+`iosAppUITests/ScrollHitchTests` (scheme `iosAppScrollTests`, LocalOptimized by
+default; the `iosApp` scheme's Test action stays empty, so it needs no api) opens
+Home, a trip page, My trips, Hosts and host
+mode (Departures, a manifest, Earnings: it signs in with the host account given
+as `TEST_RUNNER_BAHR_UITEST_HOST_EMAIL`/`TEST_RUNNER_BAHR_UITEST_HOST_PASSWORD`
+on the xcodebuild line, and skips them without one; the manifest is the row whose
+day label `TEST_RUNNER_BAHR_UITEST_MANIFEST_DAY` gives, e.g. `"Fri 20 Nov"`, else the
+first). Each test first waits for something only the loaded list shows and fails
+on a skeleton or an error page; My trips is skipped when signed out
+and flings each down and back up at a fixed speed. It measures nothing itself
+(`XCTHitchMetric` reported zero hitches even for a Debug build on the iPhone: it
+does not see Compose's Metal layer); something outside the app does. Not part of
+any gate: it needs a running local api with data.
+
+**On the simulator**, the app's frame probe (Debug and LocalOptimized only, and
+only with `TEST_RUNNER_BAHR_UITEST_FRAME_PROBE=1`: on a phone its 120 Hz display
+link would itself cost frames) logs the main thread's late frames every 5 s while
+the tests run; Instruments' Animation
+Hitches does not run on a simulator. Good for comparing two builds, not for
+absolute numbers:
+
+```bash
+TEST_RUNNER_BAHR_UITEST_FRAME_PROBE=1 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosAppScrollTests \
+  -configuration LocalOptimized \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' BASE_URL="http://localhost:8084/api/v1/" \
+  -only-testing:iosAppUITests/ScrollHitchTests/testHomeScroll test
+xcrun simctl spawn booted log show --last 10m --predicate 'eventMessage CONTAINS "BahrFrameProbe"'
+```
+
+**On the iPhone** (the real numbers), Instruments' Animation Hitches records the
+app while the test scrolls it:
+
+1. Once, on the phone: unlock it, turn on Settings → Developer → Enable UI
+   Automation and enter the passcode when the first run asks. A locked phone fails
+   with "Authentication cancelled" or "Not authorized for performing UI testing
+   actions".
+2. Over Wi-Fi, XCUITest could not launch the app itself ("Failed to get launch
+   progress"), so build once with `xcodebuild -scheme iosAppScrollTests
+   -configuration LocalOptimized -destination 'id=<xcodebuild id>'
+   -allowProvisioningUpdates BASE_URL=… build-for-testing` and run the test in
+   attach mode: `TEST_RUNNER_BAHR_UITEST_ATTACH=1
+   xcodebuild test-without-building -xctestrun <…>.xctestrun -destination
+   'id=<xcodebuild id>' -only-testing:iosAppUITests/ScrollHitchTests/testHostsScroll`
+   (`TEST_RUNNER_` hands the variable to the test; the test waits up to 2 min for
+   the app). Once xcodebuild has installed the app (its log says "Start Test at"),
+   start it with `xcrun devicectl device process launch --device <devicectl id>
+   --terminate-existing --json-output launch.json eg.bahr.app.local` and take the
+   pid from `launch.json` (`result.process.processIdentifier`).
+3. At once: `xcrun xctrace record --template 'Animation Hitches' --device
+   <xcodebuild id> --attach <pid> --time-limit 100s --output hosts.trace`.
+   `xctrace` takes the xcodebuild id (`xcrun xctrace list devices`), not the
+   devicectl one. Let it end on `--time-limit`: a recording stopped with Ctrl-C
+   keeps no frames.
+4. `xcrun xctrace export --input hosts.trace --xpath
+   '/trace-toc/run[@number="1"]/data/table[@schema="hitches"]'` lists each hitch
+   (start, duration, cause); the hitch ratio is their total over the scrolling
+   time, in ms per s (Apple: under 5 good, over 10 bad).
 
 ## Deep links
 
