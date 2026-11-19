@@ -3,8 +3,13 @@ package eg.bahr.feature.booking.presentation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -12,15 +17,18 @@ import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.designsystem.theme.BahrLocale
+import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
 import eg.bahr.feature.booking.data.FakeBookingRepository
 import eg.bahr.feature.booking.di.CheckoutConfig
+import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.navigation.HoldRoute
 import eg.bahr.feature.booking.presentation.components.METHOD_CARD_TAG
@@ -71,6 +79,9 @@ class CheckoutScreenshotTest {
     /** What the server says the booking is now. */
     private var status = "HELD"
 
+    /** The server's `paymentAttemptsLeft`; none (an older server) unless a shot sets it. */
+    private var attemptsLeft: Int? = null
+
     @Before
     fun setUp() {
         compose.mainClock.autoAdvance = false
@@ -108,6 +119,26 @@ class CheckoutScreenshotTest {
 
     @Test fun tooLateEnglish() = snapTooLate(AppLanguage.ENGLISH)
 
+    @Test fun changeMethodArabic() = snapChangeMethod(AppLanguage.ARABIC)
+
+    @Test fun changeMethodEnglish() = snapChangeMethod(AppLanguage.ENGLISH)
+
+    @Test fun changeMethodTooLateArabic() = snapChangeMethodTooLate(AppLanguage.ARABIC)
+
+    @Test fun changeMethodTooLateEnglish() = snapChangeMethodTooLate(AppLanguage.ENGLISH)
+
+    @Test fun attemptsExhaustedArabic() = snapAttemptsExhausted(AppLanguage.ARABIC)
+
+    @Test fun attemptsExhaustedEnglish() = snapAttemptsExhausted(AppLanguage.ENGLISH)
+
+    @Test fun changeMethodLastArabic() = snapChangeMethodLast(AppLanguage.ARABIC)
+
+    @Test fun changeMethodLastEnglish() = snapChangeMethodLast(AppLanguage.ENGLISH)
+
+    @Test fun awaitingWalletArabic() = snapAwaitingWallet(AppLanguage.ARABIC)
+
+    @Test fun awaitingWalletEnglish() = snapAwaitingWallet(AppLanguage.ENGLISH)
+
     private fun snapVodafoneCash(language: AppLanguage) {
         show(language, viewModel(language))
         capture("checkout_vf", language)
@@ -126,6 +157,15 @@ class CheckoutScreenshotTest {
         status = "PAYMENT_PENDING"
         compose.runOnUiThread { vm.pay() }
         capture("checkout_awaiting", language)
+    }
+
+    /** Vodafone Cash asked on the phone: no page to open, so the bar is "Pay another way" alone. */
+    private fun snapAwaitingWallet(language: AppLanguage) {
+        val vm = viewModel(language, payment = AppResult.Success(BookingFixtures.paymentStarted(walletPending = true)))
+        show(language, vm)
+        status = "PAYMENT_PENDING"
+        compose.runOnUiThread { vm.pay() }
+        capture("checkout_awaiting_wallet", language)
     }
 
     /** The provider refused to start it: the form stays, saying why. */
@@ -168,6 +208,77 @@ class CheckoutScreenshotTest {
     }
 
     /**
+     * "Pay another way?" (abandonPayment, 2026-11-19) over the page waiting on the hosted checkout. The sheet's own window
+     * does not reach Robolectric's capture: the shot draws its inside over the dimmed page, as the leave sheet's does.
+     */
+    private fun snapChangeMethod(language: AppLanguage) {
+        val vm = viewModel(language)
+        show(language, vm)
+        status = "PAYMENT_PENDING"
+        compose.runOnUiThread { vm.pay() }
+        compose.waitForIdle()
+        compose.runOnUiThread { vm.requestChangeMethod() }
+        compose.waitForIdle()
+        val state = vm.uiState.value
+        compose.runOnUiThread { vm.dismissChangeMethod() }
+        sheetShot.value = { ChangeMethodSheetContent(state) }
+        capture("checkout_change_method", language)
+    }
+
+    /**
+     * "Pay another way?" on the hold's last attempt (`paymentAttemptsLeft` 0 while it waits): it only stops the waiting;
+     * the seats are then released and held again to pay.
+     */
+    private fun snapChangeMethodLast(language: AppLanguage) {
+        val vm = viewModel(language)
+        show(language, vm)
+        // The hold's fifth payment: started, it leaves none.
+        status = "PAYMENT_PENDING"
+        attemptsLeft = 0
+        compose.runOnUiThread { vm.pay() }
+        compose.waitForIdle()
+        compose.runOnUiThread { vm.onCheckoutClosed() }
+        compose.waitForIdle()
+        compose.runOnUiThread { vm.requestChangeMethod() }
+        compose.waitForIdle()
+        val state = vm.uiState.value
+        check(state.attemptsExhausted && state.isChangeMethodConfirmVisible)
+        compose.runOnUiThread { vm.dismissChangeMethod() }
+        sheetShot.value = { ChangeMethodSheetContent(state) }
+        capture("checkout_change_method_last", language)
+    }
+
+    /** The server refused to give the payment up (`HOLD_EXPIRED`): still waiting, "too late to pay another way". */
+    private fun snapChangeMethodTooLate(language: AppLanguage) {
+        val tooLate = AppError.Api(code = ApiErrorCodes.HOLD_EXPIRED, message = null, httpStatus = 410)
+        val vm = viewModel(language, abandon = AppResult.Failure(tooLate))
+        show(language, vm)
+        status = "PAYMENT_PENDING"
+        compose.runOnUiThread { vm.pay() }
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            vm.requestChangeMethod()
+            vm.confirmChangeMethod()
+        }
+        capture("checkout_change_method_too_late", language)
+    }
+
+    /** The hold has started its five payments (`PAYMENT_ATTEMPTS_EXHAUSTED`): said, the form off, "hold again" offered. */
+    private fun snapAttemptsExhausted(language: AppLanguage) {
+        val exhausted =
+            AppError.Api(
+                code = ApiErrorCodes.CONFLICT,
+                message = null,
+                httpStatus = 409,
+                reason = ApiErrorReasons.PAYMENT_ATTEMPTS_EXHAUSTED,
+            )
+        val vm = viewModel(language, payment = AppResult.Failure(exhausted))
+        show(language, vm)
+        compose.runOnUiThread { vm.pay() }
+        capture("checkout_attempts_exhausted", language)
+    }
+
+    /**
      * A server that takes test cash (MV-M4): its row last, with the "Test" badge, picked; the fields are the full name and
      * a mobile number, and the pay button says the total.
      */
@@ -183,6 +294,7 @@ class CheckoutScreenshotTest {
         payment: AppResult<PaymentStartedDto> = AppResult.Success(BookingFixtures.paymentStarted()),
         route: HoldRoute = hold,
         paymentMethods: List<String>? = null,
+        abandon: AppResult<BookingDto>? = null,
     ): HoldViewModel {
         val arabic = language == AppLanguage.ARABIC
         val repository =
@@ -197,11 +309,13 @@ class CheckoutScreenshotTest {
                             city = if (arabic) "القاهرة" else "Cairo",
                             placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
                             paymentMethods = paymentMethods,
+                            paymentAttemptsLeft = attemptsLeft,
                         ),
                     )
                 },
                 startPayment = { _, _ -> payment },
             ).apply {
+                abandon?.let { answer -> abandonPayment = { answer } }
                 session.value =
                     SessionState.SignedIn(
                         accountName = if (arabic) "ندى حسن" else "Nada Hassan",
@@ -211,6 +325,9 @@ class CheckoutScreenshotTest {
             }
         return HoldViewModel(route, repository, FakeActiveHoldStore(), clock, checkout = CheckoutConfig("eg.bahr.app://checkout"))
     }
+
+    /** A sheet's inside drawn over the page, for the shots ([snapChangeMethod]). */
+    private val sheetShot = mutableStateOf<(@Composable () -> Unit)?>(null)
 
     private fun show(
         language: AppLanguage,
@@ -223,6 +340,16 @@ class CheckoutScreenshotTest {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                         // The hosted checkout never opens in a test: the browser hands straight back.
                         HoldScreen(hold = route, onEnded = {}, viewModel = viewModel, browser = { _, _ -> })
+                        sheetShot.value?.let { sheet ->
+                            Box(Modifier.fillMaxSize().background(BahrTheme.colors.scrim), contentAlignment = Alignment.BottomCenter) {
+                                Box(
+                                    Modifier
+                                        .clip(BahrTheme.shapes.sheet)
+                                        .background(MaterialTheme.colorScheme.surface)
+                                        .padding(top = BahrSpacing.xl),
+                                ) { sheet() }
+                            }
+                        }
                     }
                 }
             }

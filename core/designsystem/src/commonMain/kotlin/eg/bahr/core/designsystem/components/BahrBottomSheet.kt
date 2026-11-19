@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -233,16 +232,8 @@ private fun SheetCancel(
     action: BahrBottomSheet.Action,
     modifier: Modifier,
 ) {
-    OutlinedButton(
-        onClick = action.onClick,
-        enabled = action.enabled,
-        shape = BahrTheme.shapes.full,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .heightIn(min = BahrSize.touchTarget)
-                .then(action.testTag?.let { Modifier.testTag(it) } ?: Modifier),
-    ) {
-        Text(action.text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-    }
+    BahrSecondaryButton(
+        modifier = modifier,
+        props = BahrSecondaryButton.Props(text = action.text, onClick = action.onClick, enabled = action.enabled, testTag = action.testTag),
+    )
 }

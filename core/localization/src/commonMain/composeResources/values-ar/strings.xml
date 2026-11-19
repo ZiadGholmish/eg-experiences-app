@@ -400,13 +400,23 @@
     <string name="booking_pay_awaiting_wallet">شوف موبايلك ووافق على طلب فودافون كاش. هنأكدلك هنا أول ما يتم.</string>
     <string name="booking_pay_confirming">بنأكد الدفع…</string>
     <string name="booking_pay_late">وقت المقاعد خلص قبل ما الدفع يتأكد. لو الفلوس وصلت هنأكد حجزك، ولو المقاعد راحت هترجعلك لوحدها.</string>
-    <string name="booking_pay_reopen">افتح صفحة الدفع</string>
     <string name="booking_pay_waiting_cta">مستنيين الدفع</string>
     <string name="booking_pay_too_late">مفيش وقت كفاية تدفع للمقاعد دي.</string>
     <string name="booking_leave_paying_title">هتخرج واحنا بنأكد الدفع؟</string>
     <string name="booking_leave_paying_body">الدفع هيكمل. أول ما يتأكد هتلاقي الحجز في رحلاتي.</string>
     <string name="booking_leave_paying_confirm">اخرج</string>
     <string name="booking_leave_paying_stay">خليني هنا</string>
+    <string name="booking_pay_change_method">ادفع بطريقة تانية</string>
+    <string name="booking_pay_change_title">تدفع بطريقة تانية؟</string>
+    <string name="booking_pay_change_body">هنبطّل نستنى الدفع ده وتقدر تختار طريقة دفع تانية. لو الدفع ده تم برضه، مش هتتحاسب مرتين: الدفع التاني بيرجعلك أوتوماتيك.</string>
+    <string name="booking_pay_change_confirm">اختار طريقة تانية</string>
+    <string name="booking_pay_change_stay">خليني مستني</string>
+    <string name="booking_pay_change_too_late">الوقت مبقاش يكفي تغيّر طريقة الدفع.</string>
+    <string name="booking_pay_change_last_title">تبطّل تستنى الدفع ده؟</string>
+    <string name="booking_pay_change_last_body">هنبطّل نستنى الدفع ده. المقاعد دي مش هتقبل دفع تاني، فعشان تدفع هتحتاج تسيبها وتحجزها تاني. لو الدفع ده تم برضه، هيأكد حجزك طول ما المقاعد محجوزة، ولو اتسابت هيرجعلك أوتوماتيك.</string>
+    <string name="booking_pay_change_last_confirm">وقّف الانتظار</string>
+    <string name="booking_pay_attempts_exhausted">المقاعد دي مش هتقبل محاولة دفع تانية. سيبها واحجزها تاني عشان تدفع.</string>
+    <string name="booking_pay_hold_again">سيب المقاعد واحجز تاني</string>
 
     <!-- الخريطة (M4-M2). -->
     <string name="map_open">خريطة</string>

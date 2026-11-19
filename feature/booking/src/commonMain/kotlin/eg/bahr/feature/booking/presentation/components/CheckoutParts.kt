@@ -49,6 +49,7 @@ import eg.bahr.core.localization.generated.resources.booking_method_test_badge
 import eg.bahr.core.localization.generated.resources.booking_method_test_note
 import eg.bahr.core.localization.generated.resources.booking_method_vf
 import eg.bahr.core.localization.generated.resources.booking_method_vf_note
+import eg.bahr.core.localization.generated.resources.booking_pay_attempts_exhausted
 import eg.bahr.core.localization.generated.resources.booking_pay_too_late
 import eg.bahr.core.localization.generated.resources.booking_pay_with
 import eg.bahr.core.localization.generated.resources.booking_payer_card_name
@@ -266,9 +267,12 @@ internal fun PayerFields(
 internal fun PaymentProblem(
     error: AppError?,
     declined: Boolean,
+    attemptsExhausted: Boolean = false,
 ) {
     val text =
         when {
+            // Known from the refusal or from a HELD read without methods: said the same way either way.
+            attemptsExhausted -> stringResource(Res.string.booking_pay_attempts_exhausted)
             error is AppError.Api && error.code == ApiErrorCodes.HOLD_EXPIRED -> stringResource(Res.string.booking_pay_too_late)
             error != null -> error.localizedMessage()
             declined -> stringResource(Res.string.error_payment_declined)

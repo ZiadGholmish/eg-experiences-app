@@ -30,6 +30,7 @@ import eg.bahr.core.designsystem.components.BahrBottomSheet
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
 import eg.bahr.core.designsystem.components.BahrCard
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
+import eg.bahr.core.designsystem.components.BahrSecondaryButton
 import eg.bahr.core.designsystem.components.BahrSkeletonLine
 import eg.bahr.core.designsystem.components.HoldCountdown
 import eg.bahr.core.designsystem.components.StickyActionBar
@@ -60,11 +61,20 @@ import eg.bahr.core.localization.generated.resources.booking_leave_title
 import eg.bahr.core.localization.generated.resources.booking_party_count
 import eg.bahr.core.localization.generated.resources.booking_pay_awaiting_checkout
 import eg.bahr.core.localization.generated.resources.booking_pay_awaiting_wallet
+import eg.bahr.core.localization.generated.resources.booking_pay_change_body
+import eg.bahr.core.localization.generated.resources.booking_pay_change_confirm
+import eg.bahr.core.localization.generated.resources.booking_pay_change_last_body
+import eg.bahr.core.localization.generated.resources.booking_pay_change_last_confirm
+import eg.bahr.core.localization.generated.resources.booking_pay_change_last_title
+import eg.bahr.core.localization.generated.resources.booking_pay_change_method
+import eg.bahr.core.localization.generated.resources.booking_pay_change_stay
+import eg.bahr.core.localization.generated.resources.booking_pay_change_title
+import eg.bahr.core.localization.generated.resources.booking_pay_change_too_late
 import eg.bahr.core.localization.generated.resources.booking_pay_confirming
 import eg.bahr.core.localization.generated.resources.booking_pay_cta
 import eg.bahr.core.localization.generated.resources.booking_pay_foot
+import eg.bahr.core.localization.generated.resources.booking_pay_hold_again
 import eg.bahr.core.localization.generated.resources.booking_pay_late
-import eg.bahr.core.localization.generated.resources.booking_pay_reopen
 import eg.bahr.core.localization.generated.resources.booking_pay_step_title
 import eg.bahr.core.localization.generated.resources.booking_pay_test_cta
 import eg.bahr.core.localization.generated.resources.booking_pay_vf_cta
@@ -72,6 +82,7 @@ import eg.bahr.core.localization.generated.resources.booking_pay_waiting_cta
 import eg.bahr.core.localization.generated.resources.booking_summary_party
 import eg.bahr.core.localization.generated.resources.booking_total
 import eg.bahr.core.localization.generated.resources.format_pair
+import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.laterReturnDate
 import eg.bahr.feature.booking.navigation.HoldRoute
@@ -190,17 +201,20 @@ internal fun HoldScreen(
             // The form until a payment is under way; then the progress line above says what happens.
             if (!state.payment.isUnderWay) {
                 val editable = state.payment == PaymentStep.Choosing && !state.phase.isEnded
-                PaymentProblem(error = state.paymentError, declined = state.declined)
-                PaymentMethods(methods = state.methods, selected = state.method, enabled = editable, onSelect = viewModel::selectMethod)
-                PayerFields(
-                    method = state.method,
-                    payer = state.payer,
-                    showErrors = state.showPayerErrors,
-                    enabled = editable,
-                    onNameChange = viewModel::onPayerNameChange,
-                    onPhoneChange = viewModel::onPayerPhoneChange,
-                    onDone = viewModel::pay,
-                )
+                PaymentProblem(error = state.paymentError, declined = state.declined, attemptsExhausted = state.attemptsExhausted)
+                // No picker once this hold takes no more payment attempts: only the pay bar's "hold again" goes on.
+                if (!state.attemptsExhausted) {
+                    PaymentMethods(methods = state.methods, selected = state.method, enabled = editable, onSelect = viewModel::selectMethod)
+                    PayerFields(
+                        method = state.method,
+                        payer = state.payer,
+                        showErrors = state.showPayerErrors,
+                        enabled = editable,
+                        onNameChange = viewModel::onPayerNameChange,
+                        onPhoneChange = viewModel::onPayerPhoneChange,
+                        onDone = viewModel::pay,
+                    )
+                }
             }
         }
         PayBar(
@@ -211,6 +225,9 @@ internal fun HoldScreen(
             testCash = state.method == PaymentMethod.TestCash,
             onPay = viewModel::pay,
             onReopen = viewModel::reopenCheckout,
+            onHoldAgain = viewModel::releaseAndHoldAgain,
+            changeMethod = changeMethodOffer(state),
+            onChangeMethod = viewModel::requestChangeMethod,
         )
     }
 
@@ -221,6 +238,15 @@ internal fun HoldScreen(
             onReminderPromptDone()
             viewModel.onReminderPromptDone()
         }
+    }
+
+    // Shown while it may still be acted on: a read that moves on (paid, declined, too late) takes it away.
+    if (state.isChangeMethodConfirmVisible && (state.canChangeMethod || state.isChangingMethod)) {
+        ChangeMethodSheet(
+            state = state,
+            onConfirm = viewModel::confirmChangeMethod,
+            onDismiss = viewModel::dismissChangeMethod,
+        )
     }
 
     if (state.isLeaveConfirmVisible) {
@@ -360,25 +386,66 @@ internal enum class PayBarLook {
     /** The same, off: the countdown is at zero, or the screen is leaving. */
     Off,
 
-    /** A payment page was opened and may be opened again. */
+    /**
+     * The card checkout waits: "Pay 900 EGP" opens its page again (closed before paying, or never finished), with
+     * "Pay another way" under it.
+     */
     Reopen,
+
+    /** A payment waits with no page to open (Vodafone Cash on the phone, or found on a read): "Pay another way" only. */
+    ChangeOnly,
 
     /** Nothing to do but wait for the provider's answer. */
     Waiting,
+
+    /** This hold takes no more payment attempts (`PAYMENT_ATTEMPTS_EXHAUSTED`): release the seats and hold again. */
+    HoldAgain,
+
+    /** The same, spinning: the release is on its way. */
+    Releasing,
 }
 
 internal fun payBarLook(state: HoldUiState): PayBarLook =
     when (state.payment) {
-        PaymentStep.Choosing -> if (state.canPay) PayBarLook.Pay else PayBarLook.Off
+        PaymentStep.Choosing ->
+            when {
+                state.attemptsExhausted && state.isReleasing -> PayBarLook.Releasing
+                state.attemptsExhausted && !state.phase.isEnded -> PayBarLook.HoldAgain
+                state.canPay -> PayBarLook.Pay
+                else -> PayBarLook.Off
+            }
         PaymentStep.Starting -> PayBarLook.Starting
-        PaymentStep.AwaitingCheckout -> if (state.checkoutUrl != null) PayBarLook.Reopen else PayBarLook.Waiting
-        PaymentStep.AwaitingWallet, PaymentStep.Confirming, PaymentStep.Late -> PayBarLook.Waiting
+        PaymentStep.AwaitingCheckout -> if (state.checkoutUrl != null) PayBarLook.Reopen else PayBarLook.ChangeOnly
+        PaymentStep.AwaitingWallet, PaymentStep.Confirming -> PayBarLook.ChangeOnly
+        PaymentStep.Late -> PayBarLook.Waiting
+    }
+
+/** What the pay bar says about paying another way while a payment waits. */
+internal enum class ChangeMethodOffer {
+    /** Nothing: no payment waits, or the screen is leaving. */
+    None,
+
+    /** The full-width secondary "Pay another way" (opens its sheet; at the cap, the "stop waiting" one). */
+    Offered,
+
+    /** The server refuses it now (it said so, or its last minute): the line saying so instead. */
+    TooLate,
+}
+
+internal fun changeMethodOffer(state: HoldUiState): ChangeMethodOffer =
+    when {
+        !state.payment.canChangeMethod -> ChangeMethodOffer.None
+        state.isChangeMethodTooLate -> ChangeMethodOffer.TooLate
+        state.canChangeMethod -> ChangeMethodOffer.Offered
+        else -> ChangeMethodOffer.None
     }
 
 /**
  * The sticky pay button with `lock` (HANDOFF screen 5): "Pay 900 EGP" for card, "Send request to 010…" for Vodafone
- * Cash once its number is valid ([phone], left to right inside Arabic), then the footnote. While a payment is under
- * way it reopens the payment page, or waits.
+ * Cash once its number is valid ([phone], left to right inside Arabic), then the footnote. While a payment waits
+ * (user feedback 2026-11-19: switching must be plain to see, and reopening the card page must read as paying), the card
+ * checkout keeps "Pay 900 EGP" (it opens the page again) with the secondary "Pay another way" under it; with no page to
+ * open only "Pay another way" shows ([changeMethod]). Late, it waits.
  */
 @Composable
 private fun PayBar(
@@ -389,12 +456,17 @@ private fun PayBar(
     onPay: () -> Unit,
     onReopen: () -> Unit,
     testCash: Boolean = false,
+    onHoldAgain: () -> Unit = {},
+    changeMethod: ChangeMethodOffer = ChangeMethodOffer.None,
+    onChangeMethod: () -> Unit = {},
 ) {
     val total = BahrFormat.money(totalAmount, totalCurrency, BahrTheme.locale.isArabic)
     val text =
         when (look) {
-            PayBarLook.Reopen -> stringResource(Res.string.booking_pay_reopen)
+            // Opening the page again is paying (user feedback 2026-11-19): the total, whatever method's page it is.
+            PayBarLook.Reopen -> stringResource(Res.string.booking_pay_cta, total)
             PayBarLook.Waiting -> stringResource(Res.string.booking_pay_waiting_cta)
+            PayBarLook.HoldAgain, PayBarLook.Releasing -> stringResource(Res.string.booking_pay_hold_again)
             else ->
                 when {
                     // Test cash takes no money (MV-M4 review #4): "Pay 900 EGP" would say otherwise.
@@ -405,26 +477,73 @@ private fun PayBar(
         }
     StickyActionBar {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
-            BahrPrimaryButton(
-                text = text,
-                onClick = if (look == PayBarLook.Reopen) onReopen else onPay,
-                enabled = look == PayBarLook.Pay || look == PayBarLook.Reopen,
-                loading = look == PayBarLook.Starting || look == PayBarLook.Waiting,
-                leadingIcon = BahrIcons.Lock.outlined(),
-                modifier = Modifier.fillMaxWidth().testTag(PAY_BUTTON_TAG),
-            )
-            Text(
-                text = stringResource(Res.string.booking_pay_foot),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            // With no page to open, nothing to pay here: the bar is "Pay another way" alone.
+            if (look != PayBarLook.ChangeOnly) {
+                PrimaryAction(look = look, text = text, onPay = onPay, onReopen = onReopen, onHoldAgain = onHoldAgain)
+            }
+            when (changeMethod) {
+                ChangeMethodOffer.Offered ->
+                    BahrSecondaryButton(
+                        props =
+                            BahrSecondaryButton.Props(
+                                text = stringResource(Res.string.booking_pay_change_method),
+                                onClick = onChangeMethod,
+                                testTag = CHANGE_METHOD_TAG,
+                            ),
+                    )
+                ChangeMethodOffer.TooLate ->
+                    Text(
+                        text = stringResource(Res.string.booking_pay_change_too_late),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier =
+                            Modifier
+                                .semantics { liveRegion = LiveRegionMode.Polite }
+                                .testTag(CHANGE_METHOD_TOO_LATE_TAG),
+                    )
+                ChangeMethodOffer.None -> Unit
+            }
+            // About the reference a payment brings; nothing to do with releasing the seats.
+            if (look != PayBarLook.HoldAgain && look != PayBarLook.Releasing) {
+                Text(
+                    text = stringResource(Res.string.booking_pay_foot),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
+/** The bar's coral button: pay, pay on the page again, hold again, or its spinning/off forms. */
+@Composable
+private fun PrimaryAction(
+    look: PayBarLook,
+    text: String,
+    onPay: () -> Unit,
+    onReopen: () -> Unit,
+    onHoldAgain: () -> Unit,
+) {
+    BahrPrimaryButton(
+        text = text,
+        onClick =
+            when (look) {
+                PayBarLook.Reopen -> onReopen
+                PayBarLook.HoldAgain -> onHoldAgain
+                else -> onPay
+            },
+        enabled = look == PayBarLook.Pay || look == PayBarLook.Reopen || look == PayBarLook.HoldAgain,
+        loading = look == PayBarLook.Starting || look == PayBarLook.Waiting || look == PayBarLook.Releasing,
+        // The lock is for paying; holding again pays nothing yet.
+        leadingIcon = BahrIcons.Lock.outlined().takeUnless { look == PayBarLook.HoldAgain || look == PayBarLook.Releasing },
+        modifier = Modifier.fillMaxWidth().testTag(PAY_BUTTON_TAG),
+    )
+}
+
 /**
  * What happens while a payment is under way, under the countdown: finish on the payment page, approve on the phone,
- * we're confirming, or the time ran out before it was confirmed. Announced as it changes.
+ * we're confirming, or the time ran out before it was confirmed. Announced as it changes. "Pay another way" is the pay
+ * bar's (user feedback 2026-11-19: it must be plain to see), not this card's.
  */
 @Composable
 private fun PaymentProgress(payment: PaymentStep) {
@@ -449,6 +568,84 @@ private fun PaymentProgress(payment: PaymentStep) {
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag(PAYMENT_PROGRESS_TAG),
     )
+}
+
+/**
+ * "Pay another way?" (2026-11-19), a bottom sheet like every confirmation here: the payment under way is given up and
+ * the methods come back. It says the one thing that worries people here: if the first payment still goes through they
+ * are not charged twice, the second is refunded automatically. Giving up is the sheet's step (coral); keeping on
+ * waiting is the way out, last. Stays up while the request is out, so a failure is said in it.
+ */
+@Composable
+private fun ChangeMethodSheet(
+    state: HoldUiState,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BahrBottomSheet(props = changeMethodProps(state, onConfirm, onDismiss)) { ChangeMethodBody(state) }
+}
+
+/** The change-method sheet's inside, for the screenshot tests (a sheet is a second window they cannot draw). */
+@Composable
+internal fun ChangeMethodSheetContent(state: HoldUiState) {
+    BahrBottomSheetContent(changeMethodProps(state, {}, {})) { ChangeMethodBody(state) }
+}
+
+@Composable
+private fun changeMethodProps(
+    state: HoldUiState,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+): BahrBottomSheet.Props =
+    BahrBottomSheet.Props(
+        title =
+            stringResource(if (state.attemptsExhausted) Res.string.booking_pay_change_last_title else Res.string.booking_pay_change_title),
+        onDismiss = onDismiss,
+        dismissible = !state.isChangingMethod,
+        actions =
+            listOf(
+                BahrBottomSheet.Action(
+                    // On the hold's last attempt nothing else can be picked after it: it only stops the waiting.
+                    text =
+                        stringResource(
+                            if (state.attemptsExhausted) {
+                                Res.string.booking_pay_change_last_confirm
+                            } else {
+                                Res.string.booking_pay_change_confirm
+                            },
+                        ),
+                    style = BahrBottomSheet.Action.Style.Primary,
+                    onClick = onConfirm,
+                    loading = state.isChangingMethod,
+                    testTag = CHANGE_METHOD_CONFIRM_TAG,
+                ),
+            ),
+        cancel =
+            BahrBottomSheet.Action(
+                text = stringResource(Res.string.booking_pay_change_stay),
+                onClick = onDismiss,
+                enabled = !state.isChangingMethod,
+                testTag = CHANGE_METHOD_STAY_TAG,
+            ),
+    )
+
+@Composable
+private fun ChangeMethodBody(state: HoldUiState) {
+    Text(
+        // The last attempt: no other method follows, the seats must be released and held again, and a late completion
+        // counts only while they are held (abandonPayment gives up the grace at the cap).
+        stringResource(if (state.attemptsExhausted) Res.string.booking_pay_change_last_body else Res.string.booking_pay_change_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    state.changeMethodError?.let {
+        Text(
+            it.localizedMessage(),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
 }
 
 /**
@@ -561,6 +758,12 @@ internal const val LEAVE_STAY_TAG = "hold_leave_stay"
 /** The pay button and the payment's progress line, for tests. */
 internal const val PAY_BUTTON_TAG = "hold_pay"
 internal const val PAYMENT_PROGRESS_TAG = "hold_payment_progress"
+
+/** "Pay another way", its sheet's buttons and the "too late for that" line, for tests. */
+internal const val CHANGE_METHOD_TAG = "hold_change_method"
+internal const val CHANGE_METHOD_CONFIRM_TAG = "hold_change_method_confirm"
+internal const val CHANGE_METHOD_STAY_TAG = "hold_change_method_stay"
+internal const val CHANGE_METHOD_TOO_LATE_TAG = "hold_change_method_too_late"
 
 /** The scrolling content, for tests. */
 internal const val HOLD_CONTENT_TAG = "hold_content"

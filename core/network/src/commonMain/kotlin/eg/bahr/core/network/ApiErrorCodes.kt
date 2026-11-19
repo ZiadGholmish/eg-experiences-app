@@ -70,6 +70,12 @@ object ApiErrorReasons {
      */
     const val INSTALL_SECRET_INVALID = "INSTALL_SECRET_INVALID"
 
+    /**
+     * CONFLICT on `startPayment` (since 2026-11-19): this hold has started its five payments (declined and abandoned
+     * ones count). The booking stays HELD; the only way on is to release it and hold again.
+     */
+    const val PAYMENT_ATTEMPTS_EXHAUSTED = "PAYMENT_ATTEMPTS_EXHAUSTED"
+
     /** FORBIDDEN (since M5-B0): the signed-in host is suspended; every host route refuses until staff reinstate them. */
     const val HOST_SUSPENDED = "HOST_SUSPENDED"
 

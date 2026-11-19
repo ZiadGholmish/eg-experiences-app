@@ -39,6 +39,7 @@ internal class FakeBookingRepository(
     var releaseHold: suspend (ref: String, phone: String) -> AppResult<Unit> = { _, _ -> unset() },
     var bookingByRef: suspend (ref: String) -> AppResult<BookingDto> = { unset() },
     var startPayment: suspend (ref: String, request: StartPaymentRequest) -> AppResult<PaymentStartedDto> = { _, _ -> unset() },
+    var abandonPayment: suspend (ref: String) -> AppResult<BookingDto> = { unset() },
     /** The boarding code (M5-M4): the contract's example by default, so a confirmed ticket draws its QR. */
     var ticket: suspend (ref: String) -> AppResult<TicketCodeDto> = { AppResult.Success(BookingFixtures.ticketCode()) },
     /** The code kept on the phone: none by default. */
@@ -120,6 +121,14 @@ internal class FakeBookingRepository(
     ): AppResult<PaymentStartedDto> {
         payments += ref to request
         return startPayment.invoke(ref, request)
+    }
+
+    /** Every payment given up (`abandonPayment`), by reference, in order. */
+    val abandons = mutableListOf<String>()
+
+    override suspend fun abandonPayment(ref: String): AppResult<BookingDto> {
+        abandons += ref
+        return abandonPayment.invoke(ref)
     }
 
     val holdRequests = mutableListOf<PlaceHoldRequest>()
@@ -241,6 +250,7 @@ internal object BookingFixtures {
         hostPaid: Boolean? = null,
         canReview: Boolean? = null,
         review: BookingReviewDto? = null,
+        paymentAttemptsLeft: Int? = null,
     ) = BookingDto(
         ref = "BRL-7K4M2X9P",
         status = status,
@@ -280,6 +290,8 @@ internal object BookingFixtures {
             ).takeIf { status == "CONFIRMED" && dateCalledOff != true },
         canReview = canReview,
         review = review,
+        // As the server (2026-11-19): only while HELD or PAYMENT_PENDING.
+        paymentAttemptsLeft = paymentAttemptsLeft.takeIf { status == "HELD" || status == "PAYMENT_PENDING" },
     )
 
     /** openapi `getBookingTicket`'s 200 example (M5-B6): a 147-character signed code. */

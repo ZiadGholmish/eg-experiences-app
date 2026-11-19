@@ -154,6 +154,12 @@ internal data class BookingDto(
     val method: String? = null,
     /** Since MV-B2, only while HELD: as [HeldSeatsDto.paymentMethods], for a hold reopened or read again. */
     val paymentMethods: List<String>? = null,
+    /**
+     * Since 2026-11-19, while HELD or PAYMENT_PENDING: how many more payments this hold may start (the server's cap is 5,
+     * declined and abandoned ones included). 0: none, only releasing the seats and holding again goes on. Absent (an
+     * older server, or another status): no cap known.
+     */
+    val paymentAttemptsLeft: Int? = null,
     /** Since M6-B3: the date itself was called off, whatever [status] says; the ticket says so rather than "cancelled". */
     val dateCalledOff: Boolean? = null,
     /**

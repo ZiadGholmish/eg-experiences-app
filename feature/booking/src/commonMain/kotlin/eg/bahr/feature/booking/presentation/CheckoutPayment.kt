@@ -64,6 +64,13 @@ internal enum class PaymentStep {
 
     /** A payment is under way: the seats cannot simply be released any more (`releaseHold` answers CONFLICT). */
     val isUnderWay: Boolean get() = this == AwaitingCheckout || this == AwaitingWallet || this == Confirming || this == Late
+
+    /**
+     * The payment under way may be given up for another method (`abandonPayment`, 2026-11-19), the whole time it waits,
+     * not only after a failure: a wallet request ignored on the phone or a checkout closed never reports back. Not once
+     * [Late]: the deadline has passed, the server refuses (HOLD_EXPIRED) and no new payment could start anyway.
+     */
+    val canChangeMethod: Boolean get() = this == AwaitingCheckout || this == AwaitingWallet || this == Confirming
 }
 
 /**

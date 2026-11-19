@@ -137,6 +137,17 @@ internal class BookingApiService(
             client.post("bookings/$ref/payments") { setBody(request) }
         }
 
+    /**
+     * `abandonPayment` (2026-11-19): give up the payment under way to pay another way (PAYMENT_PENDING back to HELD).
+     * Needs the customer's token, which the client adds; no body and no `Idempotency-Key` (idempotent by result: an
+     * already-HELD booking answers 200 too). Answers the booking as [heldBooking] reads it, with its `paymentMethods` and
+     * unchanged `holdExpiresAt`. CONFLICT when it is already paid; HOLD_EXPIRED when under a minute is left or it lapsed.
+     */
+    suspend fun abandonPayment(ref: String): AppResult<BookingDto> =
+        callApi {
+            client.post("bookings/$ref/payments/abandon")
+        }
+
     /** `getMe` (MP-M5): the signed-in account's name and phone, which "Your details" starts with. Read only. */
     suspend fun me(): AppResult<AccountContactDto> = callApi { client.get("me") }
 

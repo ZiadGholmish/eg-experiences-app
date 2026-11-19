@@ -8,6 +8,7 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.apiHttpClient
 import eg.bahr.core.network.auth.AuthSession
@@ -294,6 +295,60 @@ class BookingApiServiceTest {
         }
 
     @Test
+    fun `gives the payment up - a POST with no body and no Idempotency-Key - and decodes the booking HELD again`() =
+        runTest {
+            val result = service(BOOKING_HELD_WITH_METHODS).abandonPayment("BRL-Y4GHX1PW")
+
+            val sent = requests.single()
+            assertEquals(HttpMethod.Post, sent.method)
+            assertEquals("/api/v1/bookings/BRL-Y4GHX1PW/payments/abandon", sent.url.encodedPath)
+            assertNull(sent.url.encodedQuery.takeIf { it.isNotEmpty() }, "no phone: the token proves ownership")
+            assertNull(sent.headers["Idempotency-Key"])
+            assertIs<OutgoingContent.NoContent>(sent.body)
+            assertEquals("ar", sent.headers[HttpHeaders.AcceptLanguage])
+            val booking = (result as AppResult.Success).data
+            assertEquals("HELD", booking.status)
+            assertEquals("2026-10-09T23:20:40.39219+03:00", booking.holdExpiresAt)
+            assertEquals("2026-10-09T23:05:40.453816+03:00", booking.serverNow)
+            assertEquals(listOf("card", "vodafone_cash"), booking.paymentMethods)
+            assertEquals(3, booking.paymentAttemptsLeft)
+        }
+
+    @Test
+    fun `a payment that cannot be given up any more is the contract's code`() =
+        runTest {
+            val tooLate = (service(HOLD_EXPIRED, HttpStatusCode.Gone).abandonPayment("BRL-Y4GHX1PW") as AppResult.Failure).error
+            assertIs<AppError.Api>(tooLate)
+            assertEquals(ApiErrorCodes.HOLD_EXPIRED, tooLate.code)
+            assertEquals(410, tooLate.httpStatus)
+
+            val paid = (service(CONFLICT, HttpStatusCode.Conflict).abandonPayment("BRL-Y4GHX1PW") as AppResult.Failure).error
+            assertIs<AppError.Api>(paid)
+            assertEquals(ApiErrorCodes.CONFLICT, paid.code)
+        }
+
+    @Test
+    fun `a hold out of payment attempts is CONFLICT with its reason - and a rate limit is RATE_LIMITED`() =
+        runTest {
+            val request = StartPaymentRequest(method = "card", payer = PayerRequest(name = "Nada Hassan", phone = "01000000402"))
+            val capped =
+                (
+                    service(
+                        ATTEMPTS_EXHAUSTED,
+                        HttpStatusCode.Conflict,
+                    ).startPayment("BRL-7K4M2X9P", request) as AppResult.Failure
+                ).error
+            assertIs<AppError.Api>(capped)
+            assertEquals(ApiErrorCodes.CONFLICT, capped.code)
+            assertEquals(ApiErrorReasons.PAYMENT_ATTEMPTS_EXHAUSTED, capped.reason)
+
+            val limited = (service(RATE_LIMITED, HttpStatusCode.TooManyRequests).abandonPayment("BRL-7K4M2X9P") as AppResult.Failure).error
+            assertIs<AppError.Api>(limited)
+            assertEquals(ApiErrorCodes.RATE_LIMITED, limited.code)
+            assertEquals(429, limited.httpStatus)
+        }
+
+    @Test
     fun `a declined start is a failure carrying the contract's code`() =
         runTest {
             val request = StartPaymentRequest(method = "vodafone_cash", payer = PayerRequest(name = "Nada Hassan", phone = "01000000402"))
@@ -461,6 +516,32 @@ class BookingApiServiceTest {
                     "\"seatsRemaining\":10}",
                     "\"seatsRemaining\":10,\"paymentMethods\":[\"card\",\"vodafone_cash\",\"test_cash\"]}",
                 )
+
+        /** [BOOKING_HELD] as `abandonPayment` answers it: HELD again, with the accepted methods. */
+        val BOOKING_HELD_WITH_METHODS
+            get() =
+                BOOKING_HELD.replace(
+                    "\"partySize\":1,",
+                    "\"partySize\":1,\"paymentMethods\":[\"card\",\"vodafone_cash\"],\"paymentAttemptsLeft\":3,",
+                )
+
+        /** `startPayment` on a hold that has started its five payments (openapi `ApiError` with `reason`). */
+        val ATTEMPTS_EXHAUSTED =
+            """
+            {"success":false,"error":{"code":"CONFLICT","reason":"PAYMENT_ATTEMPTS_EXHAUSTED","message":"Too many payment attempts for this hold"}}
+            """.trimIndent()
+
+        /** The shared start/abandon budget spent (openapi `ApiError`). */
+        val RATE_LIMITED =
+            """
+            {"success":false,"error":{"code":"RATE_LIMITED","message":"Too many requests"}}
+            """.trimIndent()
+
+        /** `abandonPayment` with under a minute left: nothing changed (openapi `ApiError`). */
+        val HOLD_EXPIRED =
+            """
+            {"success":false,"error":{"code":"HOLD_EXPIRED","message":"Too little time is left to pay another way"}}
+            """.trimIndent()
 
         /** [BOOKING_HELD] listing a method added to the contract after this app was built. */
         val BOOKING_HELD_FUTURE_METHOD

@@ -370,13 +370,23 @@
     <string name="booking_pay_awaiting_wallet">Check your phone and approve the Vodafone Cash request. We confirm here as soon as it goes through.</string>
     <string name="booking_pay_confirming">We’re confirming your payment…</string>
     <string name="booking_pay_late">The time for these seats ran out before your payment was confirmed. If the money arrives we still confirm your booking; if the seats are gone, it comes back to you on its own.</string>
-    <string name="booking_pay_reopen">Open the payment page</string>
     <string name="booking_pay_waiting_cta">Waiting for your payment</string>
     <string name="booking_pay_too_late">There isn’t enough time left to pay for these seats.</string>
     <string name="booking_leave_paying_title">Leave while we confirm your payment?</string>
     <string name="booking_leave_paying_body">Your payment carries on. Once it’s confirmed, you’ll find the booking in My trips.</string>
     <string name="booking_leave_paying_confirm">Leave</string>
     <string name="booking_leave_paying_stay">Stay here</string>
+    <string name="booking_pay_change_method">Pay another way</string>
+    <string name="booking_pay_change_title">Pay another way?</string>
+    <string name="booking_pay_change_body">We’ll stop waiting for this payment and you can choose a payment method again. If this payment still goes through, you won’t be charged twice: the second one is refunded automatically.</string>
+    <string name="booking_pay_change_confirm">Choose another method</string>
+    <string name="booking_pay_change_stay">Keep waiting</string>
+    <string name="booking_pay_change_too_late">It’s too late to pay another way now.</string>
+    <string name="booking_pay_change_last_title">Stop waiting for this payment?</string>
+    <string name="booking_pay_change_last_body">We’ll stop waiting for this payment. These seats can’t take another payment, so to pay you’ll need to release them and hold them again. If this payment still goes through, it confirms your booking while the seats are held; once they’re released, it’s refunded automatically.</string>
+    <string name="booking_pay_change_last_confirm">Stop waiting</string>
+    <string name="booking_pay_attempts_exhausted">These seats can’t take another payment attempt. Release them and hold them again to pay.</string>
+    <string name="booking_pay_hold_again">Release seats and hold again</string>
 
     <!-- Map (M4-M2, handoff screen 2; the prototype's mapBtn, listBtn, mapTitle, mapNote). Home's way in,
          the screen's title and its way back to the list, the card a tapped pin opens, and the note under

@@ -54,6 +54,9 @@ internal interface BookingRepository {
         request: StartPaymentRequest,
     ): AppResult<PaymentStartedDto>
 
+    /** `abandonPayment`: the payment under way is given up, so another method can pay; answers the booking, HELD. */
+    suspend fun abandonPayment(ref: String): AppResult<BookingDto>
+
     /**
      * The booking's boarding QR from the server (`getBookingTicket`, M5-M4). An answer is kept on the device for the bus
      * with no signal; the server saying there is none (409, 404) forgets the kept one, as the contract asks.
@@ -126,6 +129,8 @@ internal class DefaultBookingRepository(
         ref: String,
         request: StartPaymentRequest,
     ): AppResult<PaymentStartedDto> = api.startPayment(ref, request)
+
+    override suspend fun abandonPayment(ref: String): AppResult<BookingDto> = api.abandonPayment(ref)
 
     override suspend fun ticket(ref: String): AppResult<TicketCodeDto> {
         val result = api.ticket(ref)

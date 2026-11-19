@@ -6,6 +6,7 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.ActiveHoldStore
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.di.CheckoutConfig
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -100,9 +102,45 @@ internal data class HoldUiState(
     val checkoutReturnUrl: String? = null,
     /** One-shot: paying needs a sign-in; the screen opens the sign-in sheet, then [HoldViewModel.onSignInShown]. */
     val signInRequested: Boolean = false,
+    /** "Pay another way?" is asked: the payment under way would be given up (`abandonPayment`). */
+    val isChangeMethodConfirmVisible: Boolean = false,
+    /** `abandonPayment` is on its way; the sheet stays up and further taps are ignored. */
+    val isChangingMethod: Boolean = false,
+    /** Giving the payment up failed (no connection, …); said in the sheet, which offers to try again. */
+    val changeMethodError: AppError? = null,
+    /**
+     * The server refused to give the payment up for lack of time (HOLD_EXPIRED): nothing changed, the screen keeps
+     * waiting for this payment and no longer offers another way.
+     */
+    val changeMethodTooLate: Boolean = false,
+    /**
+     * This hold has had all its payment attempts: a read said `paymentAttemptsLeft` 0, or `startPayment` refused with
+     * CONFLICT + `PAYMENT_ATTEMPTS_EXHAUSTED` (an older read, or a race). The booking is still HELD (or its last payment
+     * waits) but takes no more starts: no picker, no "pay another way"; the pay bar offers to release and hold again.
+     */
+    val attemptsExhausted: Boolean = false,
 ) {
     /** The pay button is live: seats still held with time left, and no payment started or starting. */
-    val canPay: Boolean get() = phase == HoldPhase.Holding && secondsLeft > 0 && payment == PaymentStep.Choosing
+    val canPay: Boolean
+        get() = phase == HoldPhase.Holding && secondsLeft > 0 && payment == PaymentStep.Choosing && !attemptsExhausted
+
+    /**
+     * "Pay another way" is offered: a payment waits for the provider ([PaymentStep.canChangeMethod]) with more than the
+     * server's last minute left on the deadline the customer sees. Also on the hold's last attempt: giving it up is the
+     * way back to HELD, from where the seats can be released and held again (a release is refused while it waits).
+     */
+    val canChangeMethod: Boolean
+        get() = payment.canChangeMethod && phase == HoldPhase.Holding && !isChangeMethodTooLate
+
+    /**
+     * Too late to give the payment up: the server said so (HOLD_EXPIRED), or the deadline is within its last minute
+     * (`booking.policy.payment.min-remaining`, mirrored as [HoldViewModel.MIN_REMAINING_TO_CHANGE]), where it always
+     * refuses. The screen says so instead of offering it; the payment is still waited for.
+     */
+    val isChangeMethodTooLate: Boolean
+        get() =
+            payment.canChangeMethod &&
+                (changeMethodTooLate || secondsLeft <= HoldViewModel.MIN_REMAINING_TO_CHANGE.inWholeSeconds)
 }
 
 /**
@@ -132,6 +170,8 @@ internal data class HoldUiState(
  * - HELD again → the provider declined it; the person may pay again before the deadline ([HoldUiState.declined]).
  * - EXPIRED → [PaymentStep.Late]: late money can still confirm it, or is refunded automatically; polled more slowly.
  * While a payment is under way Back cannot release the seats (`releaseHold` would answer CONFLICT): it only leaves.
+ * Until the deadline it may instead be given up for another method ([confirmChangeMethod], `abandonPayment`): back to
+ * the methods with the same deadline, and polling as usual after the next start (either payment may confirm it).
  */
 internal class HoldViewModel(
     private val hold: HoldRoute,
@@ -233,7 +273,9 @@ internal class HoldViewModel(
     fun requestLeave() {
         // While the payment starts there is nothing true to offer: releasing would race it (M3-M1 review #4). Its
         // answer comes in moments, and Back then offers what fits.
-        if (_uiState.value.phase.isEnded || _uiState.value.payment == PaymentStep.Starting) return
+        // Nor while the payment is being given up: its answer decides what the screen is, in a moment.
+        val state = _uiState.value
+        if (state.phase.isEnded || state.payment == PaymentStep.Starting || state.isChangingMethod) return
         _uiState.update { it.copy(isLeaveConfirmVisible = true, releaseError = null) }
     }
 
@@ -257,6 +299,15 @@ internal class HoldViewModel(
             return
         }
         _uiState.update { it.copy(isReleasing = true, releaseError = null) }
+        releaseSeats()
+    }
+
+    /**
+     * `releaseHold`, for the leave sheet ([confirmLeave]) and for "Release seats and hold again" ([releaseAndHoldAgain]).
+     * Released: the screen ends. A failure is said in the leave sheet (shown for it if it was not up), with "leave
+     * anyway"; a CONFLICT (a payment started meanwhile) reads the booking instead.
+     */
+    private fun releaseSeats() {
         viewModelScope.launch {
             when (val result = repository.releaseHold(hold.ref, hold.guestPhone)) {
                 is AppResult.Success -> {
@@ -272,7 +323,7 @@ internal class HoldViewModel(
                         _uiState.update { it.copy(isReleasing = false, isLeaveConfirmVisible = false) }
                         reread()
                     } else {
-                        _uiState.update { it.copy(isReleasing = false, releaseError = result.error) }
+                        _uiState.update { it.copy(isReleasing = false, releaseError = result.error, isLeaveConfirmVisible = true) }
                     }
             }
         }
@@ -293,6 +344,8 @@ internal class HoldViewModel(
         refreshClock(now)
         val state = _uiState.value
         when {
+            // Being given up: a poll now could answer from either side of that and undo it; the answer decides.
+            state.isChangingMethod -> Unit
             // A payment under way is polled on its own rhythm; zero on the countdown means nothing then.
             state.payment.isUnderWay -> if (reread?.isActive != true && now >= (nextPollAt ?: now)) reread()
             // Its answer decides; the countdown waits for it.
@@ -349,6 +402,9 @@ internal class HoldViewModel(
         // Only a HELD read carries the accepted methods (MV-B2): absent on PAYMENT_PENDING and later means "not sent
         // now", not "an older server", so test cash must not come and go with the polls.
         if (booking.status == HELD) _uiState.update { it.withMethods(PaymentMethod.offered(booking.paymentMethods)) }
+        // The server's own count (2026-11-19): none left, so no picker and no "pay another way" (no new start could
+        // follow it). Kept from then on: the count never goes up for this hold. Absent (an older server): no cap known.
+        if (booking.paymentAttemptsLeft == 0) _uiState.update { it.copy(attemptsExhausted = true) }
         failedPolls = 0
         when {
             booking.status in PAID_STATUSES -> onPaid()
@@ -359,7 +415,7 @@ internal class HoldViewModel(
                 // screen shows, but Home's card, date + party and a reminder tap read EXPIRED as over and forget it:
                 // after leaving, the way back is My trips, where a late confirmation shows (M3-M1 review #9).
                 reminders.onEnded(hold.ref)
-                _uiState.update { it.copy(payment = PaymentStep.Late, phase = HoldPhase.Holding) }
+                _uiState.update { it.copy(payment = PaymentStep.Late, phase = HoldPhase.Holding, isChangeMethodConfirmVisible = false) }
                 refreshClock(receivedAt)
                 nextPollAt = receivedAt + LATE_POLL
             }
@@ -420,12 +476,22 @@ internal class HoldViewModel(
         activeHold.clear(hold.ref)
         reminders.onEnded(hold.ref)
         stopAll()
-        _uiState.update { it.copy(phase = HoldPhase.Paid, isLeaveConfirmVisible = false) }
+        _uiState.update { it.copy(phase = HoldPhase.Paid, isLeaveConfirmVisible = false, isChangeMethodConfirmVisible = false) }
     }
 
     /** HELD after a payment was started here: the provider declined it, so the form is back, saying so. */
     private fun HoldUiState.afterHeldAgain(started: Boolean): HoldUiState =
-        if (started) copy(payment = PaymentStep.Choosing, declined = true, checkoutUrl = null, checkoutToOpen = null) else this
+        if (started) {
+            copy(
+                payment = PaymentStep.Choosing,
+                declined = true,
+                checkoutUrl = null,
+                checkoutToOpen = null,
+                isChangeMethodConfirmVisible = false,
+            )
+        } else {
+            this
+        }
 
     // ---- Checkout (M3-M1) ----
 
@@ -454,7 +520,16 @@ internal class HoldViewModel(
         // and the first poll after the start reads afresh.
         paymentGeneration++
         reread?.cancel()
-        _uiState.update { it.copy(payment = PaymentStep.Starting, paymentError = null, declined = false, isLeaveConfirmVisible = false) }
+        _uiState.update {
+            it.copy(
+                payment = PaymentStep.Starting,
+                paymentError = null,
+                declined = false,
+                isLeaveConfirmVisible = false,
+                // A new payment: "too late to switch" was about the one given up.
+                changeMethodTooLate = false,
+            )
+        }
         viewModelScope.launch {
             if (repository.currentSession() !is SessionState.SignedIn) {
                 _uiState.update { it.copy(payment = PaymentStep.Choosing, signInRequested = true) }
@@ -503,6 +578,12 @@ internal class HoldViewModel(
     /** Branches on the code only; every failure leaves the form, and the booking HELD on the server's side. */
     private fun onPaymentNotStarted(error: AppError) {
         val code = (error as? AppError.Api)?.code
+        // This hold has had all its payment attempts (code first, then the reason): still HELD, but only releasing it
+        // and holding again goes on.
+        if (code == ApiErrorCodes.CONFLICT && (error as AppError.Api).reason == ApiErrorReasons.PAYMENT_ATTEMPTS_EXHAUSTED) {
+            _uiState.update { it.copy(payment = PaymentStep.Choosing, paymentError = error, attemptsExhausted = true) }
+            return
+        }
         when (code) {
             // The token was refused or is not a customer's: sign in (again), then pay.
             ApiErrorCodes.UNAUTHORIZED, ApiErrorCodes.IDENTITY_REQUIRED ->
@@ -541,6 +622,111 @@ internal class HoldViewModel(
         if (state.payment == PaymentStep.AwaitingCheckout) _uiState.update { it.copy(checkoutToOpen = url) }
     }
 
+    // ---- Pay another way (abandonPayment, 2026-11-19) ----
+
+    /** "Pay another way": asks first, since the payment under way is given up. */
+    fun requestChangeMethod() {
+        if (!_uiState.value.canChangeMethod) return
+        _uiState.update { it.copy(isChangeMethodConfirmVisible = true, changeMethodError = null) }
+    }
+
+    fun dismissChangeMethod() {
+        if (_uiState.value.isChangingMethod) return
+        _uiState.update { it.copy(isChangeMethodConfirmVisible = false, changeMethodError = null) }
+    }
+
+    /**
+     * Gives the payment under way up (`abandonPayment`): the booking is HELD again with the same deadline, and the
+     * methods are back. Not a decline: the provider said nothing, the person chose. A second tap while it is on its way
+     * does nothing. The polls are held off meanwhile and any read already out is dropped, before and after, as for
+     * [pay]: a PAYMENT_PENDING from before the switch must not bring the waiting back, nor a HELD from after it pass for
+     * a decline. If the first payment completes after all, the server confirms the booking by it and refunds a second.
+     */
+    fun confirmChangeMethod() {
+        val state = _uiState.value
+        if (state.isChangingMethod || !state.canChangeMethod) return
+        paymentGeneration++
+        reread?.cancel()
+        _uiState.update { it.copy(isChangingMethod = true, changeMethodError = null) }
+        viewModelScope.launch {
+            val result = repository.abandonPayment(hold.ref)
+            // A read sent while it was on its way (the screen came back to the front) says nothing about its answer.
+            paymentGeneration++
+            reread?.cancel()
+            when (result) {
+                is AppResult.Success -> onPaymentAbandoned(result.data)
+                is AppResult.Failure -> onPaymentNotAbandoned(result.error)
+            }
+        }
+    }
+
+    /**
+     * Back to the methods, when the 200 says HELD. It may say CONFIRMED instead (the abandoned attempt's money landed
+     * first): then, as any other status, the read decides (the confirmation, not the method picker).
+     */
+    private suspend fun onPaymentAbandoned(booking: BookingDto) {
+        if (booking.status != HELD) {
+            _uiState.update { it.copy(isChangingMethod = false, isChangeMethodConfirmVisible = false) }
+            onBookingRead(booking)
+            return
+        }
+        backToMethods(booking)
+    }
+
+    /**
+     * The state leaves the payment first, so the read below is a plain HELD read (fresh deadline,
+     * the server's methods, the reminder scheduled again) and not "HELD after paying", which would say it was declined.
+     */
+    private suspend fun backToMethods(booking: BookingDto) {
+        _uiState.update {
+            it.copy(
+                payment = PaymentStep.Choosing,
+                isChangingMethod = false,
+                isChangeMethodConfirmVisible = false,
+                declined = false,
+                paymentError = null,
+                checkoutUrl = null,
+                checkoutToOpen = null,
+            )
+        }
+        onBookingRead(booking)
+    }
+
+    /** Branches on the code only; the payment under way stays, and so does its polling. */
+    private fun onPaymentNotAbandoned(error: AppError) {
+        when ((error as? AppError.Api)?.code) {
+            // Paid a moment before (CONFIRMED): the booking says so, and the screen hands over to the confirmation.
+            ApiErrorCodes.CONFLICT -> {
+                _uiState.update { it.copy(isChangingMethod = false, isChangeMethodConfirmVisible = false) }
+                reread()
+            }
+            // Under a minute left, or lapsed: nothing changed and no new payment could start in time. Keep waiting for
+            // this one (read at once), saying another way is no longer possible.
+            ApiErrorCodes.HOLD_EXPIRED -> {
+                _uiState.update { it.copy(isChangingMethod = false, isChangeMethodConfirmVisible = false, changeMethodTooLate = true) }
+                nextPollAt = clock.now()
+            }
+            // The token was refused or is not a customer's: sign in (again), then ask again.
+            ApiErrorCodes.UNAUTHORIZED, ApiErrorCodes.IDENTITY_REQUIRED ->
+                _uiState.update { it.copy(isChangingMethod = false, isChangeMethodConfirmVisible = false, signInRequested = true) }
+            // No connection, a server error, …: said in the sheet, which stays for another try; the waiting goes on.
+            else -> _uiState.update { it.copy(isChangingMethod = false, changeMethodError = error) }
+        }
+    }
+
+    /**
+     * "Release seats and hold again", once this hold takes no more payment attempts. The tap is the decision: released
+     * at once, the pay bar spinning meanwhile (no "release your seats?" asked again). Released, the screen ends and
+     * navigation returns to the date + party step, where the seats can be held afresh; a failure brings up the leave
+     * sheet saying so, with "leave anyway".
+     */
+    fun releaseAndHoldAgain() {
+        val state = _uiState.value
+        if (!state.attemptsExhausted || state.payment != PaymentStep.Choosing || state.isReleasing || state.phase.isEnded) return
+        _uiState.update { it.copy(isReleasing = true, releaseError = null) }
+        releaseSeats()
+    }
+
     /** The screen has opened the sign-in sheet. */
     fun onSignInShown() = _uiState.update { it.copy(signInRequested = false) }
 
@@ -565,6 +751,13 @@ internal class HoldViewModel(
 
         /** Statuses in which the seats are still held for this booking. */
         val HELD_STATUSES = setOf("HELD", "PAYMENT_PENDING")
+
+        /**
+         * The server refuses to give a payment up with this little left before the deadline (`abandonPayment`:
+         * `booking.policy.payment.min-remaining`, 1 minute in the contract), so the app stops offering it then. A policy
+         * value mirrored here: if the server's changes, a tap in between still gets HOLD_EXPIRED and says so.
+         */
+        val MIN_REMAINING_TO_CHANGE = 1.minutes
 
         /** How often a payment under way is read again while the screen shows (M3-M1). */
         val POLL = 3.seconds
