@@ -13,6 +13,9 @@ plugins {
     alias(libs.plugins.spotless) apply false
     alias(libs.plugins.kover) apply false
     alias(libs.plugins.googleServices) apply false
+    // core:database only (MO-M1): Room 3's schema export and its KSP processor.
+    alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.room3) apply false
     // Root-only setup: Spotless for build scripts and build-logic, the merged
     // Kover report + gate (koverVerifyMobile), installGitHooks.
     id("bahr.root")

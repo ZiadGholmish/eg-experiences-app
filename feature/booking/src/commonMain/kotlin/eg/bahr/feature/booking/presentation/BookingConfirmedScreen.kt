@@ -51,6 +51,7 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BahrBackButton
 import eg.bahr.core.designsystem.components.BahrBadge
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrLastUpdated
 import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
@@ -137,6 +138,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.time.Instant
 
 /**
  * The booking's ticket (HANDOFF §6, MV-M5), designed to be screenshotted: a teal header with the reference centred,
@@ -214,7 +216,7 @@ internal fun BookingConfirmedScreen(
                     offer = if (entry == TicketEntry.Details) state.cancelOffer else CancelOffer.None,
                     onCancel = viewModel::openCancel,
                 )
-            Ticket(booking, state.boarding, viewModel::retryBoarding, entry, actions, calendar, modifier, cancel)
+            Ticket(booking, state.boarding, viewModel::retryBoarding, entry, actions, calendar, modifier, cancel, state.keptSince)
         }
     }
     // The traveller's own cancel (M6-M1): the confirm sheet over the details.
@@ -260,6 +262,7 @@ private fun Ticket(
     calendar: CalendarInserter,
     modifier: Modifier,
     cancel: TicketCancel = TicketCancel(),
+    keptSince: Instant? = null,
 ) {
     val ticket = booking.ticketState
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -270,6 +273,8 @@ private fun Ticket(
         ) {
             // First under the header: the thing the host scans, before anything else on the page.
             BoardingSection(ticket, boarding, onRetryBoarding)
+            // MO-M1: the booking is the one kept on the phone; never passed off as live.
+            keptSince?.let { BahrLastUpdated(props = BahrLastUpdated.Props(at = it)) }
             booking.trip?.title?.let { title ->
                 Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             }

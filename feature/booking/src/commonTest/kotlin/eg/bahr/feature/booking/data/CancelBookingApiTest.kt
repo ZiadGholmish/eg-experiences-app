@@ -38,6 +38,7 @@ import kotlin.time.Instant
 class CancelBookingApiTest {
     private val requests = mutableListOf<HttpRequestData>()
     private val store = MemoryTicketCodes()
+    private val kept = FakeBookingStore()
 
     private fun repository(
         body: String,
@@ -49,7 +50,7 @@ class CancelBookingApiTest {
                 respond(body, status, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
             }
         val client = apiHttpClient(engine, ApiConfig(BASE_URL, isDebug = false)) { "ar" }
-        return DefaultBookingRepository(BookingApiService(client), AuthSession(SignedIn), store)
+        return DefaultBookingRepository(BookingApiService(client), AuthSession(SignedIn), store, kept)
     }
 
     @Test

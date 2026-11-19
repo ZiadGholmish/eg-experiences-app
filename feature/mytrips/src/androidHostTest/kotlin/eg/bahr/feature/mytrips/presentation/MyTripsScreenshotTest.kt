@@ -61,6 +61,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.absoluteValue
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * My trips × {ar, en}: signed out with this phone's waiting lists (also dark) or none (M3-M0, M3-M8); signed in as
@@ -157,6 +158,31 @@ class MyTripsScreenshotTest {
     @Test
     fun allSectionsDarkEnglish() =
         shoot("mytrips_all_sections_dark", AppLanguage.ENGLISH, allSections, MyTripsFixtures.past(), theme = BahrThemeName.Dark)
+
+    /**
+     * MO-M1: no signal; the sections shown are the ones kept on the phone, and "Last updated" under the title says since
+     * when (18 Nov 10:42 Cairo), so they are never passed off as live.
+     */
+    private val keptOffline = allSections.copy(upcomingKeptSince = Instant.parse("2026-11-18T08:42:00Z"))
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun keptOfflineArabic() = withCairoClock { shoot("mytrips_kept_offline", AppLanguage.ARABIC, keptOffline, MyTripsFixtures.past()) }
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun keptOfflineEnglish() = withCairoClock { shoot("mytrips_kept_offline", AppLanguage.ENGLISH, keptOffline, MyTripsFixtures.past()) }
+
+    /** "Last updated" is the phone's local time: pinned to Cairo's so the goldens do not move with the machine. */
+    private fun withCairoClock(block: () -> Unit) {
+        val zone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Africa/Cairo"))
+        try {
+            block()
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
+    }
 
     /**
      * MV-M4: "Paid with …" on each paid booking whose method the app knows, and a "Test" badge on a test-cash one; none

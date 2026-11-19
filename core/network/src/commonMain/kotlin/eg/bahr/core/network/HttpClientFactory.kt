@@ -83,6 +83,7 @@ internal object HttpClientFactory {
         installSecrets: InstallSecretStore?,
     ) {
         expectSuccess = false
+        platformHttp()
 
         // Signed-in requests (M3-M0). Without a session (most ApiService tests) requests go anonymous.
         if (session != null) install(bahrAuth(session, deviceIds ?: DeviceIdSource { error("no device id source") }, installSecrets))

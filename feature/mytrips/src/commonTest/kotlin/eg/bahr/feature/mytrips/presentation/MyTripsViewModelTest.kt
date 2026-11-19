@@ -8,6 +8,7 @@ import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.mytrips.data.BookingList
 import eg.bahr.feature.mytrips.data.FakeMyTripsRepository
+import eg.bahr.feature.mytrips.data.KeptBookings
 import eg.bahr.feature.mytrips.data.MyTripsApiService
 import eg.bahr.feature.mytrips.data.MyTripsFixtures
 import eg.bahr.feature.mytrips.data.WHOLE_LIST_MAX_PAGES
@@ -24,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * My trips (M3-M0; one list since MV-M2): signed out, the device's joins with what the device knows; signed in,
@@ -381,7 +383,94 @@ class MyTripsViewModelTest {
             assertEquals(false, booking.canReview)
             assertEquals(ReviewStatus.Pending, booking.review?.status?.let(ReviewStatus::of))
         }
+
+    /** MO-M1: the rows kept on the phone show at once, with no skeleton; the server's answer replaces them. */
+    @Test
+    fun `kept Upcoming shows at once - then the server's answer - current again`() =
+        runViewModelTest {
+            val gate = CompletableDeferred<Unit>()
+            val kept = KeptBookings(MyTripsFixtures.upcoming().take(1), KEPT_AT, totalItems = 1)
+            val repository =
+                FakeMyTripsRepository(session = signedIn, kept = mutableMapOf(BookingList.Upcoming to kept), bookings = { list, _ ->
+                    if (list == BookingList.Upcoming) gate.await()
+                    AppResult.Success(PageDto(items = MyTripsFixtures.upcoming(), totalItems = 2, totalPages = 1))
+                })
+            val vm = MyTripsViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(listOf("BRL-7K4M2X9P"), (vm.uiState.value.upcoming as SectionLoad.Loaded).items.map { it.ref })
+            assertEquals(null, vm.uiState.value.keptSince, "not stale yet: the server is still being asked")
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(2, (vm.uiState.value.upcoming as SectionLoad.Loaded).items.size)
+            assertEquals(null, vm.uiState.value.keptSince)
+        }
+
+    /** MO-M1: the server cannot be had; the kept rows stay and say since when, never passed off as live. */
+    @Test
+    fun `no signal - the kept rows stay - Last updated from when the server last confirmed them`() =
+        runViewModelTest {
+            val kept = KeptBookings(MyTripsFixtures.upcoming(), KEPT_AT, totalItems = 2)
+            val repository =
+                FakeMyTripsRepository(
+                    session = signedIn,
+                    kept = mutableMapOf(BookingList.Upcoming to kept),
+                    bookings = { _, _ -> AppResult.Failure(AppError.Network) },
+                    waitlist = { AppResult.Failure(AppError.Network) },
+                )
+            val vm = MyTripsViewModel(repository)
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(2, (state.upcoming as SectionLoad.Loaded).items.size)
+            assertEquals(KEPT_AT, state.upcomingKeptSince)
+            assertEquals(KEPT_AT, state.keptSince)
+
+            // Back online: current again, the line goes.
+            repository.bookings = { _, _ -> AppResult.Success(PageDto(items = MyTripsFixtures.upcoming(), totalItems = 2, totalPages = 1)) }
+            vm.retryUpcoming()
+            advanceUntilIdle()
+            assertEquals(null, vm.uiState.value.keptSince)
+        }
+
+    /** MO-M1: nothing kept and no signal is the section's error, as before. */
+    @Test
+    fun `no signal and nothing kept - Upcoming fails as before`() =
+        runViewModelTest {
+            val repository = FakeMyTripsRepository(session = signedIn, bookings = { _, _ -> AppResult.Failure(AppError.Network) })
+            val vm = MyTripsViewModel(repository)
+            advanceUntilIdle()
+
+            assertIs<SectionLoad.Failed>(vm.uiState.value.upcoming)
+            assertEquals(null, vm.uiState.value.keptSince)
+        }
+
+    /** MO-M1: signing out drops the "Last updated" line with the account's rows. */
+    @Test
+    fun `signing out forgets how old the kept rows were`() =
+        runViewModelTest {
+            val kept = KeptBookings(MyTripsFixtures.upcoming(), KEPT_AT, totalItems = 2)
+            val repository =
+                FakeMyTripsRepository(
+                    session = signedIn,
+                    kept = mutableMapOf(BookingList.Upcoming to kept),
+                    bookings = { _, _ -> AppResult.Failure(AppError.Network) },
+                )
+            val vm = MyTripsViewModel(repository)
+            advanceUntilIdle()
+            assertEquals(KEPT_AT, vm.uiState.value.keptSince)
+
+            repository.sessionState.value = SessionState.SignedOut
+            advanceUntilIdle()
+
+            assertEquals(null, vm.uiState.value.keptSince)
+            assertEquals(SectionLoad.Loading, vm.uiState.value.upcoming)
+        }
 }
+
+/** When the kept rows were last current, by the server's clock. */
+private val KEPT_AT = Instant.parse("2026-11-19T08:42:00Z")
 
 /** Past answering long after the other two (virtual time). */
 private const val SLOW_PAST_MS = 10_000L

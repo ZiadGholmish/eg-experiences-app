@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.ComposeUIViewController
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.push.PushChannel
+import eg.bahr.core.database.di.BAHR_DATABASE_FILE
 import eg.bahr.core.datastore.APP_PREFERENCES_FILE
 import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.di.AppAppearanceState
@@ -148,6 +149,8 @@ fun startApp(
         // never makes made-up tokens, even if a private xcconfig asked for them.
         auth = AuthConfig(googleServerClientId = "", allowFakeSignIn = allowFakeSignIn && isDebug),
         preferencesPath = { documentsPath(APP_PREFERENCES_FILE) },
+        // Next to the preferences, in the app's own Documents directory.
+        databasePath = { documentsPath(BAHR_DATABASE_FILE) },
     ) {
         mapViews?.let { views -> modules(module { single<TripMapNativeViews> { views } }) }
         nativeSignIn?.let { bridge -> modules(module { single<NativeSignIn> { bridge } }) }

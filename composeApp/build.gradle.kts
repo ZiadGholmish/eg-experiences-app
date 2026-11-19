@@ -47,6 +47,8 @@ kotlin {
             implementation(projects.core.designsystem)
             implementation(projects.core.localization)
             implementation(projects.core.datastore)
+            // The bookings kept for offline use (MO-M1): its Koin module and the database file's name.
+            implementation(projects.core.database)
             // Its Koin module (the card cache, `GET /trips`, the waiting-list memory) is started here, M4-M1c.
             implementation(projects.core.catalog)
 

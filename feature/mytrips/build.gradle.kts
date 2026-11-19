@@ -14,11 +14,16 @@ kotlin {
             // Signed out: this device's waiting-list joins (WaitlistMemory) with the titles the card cache
             // knows, and the shared image and paging helpers. An allowed edge: a feature may use any core module.
             implementation(projects.core.catalog)
+            // The bookings kept on the phone (MO-M1): shown at once, refreshed, written back.
+            implementation(projects.core.database)
         }
         commonTest.dependencies {
             // MyTripsApiServiceTest runs the real client (core:network's apiHttpClient) on a MockEngine.
             implementation(libs.ktor.client.mock)
             implementation(libs.androidx.paging.testing)
+            // MyTripsRepositoryTest builds the real repository: its WaitlistMemory reads core:datastore's joins store
+            // (core:testing's fake). A test-only feature → core:* edge, allowed by the graph.
+            implementation(projects.core.datastore)
         }
     }
 }

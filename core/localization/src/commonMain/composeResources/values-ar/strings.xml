@@ -435,6 +435,9 @@
     <!-- M6-M4: the no-connection state over the traveller picture (a network failure only). -->
     <string name="error_offline_title">مفيش نت</string>
     <string name="error_offline_body">اتأكد من الواي فاي أو الداتا وجرّب تاني.</string>
+    <!-- MO-M1: what a screen kept on the phone shows when it could not be read again; never passed off as live. -->
+    <string name="kept_last_updated">آخر تحديث %1$s</string>
+    <string name="kept_last_updated_on">آخر تحديث %1$s، %2$s</string>
     <string name="error_timeout">استغرق الأمر وقتًا طويلًا. حاول مرة أخرى.</string>
     <string name="error_generic">حدث خطأ ما. حاول مرة أخرى.</string>
     <string name="error_hold_expired">انتهى حجز مقاعدك المؤقت. اختر التاريخ من جديد.</string>

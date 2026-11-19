@@ -42,6 +42,7 @@ import eg.bahr.core.catalog.data.appError
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BahrEmptyView
 import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrLastUpdated
 import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
@@ -249,6 +250,10 @@ private fun LazyListScope.signedIn(
     past: LazyPagingItems<MyBookingDto>,
     actions: MyTripsActions,
 ) {
+    // MO-M1: rows the server could not confirm are the phone's; say since when, under the title, before any of them.
+    state.keptSince?.let { since ->
+        item(key = "kept_since", contentType = CONTENT_KEPT_SINCE) { BahrLastUpdated(props = BahrLastUpdated.Props(at = since)) }
+    }
     // M6-M4: offline, every section fails at once; the traveller shows once, in the first, the rest keep their line.
     val offlineBlock = blocks.firstOrNull { it is SectionBlock.Error && it.error.isOffline }
     blocks.forEach { block ->
@@ -480,6 +485,7 @@ private const val APPEND_SKELETON_ROWS = 1
 private const val CONTENT_LOADING = "loading"
 private const val CONTENT_ERROR = "error"
 private const val CONTENT_EMPTY = "empty"
+private const val CONTENT_KEPT_SINCE = "kept-since"
 private const val CONTENT_SIGN_IN = "sign-in"
 private const val CONTENT_DEVICE_HEADING = "device-heading"
 private const val CONTENT_DEVICE_JOIN = "device-join"

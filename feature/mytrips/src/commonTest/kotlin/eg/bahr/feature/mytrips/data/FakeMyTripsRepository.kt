@@ -35,6 +35,8 @@ internal class FakeMyTripsRepository(
     var waitlist: suspend () -> AppResult<List<MyWaitlistEntryDto>> = { AppResult.Success(MyTripsFixtures.waitlist()) },
     joins: List<JoinedWaitlist> = emptyList(),
     private val titles: Map<String, String> = emptyMap(),
+    /** The lists kept on the phone (MO-M1): none by default, so the sections wait on the server as before. */
+    val kept: MutableMap<BookingList, KeptBookings> = mutableMapOf(),
 ) : MyTripsRepository {
     val sessionState = MutableStateFlow(session)
     override val session: StateFlow<SessionState> = sessionState
@@ -58,6 +60,8 @@ internal class FakeMyTripsRepository(
         bookingSizes += size
         return bookings.invoke(list, page)
     }
+
+    override suspend fun kept(list: BookingList): KeptBookings? = kept[list]
 
     override suspend fun waitlist(): AppResult<List<MyWaitlistEntryDto>> {
         waitlistReads++

@@ -35,6 +35,7 @@ import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.designsystem.components.BAHR_LOTTIE_READY_TAG
+import eg.bahr.core.designsystem.components.LAST_UPDATED_TAG
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
@@ -45,6 +46,7 @@ import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeBookingRepository
+import eg.bahr.feature.booking.data.KeptBooking
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingReviewDto
 import eg.bahr.feature.booking.model.TicketCodeDto
@@ -580,6 +582,56 @@ class BookingConfirmedScreenshotTest {
         setScreen(language, theme, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
         val dark = if (theme == BahrThemeName.Dark) "_dark" else ""
         compose.captureScreenshot("ticket_qr_offline${dark}_${language.tag}")
+    }
+
+    /**
+     * MO-M1: no signal, the booking kept on the phone (its details, last current 18 Nov 10:42 Cairo) with the boarding
+     * code kept for the bus, and "Last updated" under the code so it is never passed off as live.
+     */
+    @Test
+    fun keptOfflineArabic() = shootKept(AppLanguage.ARABIC)
+
+    @Test
+    fun keptOfflineEnglish() = shootKept(AppLanguage.ENGLISH)
+
+    private fun shootKept(language: AppLanguage) {
+        val arabic = language == AppLanguage.ARABIC
+        val booking =
+            BookingFixtures.heldBooking(
+                status = "CONFIRMED",
+                title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+                dayLabel = if (arabic) "السبت 10 أكتوبر" else "Sat 10 Oct",
+                city = if (arabic) "القاهرة" else "Cairo",
+                placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
+                method = "card",
+                host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+            )
+        val repository =
+            FakeBookingRepository(
+                bookingByRef = { AppResult.Failure(AppError.Network) },
+                ticket = { AppResult.Failure(AppError.Network) },
+                savedTicket = { BookingFixtures.ticketCode() },
+                keptBooking = { KeptBooking(booking, Instant.parse("2026-11-18T08:42:00Z")) },
+            )
+        withCairoClock {
+            setScreen(language, BahrThemeName.LakeBurullus, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
+            compose.waitUntil(
+                LOTTIE_LOAD_TIMEOUT_MS,
+            ) { compose.onAllNodesWithTag(BAHR_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(LAST_UPDATED_TAG).assertExists()
+            compose.captureScreenshot("ticket_kept_offline_${language.tag}")
+        }
+    }
+
+    /** "Last updated" is the phone's local time: pinned to Cairo's so the goldens do not move with the machine. */
+    private fun withCairoClock(block: () -> Unit) {
+        val zone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Africa/Cairo"))
+        try {
+            block()
+        } finally {
+            java.util.TimeZone.setDefault(zone)
+        }
     }
 
     private fun shootCode(

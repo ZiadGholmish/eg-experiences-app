@@ -215,6 +215,9 @@ class ModuleGraphTest {
                 ":core:designsystem" to setOf(":core:localization"),
                 // What Home, the trip lists and the map share (M4-M1c, user decision 2026-10-10). No screens.
                 ":core:catalog" to setOf(":core:common", ":core:network", ":core:datastore", ":core:localization", ":core:designsystem"),
+                // The traveller's bookings kept for offline use (MO-M1, PLAN names the module): Room 3, no project edges.
+                // Features (mytrips, booking) and :composeApp reach it under the generic feature → core:* rule.
+                ":core:database" to emptySet(),
                 // Test-only module: its main code is consumed by other modules' test source sets. Its
                 // datastore edge carries the shared waiting-list fakes (M4-M7, user-approved test-only edge).
                 CORE_TESTING to setOf(":core:common", ":core:datastore"),
