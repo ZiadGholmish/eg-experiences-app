@@ -1,0 +1,28 @@
+# ME-3/ME-3c: browse Home → open the suite's seeded trip → pick its date and two people → hold → sign in with the fake
+# provider at the payment gate → pay on the fake provider's hosted checkout page (its Pay button) → back in the app
+# through the return link → the confirmation with its reference. Arabic or English (LANG).
+#
+# Env (maestro/run.sh sets them): APP_ID, PLATFORM (android|ios), LANG (ar|en), FLOW, PHONE (this run's guest and payer,
+# unique per platform, language and flow), GUEST (a name), ADMIN_URL.
+appId: ${APP_ID}
+name: Book and pay
+tags: [booking]
+---
+- runFlow: common/hold-and-pay.yaml
+- runFlow:
+    file: common/checkout.yaml
+    env:
+      BUTTON: Pay
+
+# The confirmation: the reference the page was paying for, which the server now has CONFIRMED.
+- extendedWaitUntil:
+    visible:
+      id: ticket_ref
+    timeout: 30000
+- assertVisible: ${output.pageRef}
+- runScript:
+    file: scripts/booking.js
+    env:
+      STATUS: CONFIRMED
+- assertTrue: ${output.booking.ref == output.pageRef}
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-6-confirmed

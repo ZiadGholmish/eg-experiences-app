@@ -231,7 +231,7 @@ private fun HoldBar(
                 enabled = state.canPlaceHold,
                 loading = state.isPlacingHold,
                 leadingIcon = BahrIcons.ArrowForward.outlined(),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag(HOLD_BUTTON_TAG),
             )
             Text(
                 text = stringResource(Res.string.booking_hold_note),
@@ -307,3 +307,6 @@ internal const val HOLD_BLOCKED_TAG = "booking_hold_blocked"
 
 /** The scrolling form, for tests that scroll to a part of it. */
 internal const val BOOKING_FORM_TAG = "booking_form"
+
+/** "Hold seats and pay" (ME-3: the Maestro flows tap it). */
+internal const val HOLD_BUTTON_TAG = "booking_hold_button"

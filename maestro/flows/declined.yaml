@@ -1,0 +1,14 @@
+# ME-3c: the provider declines the payment as it starts: the payer is the fake provider's scripted declining wallet
+# (01000000402 → 402 PAYMENT_DECLINED). No page opens; the app says it did not go through, and the hold is kept (HELD).
+# Arabic or English (LANG).
+#
+# Env: as book-and-pay.yaml.
+appId: ${APP_ID}
+name: Payment declined
+tags: [booking, payment-failure]
+---
+- runFlow:
+    file: common/hold-and-pay.yaml
+    env:
+      PAYER: '01000000402'
+- runFlow: common/payment-refused.yaml

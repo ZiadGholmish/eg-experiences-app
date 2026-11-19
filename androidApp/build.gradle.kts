@@ -17,7 +17,16 @@ plugins {
 // whatever host runs their api deployable. See local.properties.example.
 // 10.0.2.2 is the host machine as seen from the Android emulator; 8084 is the
 // api deployable's port (admin is 8082 and is not a client of this app).
-val localBaseUrl: String = localSetting("LOCAL_BASE_URL", "http://10.0.2.2:8084/api/v1/")
+//
+// A `-PLOCAL_BASE_URL=…` (and `-PLOCAL_PAYMENT_RETURN_URL=…`) on the Gradle command line beats local.properties (ME-3):
+// the Maestro runner (maestro/run.sh) builds against the e2e stack (http://10.0.2.2:18084/api/v1/) without touching
+// anyone's local.properties, as `xcodebuild … BASE_URL=…` does on iOS.
+fun commandLineOr(
+    name: String,
+    fallback: () -> String,
+): String = providers.gradleProperty(name).orNull?.trim() ?: fallback()
+
+val localBaseUrl: String = commandLineOr("LOCAL_BASE_URL") { localSetting("LOCAL_BASE_URL", "http://10.0.2.2:8084/api/v1/") }
 
 // The host of the share links (`https://<host>/t/{slug}`) the local build opens. `localhost` matches
 // the api's own default `SITE_PUBLIC_BASE_URL` (http://localhost:8084), so the "Open in app" link the
@@ -35,7 +44,7 @@ val localLanHost: String = localSetting("LOCAL_LAN_HOST", "")
 // takes a return link only under a prefix it lists (PAYMENT_RETURN_URL_PREFIXES). The local api lists
 // eg.bahr.app.local://checkout by default; the local flavor still sends none unless local.properties sets
 // LOCAL_PAYMENT_RETURN_URL=eg.bahr.app.local://checkout, so it keeps working against an api that predates that prefix.
-val localPaymentReturnUrl: String = localSetting("LOCAL_PAYMENT_RETURN_URL")
+val localPaymentReturnUrl: String = commandLineOr("LOCAL_PAYMENT_RETURN_URL") { localSetting("LOCAL_PAYMENT_RETURN_URL") }
 
 // Google Maps key (M4-M2) from the gitignored local.properties (or the CI's environment); never committed. An
 // empty one still builds: the map screen then draws its pins on a plain ground and logs a warning once. Only

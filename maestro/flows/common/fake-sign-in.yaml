@@ -1,0 +1,16 @@
+# The sign-in screen with the local build's fake provider (FAKE_SIGN_IN): Google on Android, Google (and Apple) on iOS,
+# both made-up ID tokens the e2e stack's fake verifier takes. Then "Complete your profile", put off.
+appId: ${APP_ID}
+---
+- extendedWaitUntil:
+    visible:
+      id: sign_in_google
+    timeout: 15000
+- takeScreenshot: ${PLATFORM}-${LANG}-sign-in
+- tapOn:
+    id: sign_in_google
+- extendedWaitUntil:
+    visible:
+      text: ${output.t.later}
+    timeout: 15000
+- tapOn: ${output.t.later}

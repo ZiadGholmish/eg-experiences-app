@@ -1,0 +1,37 @@
+# The hosted checkout: bahr-be's e2e stack serves the fake provider's page (ME-3b, `/e2e/checkout/<providerRef>` on
+# the address the app reached the api at), with a Pay and a Fail button. Either one posts the provider's signed
+# callback, and the page then sends the browser to the app's return link (eg.bahr.app.local://checkout/<ref>), which
+# brings the app back: Android's Custom Tab hands the link to the app, iOS's ASWebAuthenticationSession closes on its
+# scheme. Nothing is pressed to leave the browser; the app reads the booking from the server.
+#
+# Env: BUTTON (Pay | Fail, the page's own labels, the same in both languages: the page is the provider's, in English).
+# Leaves output.pageRef: the booking reference the page shows.
+appId: ${APP_ID}
+---
+# iOS first asks "“Bahr Local” Wants to Use “127.0.0.1” to Sign In" (a system alert in the simulator's language,
+# English: run.sh pins it). Continue opens the page.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: .*Wants to Use.*
+          timeout: 15000
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible:
+      text: Fake checkout
+    timeout: 20000
+- copyTextFrom:
+    text: BRL-[A-Z0-9]+
+- evalScript: ${output.pageRef = maestro.copiedText}
+# The amount the provider is asked for: the server's total for two (the app's hold screen showed the same).
+- assertVisible: 600\.00 EGP
+- takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-5-checkout
+- tapOn: ${BUTTON}
+# Back in the app: the browser is gone without a back press.
+- extendedWaitUntil:
+    notVisible:
+      text: Fake checkout
+    timeout: 20000

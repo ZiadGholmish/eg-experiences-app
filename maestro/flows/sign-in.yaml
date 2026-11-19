@@ -1,0 +1,17 @@
+# ME-3: sign in with the fake provider from Profile, in Arabic or English (LANG): a fresh install, Profile → "Continue
+# with Google" (the local build's FAKE_SIGN_IN: a made-up ID token the e2e stack's fake verifier takes), "Complete your
+# profile" put off, and Profile now shows the account (its provider and the fake address) and "Sign out".
+appId: ${APP_ID}
+name: Sign in with the fake provider
+tags: [auth]
+---
+- runFlow: common/launch.yaml
+- tapOn: ${output.t.profileTab}
+- runFlow: common/fake-sign-in.yaml
+- extendedWaitUntil:
+    visible:
+      id: settings_sign_out
+    timeout: 15000
+- assertVisible:
+    text: Google · .*@example\.com.*
+- takeScreenshot: ${PLATFORM}-${LANG}-signed-in
