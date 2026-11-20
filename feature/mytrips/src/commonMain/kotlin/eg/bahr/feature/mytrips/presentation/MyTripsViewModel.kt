@@ -12,6 +12,7 @@ import eg.bahr.feature.mytrips.data.BookingList
 import eg.bahr.feature.mytrips.data.MyBookingsPagingSource
 import eg.bahr.feature.mytrips.data.MyTripsApiService
 import eg.bahr.feature.mytrips.data.MyTripsRepository
+import eg.bahr.feature.mytrips.data.UpcomingTickets
 import eg.bahr.feature.mytrips.data.allBookings
 import eg.bahr.feature.mytrips.model.MyBookingDto
 import eg.bahr.feature.mytrips.model.MyWaitlistEntryDto
@@ -75,6 +76,11 @@ internal data class MyTripsUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class MyTripsViewModel(
     private val repository: MyTripsRepository,
+    /**
+     * The boarding codes of the week ahead, fetched after each Upcoming read (MO-M2) and never waited for: the list and
+     * the pull's indicator do not depend on them.
+     */
+    private val tickets: UpcomingTickets = UpcomingTickets.None,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MyTripsUiState())
     val uiState: StateFlow<MyTripsUiState> = _uiState.asStateFlow()
@@ -167,7 +173,8 @@ internal class MyTripsViewModel(
         if (_uiState.value.session !is SessionState.SignedIn) return
         refreshJob?.cancel()
         _uiState.update { it.copy(refreshing = true) }
-        reloadAll()
+        // A pull asks again for the codes checked a moment ago too: the traveller asked for everything fresh.
+        reloadAll(forceTickets = true)
         val reads = listOfNotNull(upcomingJob, waitlistJob)
         refreshJob =
             viewModelScope.launch {
@@ -182,8 +189,8 @@ internal class MyTripsViewModel(
     /** "Try again" in the Waiting list section. */
     fun retryWaitlist() = loadWaitlist()
 
-    private fun reloadAll() {
-        loadUpcoming()
+    private fun reloadAll(forceTickets: Boolean = false) {
+        loadUpcoming(forceTickets)
         loadWaitlist()
         pastSource?.invalidate()
     }
@@ -200,7 +207,7 @@ internal class MyTripsViewModel(
      * there are some) while the server is asked. Its answer replaces them; if it cannot be had, the rows shown stay and
      * say how old they are ([MyTripsUiState.upcomingKeptSince]), so they are never passed off as live.
      */
-    private fun loadUpcoming() {
+    private fun loadUpcoming(forceTickets: Boolean = false) {
         if (_uiState.value.session !is SessionState.SignedIn) return
         upcomingJob?.cancel()
         // Keep what is shown while re-reading; only a first read (or one after a failure) shows the skeleton.
@@ -221,8 +228,13 @@ internal class MyTripsViewModel(
                     }
                 }
                 when (val result = repository.allBookings(BookingList.Upcoming)) {
-                    is AppResult.Success ->
+                    is AppResult.Success -> {
                         _uiState.update { it.copy(upcoming = SectionLoad.Loaded(result.data), upcomingKeptSince = null) }
+                        // On a scope of its own, after the list is shown: the codes never hold the list or the pull up.
+                        // A list that changed (a refund re-issues a code without changing its status) asks again for every
+                        // code, each with its tag; only an unchanged one (a 304) may skip those checked a moment ago.
+                        tickets.refresh(result.data, force = forceTickets || !repository.upcomingUnchanged)
+                    }
                     is AppResult.Failure -> {
                         // Rows still shown are the phone's: when they were last current is the store's to say.
                         val keptSince =

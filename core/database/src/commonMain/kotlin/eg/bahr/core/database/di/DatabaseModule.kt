@@ -3,8 +3,10 @@ package eg.bahr.core.database.di
 import eg.bahr.core.database.BookingStore
 import eg.bahr.core.database.DEFAULT_PAST_RETENTION_DAYS
 import eg.bahr.core.database.RoomBookingStore
+import eg.bahr.core.database.TicketCodeStore
 import eg.bahr.core.database.room.openBahrDatabase
 import org.koin.core.module.Module
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 /**
@@ -16,7 +18,9 @@ fun databaseModule(
     pastRetentionDays: Int = DEFAULT_PAST_RETENTION_DAYS,
 ): Module =
     module {
-        single<BookingStore> { RoomBookingStore(openBahrDatabase(databasePath()), pastRetentionDays) }
+        // One store over one database for the bookings and their boarding codes (MO-M2): two singles would open the file twice.
+        single { RoomBookingStore(openBahrDatabase(databasePath()), pastRetentionDays) } binds
+            arrayOf(BookingStore::class, TicketCodeStore::class)
     }
 
 /** The database's file name, in the app's private files on both platforms (:composeApp builds the path). */

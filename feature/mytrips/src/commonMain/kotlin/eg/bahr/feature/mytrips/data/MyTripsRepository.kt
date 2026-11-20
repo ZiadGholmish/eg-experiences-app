@@ -70,6 +70,12 @@ internal interface MyTripsRepository {
     /** [list] as last kept on the phone for the signed-in account, or null (never read, or nothing kept). */
     suspend fun kept(list: BookingList): KeptBookings?
 
+    /**
+     * Whether the last read of Upcoming's first page was a 304 (MO-M2): nothing on it changed since the phone kept it, so
+     * the boarding codes checked a moment ago need not be asked for again. False after any other answer.
+     */
+    val upcomingUnchanged: Boolean
+
     suspend fun waitlist(): AppResult<List<MyWaitlistEntryDto>>
 
     /** Signed out: the waiting-list joins this device made (until sign-in attaches them to the account). */
@@ -93,6 +99,9 @@ internal class DefaultMyTripsRepository(
     private val clock: Clock = Clock.System,
 ) : MyTripsRepository {
     override val session: StateFlow<SessionState> = authSession.state
+
+    override var upcomingUnchanged: Boolean = false
+        private set
 
     override suspend fun loadSession() {
         authSession.load()
@@ -119,9 +128,13 @@ internal class DefaultMyTripsRepository(
     ): AppResult<PageDto<MyBookingDto>> {
         val answer =
             when (val result = api.bookings(list.wire, page, size, etag = kept?.etag)) {
-                is AppResult.Failure -> return result
+                is AppResult.Failure -> {
+                    if (list == BookingList.Upcoming && page == FIRST_PAGE) upcomingUnchanged = false
+                    return result
+                }
                 is AppResult.Success -> result.data
             }
+        if (list == BookingList.Upcoming && page == FIRST_PAGE) upcomingUnchanged = answer is Conditional.NotModified
         return when (answer) {
             is Conditional.NotModified -> {
                 // Without every row the 304 stands for (one no longer decodes), ask again for the whole page.

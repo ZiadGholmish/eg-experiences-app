@@ -24,6 +24,7 @@ import io.ktor.utils.io.errors.IOException
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -91,13 +92,17 @@ class MyTripsRepositoryTest {
     @Test
     fun `the next Upcoming read sends the tag - a 304 answers the kept rows and makes them current`() =
         runTest {
-            repository { page() }.allBookings(BookingList.Upcoming)
+            val first = repository { page() }
+            first.allBookings(BookingList.Upcoming)
+            assertFalse(first.upcomingUnchanged, "a 200: the list may have changed (MO-M2)")
             requests.clear()
 
-            val result =
+            val second =
                 repository {
                     respond("", HttpStatusCode.NotModified, headersOf(HttpHeaders.ETag to listOf(TAG), HttpHeaders.Date to listOf(LATER)))
-                }.allBookings(BookingList.Upcoming)
+                }
+            val result = second.allBookings(BookingList.Upcoming)
+            assertTrue(second.upcomingUnchanged, "a 304: nothing on the list moved")
 
             assertEquals(TAG, requests.single().headers[HttpHeaders.IfNoneMatch])
             assertEquals(listOf("BRL-7K4M2X9P"), (result as AppResult.Success).data.map { it.ref })

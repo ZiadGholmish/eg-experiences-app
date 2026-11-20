@@ -18,11 +18,17 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 internal data class BookingConfirmedUiState(
@@ -51,10 +57,15 @@ internal sealed interface BoardingCode {
     /** A confirmed booking's code is being read. */
     data object Loading : BoardingCode
 
-    /** The code to draw; [saved] when it is the one kept on the phone because the server was not reached. */
+    /**
+     * The code to draw; [saved] when it is the one kept on the phone because the server was not reached. [validOn] is its
+     * day while that is still ahead by the server's clock (MO-M2: fetched ahead): the ticket says the day it boards, never
+     * that it boards now. Null inside the window.
+     */
     data class Shown(
         val code: TicketCodeDto,
         val saved: Boolean = false,
+        val validOn: LocalDate? = null,
     ) : BoardingCode
 
     /** A confirmed booking the server has no code for (409 `TICKET_NOT_AVAILABLE`: its date has passed, say). */
@@ -93,7 +104,54 @@ internal class BookingConfirmedViewModel(
 
     init {
         load()
+        followBoardingWindow()
     }
+
+    /**
+     * A code on screen changes with the clock alone (MO-M2): "valid on <day>" becomes the code to board with when its day
+     * starts, and the code goes when its day ends. Waits towards the next of those deadlines by the server-corrected
+     * clock, judging the code again after each wait until it has changed: never a counter. Each wait is at most
+     * [WINDOW_RECHECK], because a timer counts the phone's uptime (it stops in deep sleep) while the deadline is wall-clock
+     * time; a wait that ends early is simply taken again (MO-M2 review #1). A return to the screen judges it at once too
+     * ([refresh]).
+     */
+    private fun followBoardingWindow() {
+        viewModelScope.launch {
+            uiState.map { it.boarding as? BoardingCode.Shown }.distinctUntilChanged().collectLatest { shown ->
+                val change = shown?.let(::nextBoardingChange) ?: return@collectLatest
+                var before = repository.ticketClock(ref)
+                while (true) {
+                    delay((change - before).coerceAtMost(WINDOW_RECHECK))
+                    val after = repository.ticketClock(ref)
+                    val now = boardingAt(shown.code, shown.saved, after)
+                    if (now != shown) {
+                        _uiState.update { if (it.boarding == shown) it.copy(boarding = now) else it }
+                        return@collectLatest
+                    }
+                    // A clock that does not move at all cannot reach the deadline (a test's fixed clock); a return to the
+                    // screen judges the code again. One set back (a new skew) is simply waited on.
+                    if (after == before) return@collectLatest
+                    before = after
+                }
+            }
+        }
+    }
+
+    /**
+     * The code on screen judged again by the server-corrected clock now (MO-M2 review #1): past its day it goes, and a
+     * "valid on" whose day has started becomes the code to board with, whether or not the server can be reached.
+     */
+    private suspend fun rejudgeShownCode() {
+        val shown = _uiState.value.boarding as? BoardingCode.Shown ?: return
+        val now = shownAt(shown.code, shown.saved)
+        if (now != shown) _uiState.update { if (it.boarding == shown) it.copy(boarding = now) else it }
+    }
+
+    /** [code] as the ticket shows it now: inside its window, before its day ("valid on"), or over (MO-M2). */
+    private suspend fun shownAt(
+        code: TicketCodeDto,
+        saved: Boolean = false,
+    ): BoardingCode = boardingAt(code, saved, repository.ticketClock(ref))
 
     private var refreshJob: Job? = null
     private var quoteJob: Job? = null
@@ -155,12 +213,13 @@ internal class BookingConfirmedViewModel(
                             }
                             // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
                             val saved = if (result.error.unreachable) repository.savedTicket(ref) else null
+                            val boarding = saved?.let { shownAt(it, saved = true) } as? BoardingCode.Shown ?: BoardingCode.None
                             _uiState.update {
                                 it.copy(
                                     isLoading = false,
                                     booking = null,
                                     error = result.error,
-                                    boarding = saved?.let { code -> BoardingCode.Shown(code, saved = true) } ?: BoardingCode.None,
+                                    boarding = boarding,
                                     keptSince = null,
                                 )
                             }
@@ -191,6 +250,10 @@ internal class BookingConfirmedViewModel(
         refreshJob?.cancel()
         refreshJob =
             viewModelScope.launch {
+                // First, before the server is asked (a weak line can take a whole timeout): back in front after a night in
+                // the background, yesterday's code must not stand as boarding now while the read is on its way, or after it
+                // fails offline.
+                rejudgeShownCode()
                 coroutineScope {
                     val early = if (shownBooking.ticketState == TicketState.Confirmed) async { repository.ticket(ref) } else null
                     when (val result = repository.bookingByRef(ref)) {
@@ -431,7 +494,7 @@ internal class BookingConfirmedViewModel(
             return BoardingCode.None
         }
         return when (val result = ticket?.await() ?: repository.ticket(ref)) {
-            is AppResult.Success -> BoardingCode.Shown(result.data)
+            is AppResult.Success -> shownAt(result.data)
             is AppResult.Failure ->
                 when {
                     // The repository has already forgotten a kept code on these.
@@ -450,10 +513,13 @@ internal class BookingConfirmedViewModel(
         error: AppError,
         shown: BoardingCode.Shown?,
     ): BoardingCode {
-        val saved = if (error.unreachable) repository.savedTicket(ref)?.let { BoardingCode.Shown(it, saved = true) } else null
+        val saved = if (error.unreachable) repository.savedTicket(ref)?.let { shownAt(it, saved = true) as? BoardingCode.Shown } else null
         return saved ?: shown ?: BoardingCode.Failed(error)
     }
 }
+
+/** The longest single wait of the boarding window's follower: the screen catches up within this after a deep sleep. */
+private val WINDOW_RECHECK = 1.minutes
 
 /** openapi `BookingCancellationQuote.status` for a booking already cancelled. */
 private const val STATUS_CANCELLED = "CANCELLED"

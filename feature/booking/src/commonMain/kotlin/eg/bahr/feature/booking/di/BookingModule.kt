@@ -1,10 +1,10 @@
 package eg.bahr.feature.booking.di
 
+import eg.bahr.core.datastore.LegacyTicketCodes
 import eg.bahr.feature.booking.data.BookingApiService
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.data.DefaultBookingRepository
 import eg.bahr.feature.booking.data.StoredBookingsSignOut
-import eg.bahr.feature.booking.data.TicketCodesSignOut
 import eg.bahr.feature.booking.navigation.HoldRoute
 import eg.bahr.feature.booking.presentation.BookingConfirmedViewModel
 import eg.bahr.feature.booking.presentation.BookingViewModel
@@ -19,18 +19,14 @@ import org.koin.dsl.module
 val bookingModule =
     module {
         single { BookingApiService(get()) }
-        // The boarding codes kept for offline use (M5-M4) are core:datastore's TicketCodeStore.
-        // A booking's details kept for offline use (MO-M1) are core:database's BookingStore.
+        // A booking's details (MO-M1) and its boarding code (M5-M4; with the bookings since MO-M2) kept for offline use are
+        // core:database's BookingStore and TicketCodeStore, one store.
         single<BookingRepository> { DefaultBookingRepository(get(), get(), tickets = get(), store = get()) }
-        // Started by :composeApp at launch: the kept codes (M5-M4 review #2) and the kept bookings (MO-M1) go the moment
-        // nobody is signed in.
+        // Started by :composeApp at launch: the kept bookings and their codes (M5-M4 review #2, MO-M1) go the moment nobody
+        // is signed in, in one clear; the codes an older version kept in preferences go once.
         single<BookingSessionCleanup> {
-            val codes = TicketCodesSignOut(session = get(), tickets = get())
-            val bookings = StoredBookingsSignOut(session = get(), store = get())
-            BookingSessionCleanup { scope ->
-                codes.start(scope)
-                bookings.start(scope)
-            }
+            val legacy = get<LegacyTicketCodes>()
+            StoredBookingsSignOut(session = get(), store = get(), forgetLegacyCodes = legacy::forget)
         }
         // The hold reminder (M3-M7): one per app, so the placement, the held seats and Home's card share what was
         // scheduled. The platform's scheduler comes from :composeApp's entry points; a graph without one (tests)

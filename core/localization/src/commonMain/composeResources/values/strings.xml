@@ -332,6 +332,7 @@
     <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
     <string name="ticket_qr_description">Boarding QR code for booking %1$s</string>
     <string name="ticket_qr_saved">You’re offline. This is the boarding code saved on your phone.</string>
+    <string name="ticket_qr_valid_on">Valid for boarding on %1$s</string>
     <string name="ticket_qr_failed">We couldn’t load your boarding code.</string>
     <string name="ticket_qr_unavailable">This booking has no boarding code any more.</string>
     <string name="ticket_qr_none_cancelled">No boarding code: the booking was cancelled.</string>

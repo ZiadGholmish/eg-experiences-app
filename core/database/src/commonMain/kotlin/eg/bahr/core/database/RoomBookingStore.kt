@@ -8,6 +8,7 @@ import eg.bahr.core.database.room.BookingSummaryEntity
 import eg.bahr.core.database.room.EPOCH_ROW
 import eg.bahr.core.database.room.OWNER_ACCOUNT
 import eg.bahr.core.database.room.StoreEpochEntity
+import eg.bahr.core.database.room.TicketCodeEntity
 import eg.bahr.core.database.room.TripSnapshotEntity
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -15,12 +16,16 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 /**
- * [BookingStore] on Room. Every write that keeps a server answer runs in one write transaction that first checks the
- * epoch, so a [clearAccount] (which bumps it in its own transaction) either runs before the write, and the write is
- * refused, or after it, and removes what it wrote: never a row of the account that left surviving the clear.
+ * [BookingStore] and [TicketCodeStore] on Room, one object over one database (MO-M2 folded the codes in, so a sync drops a
+ * code in the same transaction that shows its booking cancelled or moved). Every write that keeps a server answer runs in
+ * one write transaction that first checks the epoch, so a [clearAccount] (which bumps it in its own transaction) either
+ * runs before the write, and the write is refused, or after it, and removes what it wrote: never a row (or a code) of the
+ * account that left surviving the clear.
  *
  * [pastRetentionDays]: a booking is kept until that many days after its trip's last day (Cairo calendar, the trips'
  * own), then pruned with its trip's text once nothing else refers to it.
@@ -29,7 +34,8 @@ internal class RoomBookingStore(
     private val database: BahrDatabase,
     private val pastRetentionDays: Int = DEFAULT_PAST_RETENTION_DAYS,
     private val clock: Clock = Clock.System,
-) : BookingStore {
+) : BookingStore,
+    TicketCodeStore {
     private val dao = database.bookings()
 
     override suspend fun epoch(): StoreEpoch = StoreEpoch(dao.epoch() ?: 0L)
@@ -55,9 +61,36 @@ internal class RoomBookingStore(
         writeIfCurrent(epoch) {
             pages.forEach { keepPage(list, it) }
             trips.forEach { keepTrip(it) }
+            pages.forEach { dropCodesOf(it.rows) }
+            if (list == UPCOMING_LIST) dropCodesNotListed(pages)
             pruneLocked()
             true
         }
+
+    /**
+     * [rows] are the server's latest word on their bookings: one no longer CONFIRMED has no code any more, and one on another
+     * day than its code was moved, which makes the old code board nobody (openapi `getBookingTicket`).
+     */
+    private suspend fun dropCodesOf(rows: List<StoredBooking>) {
+        rows.forEach { row ->
+            if (row.status != CONFIRMED) {
+                dao.deleteCode(OWNER_ACCOUNT, row.ref)
+            } else {
+                departureDayOf(row.json)?.let { dao.deleteCodeNotOn(OWNER_ACCOUNT, row.ref, it.toString()) }
+            }
+        }
+    }
+
+    /**
+     * Upcoming read whole, from its first page to its last, lists every booking that still has a bus ahead: a kept code for
+     * a booking it does not list was cancelled (or moved into the past) since. A partial read (a capped one) proves nothing.
+     */
+    private suspend fun dropCodesNotListed(pages: List<ListPage>) {
+        val first = pages.firstOrNull()?.takeIf { it.page == FIRST_PAGE } ?: return
+        val last = pages.last()
+        if (last.rows.isNotEmpty() && last.page + 1 < last.pages) return
+        dao.deleteCodesNotIn(OWNER_ACCOUNT, pages.flatMap { page -> page.rows.map { it.ref } }, first.fetchedAt.toEpochMilliseconds())
+    }
 
     private suspend fun keepPage(
         list: String,
@@ -151,6 +184,7 @@ internal class RoomBookingStore(
             // shows cancelled in both). Its place in the list stays; the next list read reorders it if it moved.
             dao.updateSummaries(OWNER_ACCOUNT, booking.ref, booking.status, booking.lastDay.toString(), booking.tripSlug, booking.json)
             trip?.let { keepTrip(it) }
+            dropCodesOf(listOf(booking))
             pruneLocked()
             true
         }
@@ -165,6 +199,7 @@ internal class RoomBookingStore(
         database.withWriteTransaction {
             dao.deleteDetail(OWNER_ACCOUNT, ref)
             dao.deleteSummary(OWNER_ACCOUNT, ref)
+            dao.deleteCode(OWNER_ACCOUNT, ref)
             dao.pruneOrphanTrips()
         }
     }
@@ -178,10 +213,86 @@ internal class RoomBookingStore(
             dao.deleteAllListStates(OWNER_ACCOUNT)
             dao.deleteAllDetails(OWNER_ACCOUNT)
             dao.deleteAllTrips(OWNER_ACCOUNT)
+            dao.deleteAllCodes(OWNER_ACCOUNT)
             // Bumped even with nothing to delete: a read for the account that left may still be on its way.
             dao.setEpoch(StoreEpochEntity(EPOCH_ROW, (dao.epoch() ?: 0L) + 1))
         }
     }
+
+    // ---------- boarding codes (MO-M2) ----------
+
+    override suspend fun code(ref: String): StoredTicketCode? =
+        dao.code(OWNER_ACCOUNT, ref)?.let {
+            StoredTicketCode(
+                ref = it.ref,
+                qrPayload = it.qrPayload,
+                validFrom = it.validFrom,
+                validUntil = it.validUntil,
+                etag = it.etag,
+                checkedAt = Instant.fromEpochMilliseconds(it.checkedAtMillis),
+                skew = it.skewMillis.milliseconds,
+            )
+        }
+
+    override suspend fun saveCode(
+        code: StoredTicketCode,
+        epoch: StoreEpoch,
+    ): Boolean {
+        val from = parseInstant(code.validFrom) ?: return false
+        val until = parseInstant(code.validUntil) ?: return false
+        // Already over by the server's clock: nothing to keep (the prune would only drop it again).
+        if (until <= clock.now() + code.skew) return false
+        val day = from.toLocalDateTime(TRIPS_TIME_ZONE).date
+        return writeIfCurrent(epoch) {
+            // The booking as kept says this code is stale (cancelled, or moved off its day): the answer raced the sync that
+            // dropped it, and must not bring it back.
+            val detail = dao.detail(OWNER_ACCOUNT, code.ref)
+            val summary = if (detail == null) dao.summary(OWNER_ACCOUNT, code.ref) else null
+            val status = detail?.status ?: summary?.status
+            val keptDay = (detail?.json ?: summary?.json)?.let(::departureDayOf)
+            val stale = status != null && (status != CONFIRMED || (keptDay != null && keptDay != day))
+            if (stale) {
+                false
+            } else {
+                dao.upsertCode(
+                    TicketCodeEntity(
+                        owner = OWNER_ACCOUNT,
+                        ref = code.ref,
+                        qrPayload = code.qrPayload,
+                        validFrom = code.validFrom,
+                        validUntil = code.validUntil,
+                        validUntilMillis = until.toEpochMilliseconds(),
+                        day = day.toString(),
+                        etag = code.etag,
+                        checkedAtMillis = code.checkedAt.toEpochMilliseconds(),
+                        skewMillis = code.skew.inWholeMilliseconds,
+                    ),
+                )
+                true
+            }
+        }
+    }
+
+    override suspend fun confirmCode(
+        ref: String,
+        checkedAt: Instant,
+        skew: Duration,
+        epoch: StoreEpoch,
+    ): Boolean =
+        writeIfCurrent(epoch) {
+            dao.touchCode(OWNER_ACCOUNT, ref, checkedAt.toEpochMilliseconds(), skew.inWholeMilliseconds) > 0
+        }
+
+    override suspend fun forgetCode(ref: String) {
+        database.withWriteTransaction { dao.deleteCode(OWNER_ACCOUNT, ref) }
+    }
+
+    private fun parseInstant(text: String): Instant? =
+        try {
+            Instant.parse(text)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
 
     override suspend fun prune() {
         database.withWriteTransaction { pruneLocked() }
@@ -220,6 +331,7 @@ internal class RoomBookingStore(
         dao.pruneSummaries(before)
         dao.pruneDetails(before)
         dao.pruneOrphanTrips()
+        dao.pruneCodes(clock.now().toEpochMilliseconds())
     }
 
     private fun today(): LocalDate = clock.now().toLocalDateTime(TRIPS_TIME_ZONE).date
@@ -228,6 +340,9 @@ internal class RoomBookingStore(
 
     private companion object {
         const val FIRST_PAGE = 0
+
+        /** openapi `Booking.status` of a paid booking with a bus ahead: the only one with a boarding code. */
+        const val CONFIRMED = "CONFIRMED"
 
         /** The trips' calendar (openapi: dates are Cairo days), so "30 days after the trip" does not move with the phone. */
         val TRIPS_TIME_ZONE = TimeZone.of("Africa/Cairo")

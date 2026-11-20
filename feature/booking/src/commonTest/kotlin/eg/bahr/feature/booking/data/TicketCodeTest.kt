@@ -1,16 +1,15 @@
 package eg.bahr.feature.booking.data
 
 import eg.bahr.core.common.auth.AuthTokens
-import eg.bahr.core.common.auth.SessionStore
 import eg.bahr.core.common.auth.StoredSession
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
-import eg.bahr.core.datastore.StoredTicketCode
-import eg.bahr.core.datastore.TicketCodeStore
+import eg.bahr.core.database.StoredTicketCode
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.apiHttpClient
 import eg.bahr.core.network.auth.AuthSession
+import eg.bahr.core.testing.FakeSessionStore
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.respondError
@@ -26,52 +25,84 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /**
  * `getBookingTicket` (M5-M4) through the app's real client on a MockEngine, answered with the contract's examples, and
- * what [DefaultBookingRepository] keeps of it for the bus with no signal.
+ * what [DefaultBookingRepository] keeps of it for the bus with no signal (MO-M2: with its tag and the server's clock, in
+ * core:database's store): asked again with `If-None-Match`, a 304 answering the kept code, 409/404 forgetting it, and a
+ * kept code served only until its day ends by the server-corrected clock.
  */
 class TicketCodeTest {
     private val requests = mutableListOf<HttpRequestData>()
     private val store = MemoryTicketCodes()
+    private val sessionStore = FakeSessionStore(SIGNED_IN)
 
-    /** The departure's day (the example's 2026-11-21, Cairo) at noon: the code is still good. */
+    /** The departure's day (the example's 2026-11-21, Cairo) at noon by the phone: the code is still good. */
     private val sameDay = FixedClock(Instant.parse("2026-11-21T10:00:00Z"))
 
     private fun repository(
-        answer: () -> Pair<String, HttpStatusCode>?,
-        signedIn: Boolean = true,
         clock: Clock = sameDay,
+        answer: () -> Answer?,
     ): DefaultBookingRepository {
         val engine =
             MockEngine { request ->
                 requests += request
-                val (body, status) = answer() ?: throw IOException("no signal")
-                respond(body, status, headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+                val (body, status, etag) = answer() ?: throw IOException("no signal")
+                val headers =
+                    listOfNotNull(
+                        HttpHeaders.ContentType to listOf(ContentType.Application.Json.toString()),
+                        HttpHeaders.Date to listOf(SERVER_DATE),
+                        etag?.let { HttpHeaders.ETag to listOf(it) },
+                    )
+                respond(body, status, headersOf(*headers.toTypedArray()))
             }
         val client = apiHttpClient(engine, ApiConfig(BASE_URL, isDebug = false)) { "ar" }
-        return DefaultBookingRepository(
-            BookingApiService(client),
-            AuthSession(if (signedIn) SignedIn else SignedOut),
-            store,
-            FakeBookingStore(),
-            clock = clock,
-        )
+        return DefaultBookingRepository(BookingApiService(client), AuthSession(sessionStore), store, FakeBookingStore(), clock = clock)
     }
 
     @Test
-    fun `reads the contract's example and keeps it`() =
+    fun `reads the contract's example and keeps it with its tag and the server's clock`() =
         runTest {
-            val result = repository({ TICKET to HttpStatusCode.OK }).ticket(REF)
+            val result = repository { Answer(TICKET, HttpStatusCode.OK, TAG) }.ticket(REF)
 
             val sent = requests.single()
             assertEquals(HttpMethod.Get, sent.method)
             assertEquals("/api/v1/bookings/$REF/ticket", sent.url.encodedPath)
+            assertNull(sent.headers[HttpHeaders.IfNoneMatch], "nothing kept: nothing to send back")
             assertEquals(BookingFixtures.ticketCode(), (result as AppResult.Success).data)
-            assertEquals(STORED, store.codes[REF])
+            val kept = store.codes.getValue(REF)
+            assertEquals(TAG, kept.etag)
+            assertEquals(Instant.parse("2026-11-21T10:05:00Z"), kept.checkedAt, "the answer's Date")
+            assertEquals(5.minutes, kept.skew, "the server's clock is five minutes ahead of the phone's")
+        }
+
+    @Test
+    fun `a kept code is asked for with its tag - a 304 answers it and makes it current`() =
+        runTest {
+            store.codes[REF] = STORED
+
+            val result = repository { Answer("", HttpStatusCode.NotModified, TAG) }.ticket(REF)
+
+            assertEquals(TAG, requests.single().headers[HttpHeaders.IfNoneMatch])
+            assertEquals(BookingFixtures.ticketCode(), (result as AppResult.Success).data)
+            assertEquals(listOf(REF), store.confirmed)
+            assertEquals(5.minutes, store.codes.getValue(REF).skew)
+        }
+
+    @Test
+    fun `a changed tag - a new code after a refund - replaces the kept one`() =
+        runTest {
+            store.codes[REF] = STORED.copy(qrPayload = "OLDCODE")
+
+            repository { Answer(TICKET, HttpStatusCode.OK, "W/\"t2\"") }.ticket(REF)
+
+            assertEquals(BookingFixtures.QR_PAYLOAD, store.codes.getValue(REF).qrPayload)
+            assertEquals("W/\"t2\"", store.codes.getValue(REF).etag)
         }
 
     @Test
@@ -79,7 +110,7 @@ class TicketCodeTest {
         runTest {
             store.codes[REF] = STORED
 
-            val result = repository({ NOT_AVAILABLE to HttpStatusCode.Conflict }).ticket(REF)
+            val result = repository { Answer(NOT_AVAILABLE, HttpStatusCode.Conflict) }.ticket(REF)
 
             val error = assertIs<AppError.Api>((result as AppResult.Failure).error)
             assertEquals(ApiErrorCodes.CONFLICT, error.code)
@@ -92,7 +123,7 @@ class TicketCodeTest {
         runTest {
             store.codes[REF] = STORED
 
-            repository({ NOT_FOUND to HttpStatusCode.NotFound }).ticket(REF)
+            repository { Answer(NOT_FOUND, HttpStatusCode.NotFound) }.ticket(REF)
 
             assertNull(store.codes[REF])
         }
@@ -101,7 +132,7 @@ class TicketCodeTest {
     fun `no signal keeps the kept code and it is served while its day lasts`() =
         runTest {
             store.codes[REF] = STORED
-            val repository = repository({ null })
+            val repository = repository { null }
 
             assertIs<AppResult.Failure>(repository.ticket(REF))
 
@@ -110,24 +141,56 @@ class TicketCodeTest {
         }
 
     @Test
-    fun `a kept code is not served once its day is over`() =
+    fun `a kept code is not served once its day is over by the server's clock - whatever the phone says`() =
         runTest {
-            store.codes[REF] = STORED
+            // validUntil is 2026-11-22T00:00+02:00, 22:00Z. The phone says 21:00Z, but its last answer put the server two
+            // hours ahead: over.
+            store.codes[REF] = STORED.copy(skew = 2.hours)
+            assertNull(repository(FixedClock(Instant.parse("2026-11-21T21:00:00Z"))) { null }.savedTicket(REF))
 
-            val dayAfter = repository({ null }, clock = FixedClock(Instant.parse("2026-11-21T22:00:00Z")))
-
-            assertNull(dayAfter.savedTicket(REF), "validUntil is 2026-11-22T00:00+02:00, which is 22:00Z")
+            // The phone says 23:00Z (its clock runs fast), the server is two hours behind it: still the code's day.
+            store.codes[REF] = STORED.copy(skew = (-2).hours)
+            assertEquals(
+                BookingFixtures.ticketCode(),
+                repository(FixedClock(Instant.parse("2026-11-21T23:00:00Z"))) { null }.savedTicket(REF),
+            )
         }
 
     @Test
-    fun `signed out - no kept code is served and all are forgotten`() =
+    fun `the ticket's clock is the phone's corrected by the kept code's skew`() =
         runTest {
+            store.codes[REF] = STORED.copy(skew = 2.hours)
+
+            assertEquals(Instant.parse("2026-11-21T12:00:00Z"), repository { null }.ticketClock(REF))
+        }
+
+    @Test
+    fun `signed out - no kept code is served - and none is kept`() =
+        runTest {
+            sessionStore.session = null
             store.codes[REF] = STORED
-            store.codes["BRL-OTHER"] = STORED.copy(ref = "BRL-OTHER")
+            val repository = repository { Answer(TICKET, HttpStatusCode.OK, TAG) }
 
-            assertNull(repository({ null }, signedIn = false).savedTicket(REF))
+            assertNull(repository.savedTicket(REF))
 
-            assertTrue(store.codes.isEmpty())
+            store.codes.clear()
+            repository.ticket(REF)
+            assertNull(store.codes[REF], "a code is kept for a signed-in account only")
+        }
+
+    @Test
+    fun `a code answered after a sign-out began is not kept for the next account`() =
+        runTest {
+            val repository =
+                repository {
+                    // The account's clear lands while the request is on its way.
+                    store.clear()
+                    Answer(TICKET, HttpStatusCode.OK, TAG)
+                }
+
+            assertIs<AppResult.Success<*>>(repository.ticket(REF))
+
+            assertNull(store.codes[REF])
         }
 
     @Test
@@ -138,7 +201,7 @@ class TicketCodeTest {
             val repository =
                 DefaultBookingRepository(
                     BookingApiService(apiHttpClient(engine, ApiConfig(BASE_URL, isDebug = false)) { "ar" }),
-                    AuthSession(SignedIn),
+                    AuthSession(sessionStore),
                     store,
                     FakeBookingStore(),
                     clock = sameDay,
@@ -149,24 +212,12 @@ class TicketCodeTest {
             assertEquals(STORED, store.codes[REF])
         }
 
-    private class MemoryTicketCodes : TicketCodeStore {
-        val codes = linkedMapOf<String, StoredTicketCode>()
-
-        override suspend fun code(ref: String): StoredTicketCode? = codes[ref]
-
-        override suspend fun save(
-            code: StoredTicketCode,
-            now: Instant,
-        ) {
-            codes[code.ref] = code
-        }
-
-        override suspend fun remove(ref: String) {
-            codes.remove(ref)
-        }
-
-        override suspend fun clear() = codes.clear()
-    }
+    /** One answer of the mock server: its body, status and `ETag`. */
+    private data class Answer(
+        val body: String,
+        val status: HttpStatusCode,
+        val etag: String? = null,
+    )
 
     private class FixedClock(
         private val now: Instant,
@@ -174,30 +225,19 @@ class TicketCodeTest {
         override fun now(): Instant = now
     }
 
-    private object SignedOut : SessionStore {
-        override suspend fun read(): StoredSession? = null
-
-        override suspend fun write(session: StoredSession?) = Unit
-    }
-
-    private object SignedIn : SessionStore {
-        override suspend fun read(): StoredSession =
-            StoredSession(
-                tokens =
-                    AuthTokens(
-                        accessToken = "access",
-                        accessTokenExpiresAt = "2099-01-01T00:00:00Z",
-                        refreshToken = "refresh",
-                        refreshTokenExpiresAt = "2099-01-01T00:00:00Z",
-                    ),
-            )
-
-        override suspend fun write(session: StoredSession?) = Unit
-    }
-
     private companion object {
         const val BASE_URL = "http://localhost/api/v1/"
         const val REF = "BRL-7K4M2X9P"
+        const val TAG = "W/\"t1\""
+
+        /** Five minutes after [sameDay] by the phone: the server's clock runs ahead. */
+        const val SERVER_DATE = "Sat, 21 Nov 2026 10:05:00 GMT"
+
+        val SIGNED_IN =
+            StoredSession(
+                AuthTokens("access", "2099-01-01T00:00:00Z", "refresh", "2099-01-01T00:00:00Z"),
+                accountName = "Sara",
+            )
 
         val STORED =
             StoredTicketCode(
@@ -205,6 +245,9 @@ class TicketCodeTest {
                 qrPayload = BookingFixtures.QR_PAYLOAD,
                 validFrom = "2026-11-21T00:00:00+02:00",
                 validUntil = "2026-11-22T00:00:00+02:00",
+                etag = TAG,
+                checkedAt = Instant.parse("2026-11-20T08:00:00Z"),
+                skew = Duration.ZERO,
             )
 
         /** openapi `getBookingTicket` 200 example. */

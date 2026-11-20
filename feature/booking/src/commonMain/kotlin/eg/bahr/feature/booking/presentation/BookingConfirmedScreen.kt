@@ -98,6 +98,7 @@ import eg.bahr.core.localization.generated.resources.ticket_qr_none_expired
 import eg.bahr.core.localization.generated.resources.ticket_qr_none_unpaid
 import eg.bahr.core.localization.generated.resources.ticket_qr_saved
 import eg.bahr.core.localization.generated.resources.ticket_qr_unavailable
+import eg.bahr.core.localization.generated.resources.ticket_qr_valid_on
 import eg.bahr.core.localization.generated.resources.ticket_row_date
 import eg.bahr.core.localization.generated.resources.ticket_row_departure
 import eg.bahr.core.localization.generated.resources.ticket_row_host
@@ -340,13 +341,15 @@ private fun BoardingSection(
 
 /**
  * The QR on a white card (in every theme: a camera reads dark on light), the reference under it left to right (a host
- * can type it in by hand), and, for a code kept on the phone, a line saying it is shown offline.
+ * can type it in by hand), for a code before its day the day it boards (MO-M2), and, for a code kept on the phone, a
+ * line saying it is shown offline.
  */
 @Composable
 private fun BoardingCard(shown: BoardingCode.Shown) {
     val x = BahrTheme.colors
     val code = shown.code
-    FullBrightnessWhileShown()
+    // Only a code to board with now: a look at next week's ticket must not flare the screen (MO-M2 review #4).
+    if (shown.validOn == null) FullBrightnessWhileShown()
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -370,6 +373,27 @@ private fun BoardingCard(shown: BoardingCode.Shown) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier.testTag(TICKET_QR_REF_TAG),
             )
+        }
+        // Fetched ahead (MO-M2): a code before its day is the right one to keep, but boards nobody yet. Said, never implied.
+        shown.validOn?.let { day ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.testTag(TICKET_QR_VALID_ON_TAG),
+            ) {
+                Icon(
+                    imageVector = BahrIcons.EventUpcoming.outlined(),
+                    // The line next to it says it.
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(BahrSize.iconMedium),
+                )
+                Text(
+                    text = stringResource(Res.string.ticket_qr_valid_on, BahrFormat.date(day)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         if (shown.saved) {
             Row(
@@ -1072,6 +1096,7 @@ internal const val TICKET_CALENDAR_TAG = "ticket_calendar"
 internal const val TICKET_QR_TAG = "ticket_qr"
 internal const val TICKET_QR_REF_TAG = "ticket_qr_ref"
 internal const val TICKET_QR_SAVED_TAG = "ticket_qr_saved"
+internal const val TICKET_QR_VALID_ON_TAG = "ticket_qr_valid_on"
 internal const val TICKET_QR_LINE_TAG = "ticket_qr_line"
 internal const val TICKET_QR_RETRY_TAG = "ticket_qr_retry"
 

@@ -86,11 +86,15 @@ internal class BookingApiService(
     /**
      * `getBookingTicket` (M5-B6): the booking's boarding QR. Ownership as for [bookingByRef]: the signed-in customer's
      * token, which the client adds. 409 `TICKET_NOT_AVAILABLE` when the booking has none (not confirmed, past, called
-     * off); 404 as for an unknown reference.
+     * off); 404 as for an unknown reference. [etag] is the kept code's tag (MO-M2): the server answers 304 while the code
+     * is unchanged, and the answer's `Date` is the server's clock the code's window is judged by.
      */
-    suspend fun ticket(ref: String): AppResult<TicketCodeDto> =
-        callApi {
-            client.get("bookings/$ref/ticket")
+    suspend fun ticket(
+        ref: String,
+        etag: String? = null,
+    ): AppResult<Conditional<TicketCodeDto>> =
+        callApiConditional {
+            client.get("bookings/$ref/ticket") { ifNoneMatch(etag) }
         }
 
     /**

@@ -5,8 +5,7 @@ import eg.bahr.core.common.auth.SessionStore
 import eg.bahr.core.common.auth.StoredSession
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
-import eg.bahr.core.datastore.StoredTicketCode
-import eg.bahr.core.datastore.TicketCodeStore
+import eg.bahr.core.database.StoredTicketCode
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
@@ -28,6 +27,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -120,25 +120,6 @@ class CancelBookingApiTest {
             assertEquals(BookingFixtures.cancellation(refundStatus = "REQUESTED", expectedBy = null, initiator = "STAFF"), cancellation)
         }
 
-    private class MemoryTicketCodes : TicketCodeStore {
-        val codes = linkedMapOf<String, StoredTicketCode>()
-
-        override suspend fun code(ref: String): StoredTicketCode? = codes[ref]
-
-        override suspend fun save(
-            code: StoredTicketCode,
-            now: Instant,
-        ) {
-            codes[code.ref] = code
-        }
-
-        override suspend fun remove(ref: String) {
-            codes.remove(ref)
-        }
-
-        override suspend fun clear() = codes.clear()
-    }
-
     private object SignedIn : SessionStore {
         override suspend fun read(): StoredSession =
             StoredSession(
@@ -165,6 +146,9 @@ class CancelBookingApiTest {
                 qrPayload = BookingFixtures.QR_PAYLOAD,
                 validFrom = "2026-11-21T00:00:00+02:00",
                 validUntil = "2026-11-22T00:00:00+02:00",
+                etag = "W/\"t\"",
+                checkedAt = Instant.parse("2026-11-19T10:00:00Z"),
+                skew = Duration.ZERO,
             )
 
         /** openapi `BookingCancellationQuote`: a paid booking, all back until 72 h before it leaves. */

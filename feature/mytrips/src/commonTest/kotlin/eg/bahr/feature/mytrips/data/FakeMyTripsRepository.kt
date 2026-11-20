@@ -63,6 +63,9 @@ internal class FakeMyTripsRepository(
 
     override suspend fun kept(list: BookingList): KeptBookings? = kept[list]
 
+    /** Upcoming answered 304 (MO-M2): true by default, so a visit leaves the recently checked codes alone. */
+    override var upcomingUnchanged: Boolean = true
+
     override suspend fun waitlist(): AppResult<List<MyWaitlistEntryDto>> {
         waitlistReads++
         return waitlist.invoke()

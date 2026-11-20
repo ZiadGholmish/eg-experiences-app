@@ -6,10 +6,10 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.database.BookingStore
 import eg.bahr.core.database.StoreEpoch
 import eg.bahr.core.database.StoredDetail
+import eg.bahr.core.database.StoredTicketCode
+import eg.bahr.core.database.TicketCodeStore
 import eg.bahr.core.database.storedBookingOf
 import eg.bahr.core.database.tripSnapshotOf
-import eg.bahr.core.datastore.StoredTicketCode
-import eg.bahr.core.datastore.TicketCodeStore
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.Conditional
 import eg.bahr.core.network.auth.AuthSession
@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -78,15 +79,24 @@ internal interface BookingRepository {
 
     /**
      * The booking's boarding QR from the server (`getBookingTicket`, M5-M4). An answer is kept on the device for the bus
-     * with no signal; the server saying there is none (409, 404) forgets the kept one, as the contract asks.
+     * with no signal (signed in: MO-M2 keeps them with the bookings), asked for again with its tag (304 when unchanged);
+     * the server saying there is none (409, 404) forgets the kept one, as the contract asks.
      */
     suspend fun ticket(ref: String): AppResult<TicketCodeDto>
 
     /**
-     * The code kept from an earlier [ticket] for [ref], while its day has not ended and someone is signed in (the
-     * screen reads bookings by the account's token alone); null otherwise.
+     * The code kept for [ref] (from [ticket], or fetched ahead by My trips, MO-M2), while its day has not ended by the
+     * server's clock ([ticketClock]) and someone is signed in (the screen reads bookings by the account's token alone);
+     * null otherwise. It may be one for a day still ahead: the screen says which day it boards.
      */
     suspend fun savedTicket(ref: String): TicketCodeDto?
+
+    /**
+     * The server's clock now as far as the phone knows (MO-M2): the phone's, corrected by the skew of the last answer
+     * about [ref]'s code (kept with it, so it holds offline), else of the last answer this process had; the phone's own
+     * when there is neither. What a code's window (`validFrom` ≤ now < `validUntil`) is judged by.
+     */
+    suspend fun ticketClock(ref: String): Instant
 
     /** Forgets the code kept for [ref]: the booking read says it is no longer a ticket for a bus ahead. */
     suspend fun forgetTicket(ref: String)
@@ -126,8 +136,9 @@ internal data class KeptBooking(
 )
 
 /**
- * A pass-through, except what is kept for offline use: the boarding codes (M5-M4) in [tickets], and a signed-in
- * account's bookings as `getBooking` answers them (MO-M1) in [store]. The store failing never fails the screen.
+ * A pass-through, except what is kept for offline use: a signed-in account's bookings as `getBooking` answers them (MO-M1)
+ * in [store], and their boarding codes (M5-M4; with the bookings since MO-M2) in [tickets], the same database. The store
+ * failing never fails the screen.
  */
 internal class DefaultBookingRepository(
     private val api: BookingApiService,
@@ -243,28 +254,76 @@ internal class DefaultBookingRepository(
     override suspend fun abandonPayment(ref: String): AppResult<BookingDto> = api.abandonPayment(ref)
 
     override suspend fun ticket(ref: String): AppResult<TicketCodeDto> {
-        val result = api.ticket(ref)
-        when (result) {
-            is AppResult.Success -> keep { tickets.save(result.data.stored(), clock.now()) }
-            is AppResult.Failure ->
-                // The answer is about this booking: it has no code (any more), so a kept one must not board anyone.
-                if ((result.error as? AppError.Api)?.code in NO_TICKET_CODES) keep { tickets.remove(ref) }
-        }
-        return result
+        // Only a signed-in account's codes are kept (and cleared with it); read the epoch before the request (BookingStore).
+        val epoch = if (authSession.load() is SessionState.SignedIn) safely { tickets.epoch() } else null
+        val kept = epoch?.let { safely { tickets.code(ref) } }
+        return readTicket(ref, epoch, kept)
     }
+
+    private suspend fun readTicket(
+        ref: String,
+        epoch: StoreEpoch?,
+        kept: StoredTicketCode?,
+    ): AppResult<TicketCodeDto> {
+        val answer =
+            when (val result = api.ticket(ref, kept?.etag)) {
+                is AppResult.Failure -> {
+                    // The answer is about this booking: it has no code (any more), so a kept one must not board anyone.
+                    if ((result.error as? AppError.Api)?.code in NO_TICKET_CODES) keep { tickets.forgetCode(ref) }
+                    return result
+                }
+                is AppResult.Success -> result.data
+            }
+        val skew = answer.serverTime?.let { it - clock.now() }
+        skew?.let { lastSkew = it }
+        return when (answer) {
+            is Conditional.NotModified -> {
+                // A 304 with nothing kept to stand for (gone meanwhile): ask again for the whole code.
+                if (kept == null) return readTicket(ref, epoch, kept = null)
+                epoch?.let { keep { tickets.confirmCode(ref, answer.serverTime ?: clock.now(), skew ?: kept.skew, it) } }
+                AppResult.Success(kept.dto())
+            }
+            is Conditional.Fresh -> {
+                val code = answer.data
+                epoch?.let {
+                    keep {
+                        tickets.saveCode(
+                            StoredTicketCode(
+                                ref = code.ref,
+                                qrPayload = code.qrPayload,
+                                validFrom = code.validFrom,
+                                validUntil = code.validUntil,
+                                etag = answer.etag,
+                                checkedAt = answer.serverTime ?: clock.now(),
+                                skew = skew ?: Duration.ZERO,
+                            ),
+                            it,
+                        )
+                    }
+                }
+                AppResult.Success(code)
+            }
+        }
+    }
+
+    /** The skew of the last answer with a `Date` this process had: the clock for a code not kept (a store that failed). */
+    private var lastSkew: Duration? = null
 
     override suspend fun savedTicket(ref: String): TicketCodeDto? {
-        if (authSession.load() !is SessionState.SignedIn) {
-            // Signed out since the codes were kept: they are the last account's, so none is shown and none stays.
-            keep { tickets.clear() }
-            return null
-        }
+        // Signed out since the codes were kept: they are the last account's, and the store is being cleared (StoredBookingsSignOut).
+        if (authSession.load() !is SessionState.SignedIn) return null
         val stored = read { tickets.code(ref) } ?: return null
         val until = runCatchingParse { Instant.parse(stored.validUntil) } ?: return null
-        return if (until > clock.now()) stored.dto() else null
+        // Over by the server's clock, whatever the phone's says: a code past its day boards nobody and is never shown.
+        return if (until > clock.now() + stored.skew) stored.dto() else null
     }
 
-    override suspend fun forgetTicket(ref: String) = keep { tickets.remove(ref) }
+    override suspend fun ticketClock(ref: String): Instant {
+        val kept = if (authSession.load() is SessionState.SignedIn) read { tickets.code(ref) } else null
+        return clock.now() + (kept?.skew ?: lastSkew ?: Duration.ZERO)
+    }
+
+    override suspend fun forgetTicket(ref: String) = keep { tickets.forgetCode(ref) }
 
     override suspend fun cancellationQuote(ref: String): AppResult<BookingCancellationQuoteDto> = api.cancellationQuote(ref)
 
@@ -330,8 +389,6 @@ internal class DefaultBookingRepository(
         return (api.me() as? AppResult.Success)?.data
     }
 }
-
-private fun TicketCodeDto.stored() = StoredTicketCode(ref = ref, qrPayload = qrPayload, validFrom = validFrom, validUntil = validUntil)
 
 private fun StoredTicketCode.dto() = TicketCodeDto(qrPayload = qrPayload, ref = ref, validFrom = validFrom, validUntil = validUntil)
 

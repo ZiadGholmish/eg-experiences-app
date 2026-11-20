@@ -1,16 +1,19 @@
 package eg.bahr.feature.booking.data
 
-import eg.bahr.core.datastore.StoredTicketCode
-import eg.bahr.core.datastore.TicketCodeStore
+import eg.bahr.core.database.StoreEpoch
+import eg.bahr.core.database.StoredTicketCode
+import eg.bahr.core.database.TicketCodeStore
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
- * A boarding-code store that behaves like the DataStore behind the real one (M6-M1 review #1): edits run one at a time,
+ * A boarding-code store whose writes run one at a time like the real one's (M6-M1 review #1; Room's write transactions
+ * since MO-M2): edits run one at a time,
  * each written a moment after it starts, and a save once started is written even if its caller is cancelled. It records
  * every save and remove in order, and how many saves were still being written when each remove was asked for.
  */
@@ -26,12 +29,14 @@ internal class RecordingTicketCodes : TicketCodeStore {
     private var savesInFlight = 0
     private val edits = Mutex()
 
+    override suspend fun epoch(): StoreEpoch = StoreEpoch(0)
+
     override suspend fun code(ref: String): StoredTicketCode? = codes[ref]
 
-    override suspend fun save(
+    override suspend fun saveCode(
         code: StoredTicketCode,
-        now: Instant,
-    ) {
+        epoch: StoreEpoch,
+    ): Boolean {
         savesInFlight++
         try {
             withContext(NonCancellable) {
@@ -44,17 +49,23 @@ internal class RecordingTicketCodes : TicketCodeStore {
         } finally {
             savesInFlight--
         }
+        return true
     }
 
-    override suspend fun remove(ref: String) {
+    override suspend fun confirmCode(
+        ref: String,
+        checkedAt: Instant,
+        skew: Duration,
+        epoch: StoreEpoch,
+    ): Boolean = codes.containsKey(ref)
+
+    override suspend fun forgetCode(ref: String) {
         savesInFlightAtRemove += savesInFlight
         edits.withLock {
             codes.remove(ref)
             log += "remove $ref"
         }
     }
-
-    override suspend fun clear() = edits.withLock { codes.clear() }
 
     private companion object {
         const val WRITE_MS = 10L

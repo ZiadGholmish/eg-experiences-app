@@ -5,8 +5,6 @@ import eg.bahr.core.common.auth.StoredSession
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.database.ListPage
 import eg.bahr.core.database.storedBookingOf
-import eg.bahr.core.datastore.StoredTicketCode
-import eg.bahr.core.datastore.TicketCodeStore
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.apiHttpClient
 import eg.bahr.core.network.auth.AuthSession
@@ -53,7 +51,7 @@ class KeptBookingReadTest {
                 ) { "ar" },
             ),
             AuthSession(sessionStore),
-            NoTicketCodes,
+            MemoryTicketCodes(),
             store,
         )
 
@@ -222,19 +220,6 @@ class KeptBookingReadTest {
                 "offline, My trips agrees",
             )
         }
-
-    private object NoTicketCodes : TicketCodeStore {
-        override suspend fun code(ref: String): StoredTicketCode? = null
-
-        override suspend fun save(
-            code: StoredTicketCode,
-            now: Instant,
-        ) = Unit
-
-        override suspend fun remove(ref: String) = Unit
-
-        override suspend fun clear() = Unit
-    }
 
     private companion object {
         const val REF = "BRL-7K4M2X9P"

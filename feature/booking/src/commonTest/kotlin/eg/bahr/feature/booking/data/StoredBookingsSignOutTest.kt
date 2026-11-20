@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * MO-M1: the bookings kept on the phone go the moment nobody is signed in (sign-out, account deletion, a refused
+ * MO-M1: the bookings kept on the phone (and since MO-M2 their boarding codes, the same store's clear) go the moment nobody is signed in (sign-out, account deletion, a refused
  * refresh: each ends the sign-in), also at a launch with nobody signed in. `runCurrent`: the collector runs in
  * `backgroundScope`, whose work `advanceUntilIdle` does not wait for.
  */
@@ -63,6 +63,21 @@ class StoredBookingsSignOutTest {
             runCurrent()
 
             assertEquals(1, store.clears, "the failed clear is logged; the next one still runs")
+        }
+
+    @Test
+    fun `the boarding codes an older version kept in preferences go once at launch - signed in or not`() =
+        runTest {
+            var forgotten = 0
+            StoredBookingsSignOut(
+                AuthSession(FakeSessionStore(SIGNED_IN)),
+                store,
+                forgetLegacyCodes = { forgotten++ },
+            ).start(backgroundScope)
+            runCurrent()
+
+            assertEquals(1, forgotten)
+            assertEquals(0, store.clears, "signed in: the account's own codes and bookings stay")
         }
 
     private companion object {

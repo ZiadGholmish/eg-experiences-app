@@ -69,6 +69,18 @@ internal data class MyDepartureDto(
     val timeLocal: String? = null,
 )
 
+/**
+ * openapi `TicketCode` (`getBookingTicket`): the boarding QR My trips fetches ahead for the bookings due within a week
+ * (MO-M2), so the ticket opens with no signal. This feature never draws it: it only keeps it (core:database), as served.
+ */
+@Serializable
+internal data class MyTicketCodeDto(
+    val qrPayload: String,
+    val ref: String,
+    val validFrom: String,
+    val validUntil: String,
+)
+
 /** openapi `MyWaitlistEntry`. [seatsRemaining] is a display hint; the hold decides. */
 @Serializable
 internal data class MyWaitlistEntryDto(

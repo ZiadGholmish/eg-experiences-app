@@ -585,6 +585,62 @@ class BookingConfirmedScreenshotTest {
     }
 
     /**
+     * MO-M2: a code fetched ahead, two days before its day by the server's clock. It shows, saying the day it boards, never
+     * as one to board with now; online (the booking read) and offline (only the code kept on the phone).
+     */
+    @Test
+    fun validOnArabic() = shootValidOn(AppLanguage.ARABIC)
+
+    @Test
+    fun validOnEnglish() = shootValidOn(AppLanguage.ENGLISH)
+
+    @Test
+    fun validOnDarkArabic() = shootValidOn(AppLanguage.ARABIC, BahrThemeName.Dark)
+
+    @Test
+    fun validOnDarkEnglish() = shootValidOn(AppLanguage.ENGLISH, BahrThemeName.Dark)
+
+    @Test
+    fun offlineValidOnArabic() = shootValidOn(AppLanguage.ARABIC, offline = true)
+
+    @Test
+    fun offlineValidOnEnglish() = shootValidOn(AppLanguage.ENGLISH, offline = true)
+
+    private fun shootValidOn(
+        language: AppLanguage,
+        theme: BahrThemeName = BahrThemeName.LakeBurullus,
+        offline: Boolean = false,
+    ) {
+        val arabic = language == AppLanguage.ARABIC
+        val booking =
+            BookingFixtures.heldBooking(
+                status = "CONFIRMED",
+                title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+                dayLabel = if (arabic) "السبت 21 نوفمبر" else "Sat 21 Nov",
+                city = if (arabic) "القاهرة" else "Cairo",
+                placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
+                method = "card",
+                host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+            )
+        val repository =
+            if (offline) {
+                FakeBookingRepository(
+                    bookingByRef = { AppResult.Failure(AppError.Network) },
+                    ticket = { AppResult.Failure(AppError.Network) },
+                    savedTicket = { BookingFixtures.ticketCode() },
+                    ticketClock = { BookingFixtures.BEFORE_TICKET_DAY },
+                )
+            } else {
+                FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }, ticketClock = { BookingFixtures.BEFORE_TICKET_DAY })
+            }
+        setScreen(language, theme, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
+        compose.onNodeWithTag(TICKET_QR_VALID_ON_TAG).assertExists()
+        val dark = if (theme == BahrThemeName.Dark) "_dark" else ""
+        val where = if (offline) "offline_" else ""
+        compose.captureScreenshot("ticket_qr_${where}valid_on${dark}_${language.tag}")
+    }
+
+    /**
      * MO-M1: no signal, the booking kept on the phone (its details, last current 18 Nov 10:42 Cairo) with the boarding
      * code kept for the bus, and "Last updated" under the code so it is never passed off as live.
      */

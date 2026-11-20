@@ -2,7 +2,8 @@ package eg.bahr.feature.booking.data
 
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
-import eg.bahr.core.datastore.StoredTicketCode
+import eg.bahr.core.database.StoreEpoch
+import eg.bahr.core.database.StoredTicketCode
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.model.AccountContactDto
@@ -25,6 +26,7 @@ import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
@@ -44,6 +46,11 @@ internal class FakeBookingRepository(
     var ticket: suspend (ref: String) -> AppResult<TicketCodeDto> = { AppResult.Success(BookingFixtures.ticketCode()) },
     /** The code kept on the phone: none by default. */
     var savedTicket: suspend (ref: String) -> TicketCodeDto? = { null },
+    /**
+     * The server's clock the codes are judged by (MO-M2): noon on the contract example's day by default, inside its
+     * window, so a code shows as one to board with unless a test moves the clock.
+     */
+    var ticketClock: () -> Instant = { BookingFixtures.INSIDE_TICKET_DAY },
     /** The cancellation quote (M6-M1): not served by default, so a ticket shows no cancel unless a test asks. */
     var cancellationQuote: suspend (ref: String) -> AppResult<BookingCancellationQuoteDto> = { unset() },
     var cancel: suspend (ref: String, key: String) -> AppResult<BookingDto> = { _, _ -> unset() },
@@ -85,7 +92,18 @@ internal class FakeBookingRepository(
         val result = ticket.invoke(ref)
         if (store != null && result is AppResult.Success) {
             val code = result.data
-            store.save(StoredTicketCode(code.ref, code.qrPayload, code.validFrom, code.validUntil), Instant.DISTANT_PAST)
+            store.saveCode(
+                StoredTicketCode(
+                    code.ref,
+                    code.qrPayload,
+                    code.validFrom,
+                    code.validUntil,
+                    etag = null,
+                    Instant.DISTANT_PAST,
+                    Duration.ZERO,
+                ),
+                StoreEpoch(0),
+            )
         }
         return result
     }
@@ -97,8 +115,10 @@ internal class FakeBookingRepository(
 
     override suspend fun forgetTicket(ref: String) {
         forgottenTickets += ref
-        store?.remove(ref)
+        store?.forgetCode(ref)
     }
+
+    override suspend fun ticketClock(ref: String): Instant = ticketClock.invoke()
 
     /** Every quote read by reference, and every cancel as `ref to key`, in order. */
     val quoteReads = mutableListOf<String>()
@@ -301,6 +321,12 @@ internal object BookingFixtures {
     /** openapi `getBookingTicket`'s 200 example (M5-B6): a 147-character signed code. */
     const val QR_PAYLOAD =
         "AQEBmafCWx58PZ8AGis8TV5vAZmnwlsefD2fAAAAAADQAQAAAAFrAMLgawIUYEQUjDt0gtw18VtKx3xr1kvZJNuOvhCt4xY1pyfySN5sOxaWPxbUkmMbAUmwZlQiHeXhL0jlbpQivNhRY4uvvQg"
+
+    /** Noon in Cairo on [ticketCode]'s day: inside its window (MO-M2). */
+    val INSIDE_TICKET_DAY: Instant = Instant.parse("2026-11-21T10:00:00Z")
+
+    /** Two days before [ticketCode]'s day: fetched ahead, it is "valid on" that day (MO-M2). */
+    val BEFORE_TICKET_DAY: Instant = Instant.parse("2026-11-19T10:00:00Z")
 
     fun ticketCode(ref: String = "BRL-7K4M2X9P") =
         TicketCodeDto(

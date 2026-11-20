@@ -1,6 +1,8 @@
 package eg.bahr.core.database
 
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,5 +52,16 @@ private fun String.toLocalDateOrNull(): LocalDate? =
     try {
         LocalDate.parse(this)
     } catch (_: IllegalArgumentException) {
+        null
+    }
+
+/**
+ * The booking's departure day (`date`, the Cairo calendar day its bus leaves) from [json] (an openapi `Booking`), or null
+ * when it has none that parses. A boarding code binds this day (MO-M2): a booking whose day changed has lost its code.
+ */
+internal fun departureDayOf(json: String): LocalDate? =
+    try {
+        (Json.parseToJsonElement(json) as? JsonObject)?.string("date")?.toLocalDateOrNull()
+    } catch (_: SerializationException) {
         null
     }

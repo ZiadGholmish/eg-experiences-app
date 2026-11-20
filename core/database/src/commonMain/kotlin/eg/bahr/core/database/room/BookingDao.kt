@@ -108,6 +108,59 @@ internal interface BookingDao {
     @Upsert
     suspend fun upsertTrip(trip: TripSnapshotEntity)
 
+    // ---------- boarding codes (MO-M2) ----------
+
+    @Query("SELECT * FROM ticket_code WHERE owner = :owner AND ref = :ref")
+    suspend fun code(
+        owner: String,
+        ref: String,
+    ): TicketCodeEntity?
+
+    @Upsert
+    suspend fun upsertCode(code: TicketCodeEntity)
+
+    @Query(
+        "UPDATE ticket_code SET checkedAtMillis = :checkedAtMillis, skewMillis = :skewMillis WHERE owner = :owner AND ref = :ref",
+    )
+    suspend fun touchCode(
+        owner: String,
+        ref: String,
+        checkedAtMillis: Long,
+        skewMillis: Long,
+    ): Int
+
+    @Query("DELETE FROM ticket_code WHERE owner = :owner AND ref = :ref")
+    suspend fun deleteCode(
+        owner: String,
+        ref: String,
+    )
+
+    /** The code of [ref] goes unless it is for [day]: the booking moved to another date, and the old code boards nobody. */
+    @Query("DELETE FROM ticket_code WHERE owner = :owner AND ref = :ref AND day != :day")
+    suspend fun deleteCodeNotOn(
+        owner: String,
+        ref: String,
+        day: String,
+    )
+
+    /**
+     * Upcoming read whole lists every CONFIRMED booking still ahead: a code for none of [refs] is a booking cancelled or
+     * moved away meanwhile. A code the server answered after that list ([before]) is newer than it and stays.
+     */
+    @Query("DELETE FROM ticket_code WHERE owner = :owner AND ref NOT IN (:refs) AND checkedAtMillis < :before")
+    suspend fun deleteCodesNotIn(
+        owner: String,
+        refs: List<String>,
+        before: Long,
+    )
+
+    @Query("DELETE FROM ticket_code WHERE owner = :owner")
+    suspend fun deleteAllCodes(owner: String)
+
+    /** A code whose day is over by the server's clock (the phone's [nowMillis] corrected by the skew kept with it). */
+    @Query("DELETE FROM ticket_code WHERE validUntilMillis <= :nowMillis + skewMillis")
+    suspend fun pruneCodes(nowMillis: Long)
+
     // ---------- clearing, pruning ----------
 
     @Query("DELETE FROM booking_summary WHERE owner = :owner")

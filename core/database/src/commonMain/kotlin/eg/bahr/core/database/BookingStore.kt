@@ -15,6 +15,8 @@ import kotlin.time.Instant
  *   signed in (sign-out, account deletion, a refused refresh). A read made for the account that just left must not write
  *   its answer back for the next one: every write takes the [StoreEpoch] read before its request and is refused (false)
  *   once [clearAccount] has run since.
+ * - **Boarding codes follow their bookings** (MO-M2, [TicketCodeStore], the same object): a list or details write that
+ *   shows a booking cancelled or moved drops its code in the same transaction; [clearAccount] and [forget] drop them too.
  * - **Past trips do not stay for ever.** Rows whose trip ended more than the retention ago are dropped ([prune], and on
  *   every write).
  */
@@ -92,6 +94,12 @@ interface BookingStore {
     /** Drops the bookings whose trip ended more than the retention ago, and the trip texts nothing refers to any more. */
     suspend fun prune()
 }
+
+/**
+ * openapi `listMyBookings` `status=upcoming`: every live hold and CONFIRMED booking whose date is today or later. Read
+ * whole, it is the list a kept boarding code must be on (MO-M2): one missing from it was cancelled.
+ */
+const val UPCOMING_LIST = "upcoming"
 
 /** Which sign-in a write belongs to (see [BookingStore.epoch]). */
 data class StoreEpoch(

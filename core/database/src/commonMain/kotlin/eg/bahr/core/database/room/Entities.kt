@@ -5,7 +5,7 @@ import androidx.room3.Index
 import androidx.room3.PrimaryKey
 
 /*
- * The tables (schema version 1, MO-M1). Every row has an [owner]: today always [OWNER_ACCOUNT], the signed-in account
+ * The tables (schema version 1, MO-M1; `ticket_code` since version 2, MO-M2). Every row has an [owner]: today always [OWNER_ACCOUNT], the signed-in account
  * (the store is cleared whenever nobody is; see BookingStore). The column is there so a later slot (a guest's bookings by
  * install, an account id) needs no table change. Instants are epoch milliseconds; days are ISO `yyyy-MM-dd`, which sort
  * as text.
@@ -67,6 +67,27 @@ internal data class TripSnapshotEntity(
     val coverJson: String?,
     val itineraryJson: String?,
     val language: String?,
+)
+
+/**
+ * A booking's boarding QR code as `getBookingTicket` last answered it (MO-M2, version 2), fetched ahead so it opens at the
+ * bus with no signal. [validFrom] / [validUntil] as the server sent them (Cairo offset); [validUntilMillis] the same
+ * instant for pruning in SQL; [day] the Cairo day of [validFrom] (`yyyy-MM-dd`), which a booking moved to another date no
+ * longer matches. [checkedAtMillis] is when the server last answered for it (its clock), [skewMillis] the server's clock
+ * minus the phone's at that answer: what the window is judged by offline, so a wrong phone clock does not open it early.
+ */
+@Entity(tableName = "ticket_code", primaryKeys = ["owner", "ref"])
+internal data class TicketCodeEntity(
+    val owner: String,
+    val ref: String,
+    val qrPayload: String,
+    val validFrom: String,
+    val validUntil: String,
+    val validUntilMillis: Long,
+    val day: String,
+    val etag: String?,
+    val checkedAtMillis: Long,
+    val skewMillis: Long,
 )
 
 /** One row ([id] [EPOCH_ROW]): bumped by every clear, so a write for a sign-in that has ended is refused. */

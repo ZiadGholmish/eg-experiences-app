@@ -362,6 +362,7 @@
     <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
     <string name="ticket_qr_description">كود الركوب (QR) للحجز %1$s</string>
     <string name="ticket_qr_saved">إنت مش متصل دلوقتي. ده كود الركوب المحفوظ على موبايلك.</string>
+    <string name="ticket_qr_valid_on">صالح للركوب يوم %1$s</string>
     <string name="ticket_qr_failed">معرفناش نحمّل كود الركوب.</string>
     <string name="ticket_qr_unavailable">الحجز ده مبقاش ليه كود ركوب.</string>
     <string name="ticket_qr_none_cancelled">مفيش كود ركوب: الحجز اتلغى.</string>
