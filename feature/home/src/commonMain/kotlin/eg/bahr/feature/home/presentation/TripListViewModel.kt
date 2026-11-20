@@ -23,6 +23,8 @@ import eg.bahr.core.catalog.presentation.collectWaitlistTags
 import eg.bahr.core.catalog.presentation.distinctTrips
 import eg.bahr.core.catalog.presentation.isValidationFailure
 import eg.bahr.core.catalog.presentation.toggle
+import eg.bahr.core.common.error.AppErrorController
+import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.feature.home.data.HomeRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,6 +55,13 @@ import kotlinx.coroutines.launch
  * until the new one answers, so the chips do not blink out on every tap. [listAnswered] is true once a
  * first page has loaded: from then on a loading or failed list is drawn inside the page (under the
  * chips, so a filter can always be changed back), never as the whole screen.
+ *
+ * MH-M2: [refreshing] is a pull to refresh under way, until both `/home` and the list's first page have answered
+ * (never set by the first load). [keepsCards]: the list's current read was started by a pull over cards that are the
+ * current filter's own answer, so the screen keeps them on screen while it loads and if it fails, rather than dimming
+ * them or replacing them with the error. [cardsAreCurrent] says whether they are (review #1): Paging still holds an
+ * earlier filter's cards while a chip's first page loads or after it failed, and those must never show under the new
+ * chip, so a pull then reloads as a chip does (dimmed, or the error with its Retry).
  */
 internal data class TripListUiState(
     val awaitingHome: Boolean = true,
@@ -66,6 +75,9 @@ internal data class TripListUiState(
     val facets: List<FacetDto> = emptyList(),
     val totalItems: Long? = null,
     val listAnswered: Boolean = false,
+    val refreshing: Boolean = false,
+    val keepsCards: Boolean = false,
+    val cardsAreCurrent: Boolean = false,
 ) {
     /** The filter chips, in the served order. Category facets are Home's category tiles, not chips. */
     val filterChips: List<FacetDto>
@@ -87,6 +99,18 @@ internal data class TripListUiState(
  */
 internal const val HOME_WAIT_MILLIS = 1_200L
 
+/**
+ * A pull to refresh in flight (MH-M2): which of its two reads have answered, and the first failure among them,
+ * so one pull says at most one thing however many reads failed.
+ */
+private data class PullProgress(
+    val homeAnswered: Boolean = false,
+    val listAnswered: Boolean = false,
+    val error: AppError? = null,
+) {
+    val done: Boolean get() = homeAnswered && listAnswered
+}
+
 /** One load of the list: [filter] (null = all), [attempt] going up on Retry so the same filter loads again. */
 private data class HomeListLoad(
     val filter: String?,
@@ -99,6 +123,9 @@ internal class TripListViewModel(
     waitlists: WaitlistMemory,
     // The hearts (MP-M1): the app's TripLikeStore; none in tests that do not look at them.
     private val hearts: TripHearts = TripHearts.None,
+    // Where a failed pull to refresh says so (MH-M2): the app's one outlet, injected by homeModule. A private one in
+    // tests that do not look at it, whose messages go nowhere.
+    private val errors: AppErrorController = AppErrorController(),
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(TripListUiState())
     val uiState: StateFlow<TripListUiState> = _uiState.asStateFlow()
@@ -131,6 +158,9 @@ internal class TripListViewModel(
     /** The `/home` read in flight. A newer [refresh] cancels it, so a stale answer cannot land last. */
     private var homeRead: Job? = null
 
+    /** The pull to refresh under way, or null (MH-M2). Read and written on the main thread, as the jobs above. */
+    private var pull: PullProgress? = null
+
     /** A tap on [trip]'s heart; false for a guest, whom the screen offers the sign-in sheet (MP-M1). */
     fun toggleLike(trip: TripCardDto): Boolean = hearts.toggle(trip, _uiState.value.likes)
 
@@ -155,9 +185,24 @@ internal class TripListViewModel(
      */
     fun refresh() =
         retries.attempt {
+            _uiState.update { it.copy(keepsCards = false) }
             attempts.update { it + 1 }
             loadHome()
         }
+
+    /**
+     * Pull to refresh (MH-M2): `/home` again (every section is in it, rails included) and "All trips" from its first
+     * page, on the same filter. Not behind Retry's throttle, which would leave the indicator turning with nothing
+     * loading; a second pull while one is under way is ignored instead. What is shown stays until the answers replace
+     * it, and a failure keeps it and says so once, through the app's message host.
+     */
+    fun pullToRefresh() {
+        if (_uiState.value.refreshing) return
+        pull = PullProgress()
+        _uiState.update { it.copy(refreshing = true, keepsCards = it.cardsAreCurrent) }
+        attempts.update { it + 1 }
+        loadHome()
+    }
 
     /**
      * A filter chip tapped. Tapping the active one (or "all") clears the filter. Only the list reloads:
@@ -167,8 +212,13 @@ internal class TripListViewModel(
         _uiState.update { state ->
             val cleared = key == FILTER_ALL || key == state.filter
             val filter = if (cleared) null else key
-            // The count belongs to the filter; the chips stay (with their old counts) until it answers.
-            if (filter == state.filter) state else state.copy(filter = filter, totalItems = null)
+            // The count belongs to the filter; the chips stay (with their old counts) until it answers. A new filter's
+            // cards are the chip's to show (dimmed, then sliding in), not a pull's.
+            if (filter == state.filter) {
+                state
+            } else {
+                state.copy(filter = filter, totalItems = null, keepsCards = false, cardsAreCurrent = false)
+            }
         }
     }
 
@@ -176,12 +226,21 @@ internal class TripListViewModel(
         filter: String?,
         result: AppResult<TripPageDto>,
     ) {
+        // A refused filter is not an answer: the list loads again without it, and that read answers the pull.
+        val refusedFilter = filter != null && result is AppResult.Failure && result.error.isValidationFailure()
+        // Before the filter check below: a chip tapped during a pull still ends it, with that chip's first page.
+        if (!refusedFilter) answerPull { it.copy(listAnswered = true, error = it.error ?: result.errorOrNull()) }
         _uiState.update { state ->
             // An answer for a filter the user has already moved on from changes nothing.
             if (state.filter != filter) return@update state
             when (result) {
                 is AppResult.Success ->
-                    state.copy(facets = result.data.facets, totalItems = result.data.totalItems, listAnswered = true)
+                    state.copy(
+                        facets = result.data.facets,
+                        totalItems = result.data.totalItems,
+                        listAnswered = true,
+                        cardsAreCurrent = true,
+                    )
 
                 // A filter key the server no longer knows (chips come from its own facets, so only
                 // across a deploy): show every trip rather than an error. Without a filter there is
@@ -189,9 +248,13 @@ internal class TripListViewModel(
                 is AppResult.Failure ->
                     if (filter != null && result.error.isValidationFailure()) {
                         log.w { "Filter $filter refused; showing every trip" }
-                        state.copy(filter = null, totalItems = null)
-                    } else {
+                        state.copy(filter = null, totalItems = null, keepsCards = false, cardsAreCurrent = false)
+                    } else if (state.keepsCards) {
+                        // A pull's reload failed: the cards on screen are still this filter's earlier answer.
                         state
+                    } else {
+                        // The list's error replaces whatever Paging holds.
+                        state.copy(cardsAreCurrent = false)
                     }
             }
         }
@@ -225,7 +288,24 @@ internal class TripListViewModel(
                         _uiState.update { it.copy(awaitingHome = false) }
                     }
                 }
+                // Any `/home` answer after a pull began is that pull's: a Retry in between cancels the pull's read
+                // and its own answers instead.
+                answerPull { it.copy(homeAnswered = true, error = it.error ?: result.errorOrNull()) }
             }
+    }
+
+    /** Records one of the pull's answers; on the last one the indicator stops, and a failure says so (once). */
+    private fun answerPull(answer: (PullProgress) -> PullProgress) {
+        val before = pull ?: return
+        val after = answer(before)
+        if (!after.done) {
+            pull = after
+            return
+        }
+        pull = null
+        _uiState.update { it.copy(refreshing = false) }
+        // The error's own line, so no route to the server reads as the app's usual "No connection".
+        after.error?.let(errors::show)
     }
 
     private fun launchHomeWait(): Job =
@@ -238,3 +318,5 @@ internal class TripListViewModel(
         val log = Logger.withTag("Home")
     }
 }
+
+private fun AppResult<*>.errorOrNull(): AppError? = (this as? AppResult.Failure)?.error

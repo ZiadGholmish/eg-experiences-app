@@ -15,5 +15,6 @@ val homeModule =
     module {
         single { HomeApiService(get()) }
         single<HomeRepository> { DefaultHomeRepository(get(), get(), get()) }
-        viewModel { TripListViewModel(get(), get(), hearts = get()) }
+        // The app's error outlet: a failed pull to refresh says so there (MH-M2).
+        viewModel { TripListViewModel(get(), get(), hearts = get(), errors = get()) }
     }

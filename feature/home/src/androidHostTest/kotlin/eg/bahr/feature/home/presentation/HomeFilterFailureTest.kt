@@ -3,6 +3,7 @@ package eg.bahr.feature.home.presentation
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +14,7 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.ProvideAppLanguage
+import eg.bahr.core.testing.SCREENSHOT_LOTTIE_LOADING_TAG
 import eg.bahr.feature.home.data.FakeTripRepository
 import eg.bahr.feature.home.data.TripFixtures.facets
 import eg.bahr.feature.home.data.TripFixtures.page
@@ -69,6 +71,11 @@ class HomeFilterFailureTest {
         compose.onNodeWithText("Weekend").assertIsDisplayed()
         compose.onNodeWithText("Try again").assertIsDisplayed()
         compose.onNodeWithText("Dawn on Lake Burullus").assertDoesNotExist()
+        // The error's no-connection traveller is a Lottie parsed off the main thread. Left loading, its answer lands in
+        // the next test's composition and stalls that one's paged list (MH-M2: HomePullToRefreshTest, run after this one).
+        compose.waitUntil(LOTTIE_LOAD_TIMEOUT_MILLIS) {
+            compose.onAllNodesWithTag(SCREENSHOT_LOTTIE_LOADING_TAG).fetchSemanticsNodes().isEmpty()
+        }
 
         // The "All trips" chip, the first of the two "All trips" (the heading under the chips is the other).
         compose.onAllNodesWithText("All trips").onFirst().performClick()
@@ -77,5 +84,10 @@ class HomeFilterFailureTest {
         assertNull(viewModel.uiState.value.filter)
         compose.onNodeWithText("Dawn on Lake Burullus").assertIsDisplayed()
         compose.onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    private companion object {
+        /** Real time: the file is parsed on a background thread, not on the test clock. */
+        const val LOTTIE_LOAD_TIMEOUT_MILLIS = 10_000L
     }
 }

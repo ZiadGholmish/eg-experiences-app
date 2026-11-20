@@ -253,6 +253,47 @@ class TripListScreenshotTest {
             home = { AppResult.Success(home(arabic = false)) }
         }
 
+    // ---------- Pull to refresh (MH-M2) ----------
+
+    /**
+     * A pull under way: the indicator over the sections and cards, which stay as they were (not dimmed, no bar under
+     * the chips). Neither the second `/home` nor the second first page answers, so the shot is mid-reload (review #2:
+     * without the screen keeping the cards, they would be dimmed under the bar here).
+     */
+    @Test
+    @Config(qualifiers = HOME_QUALIFIERS)
+    fun homeRefreshingArabic() = homeRefreshing(AppLanguage.ARABIC)
+
+    @Test
+    @Config(qualifiers = HOME_QUALIFIERS)
+    fun homeRefreshingEnglish() = homeRefreshing(AppLanguage.ENGLISH)
+
+    private fun homeRefreshing(language: AppLanguage) {
+        val arabic = language == AppLanguage.ARABIC
+        var homeReads = 0
+        var listReads = 0
+        snapEach("home_refreshing", language, act = { pullToRefresh() }, advanceMillis = INDICATOR_SETTLE_MILLIS) {
+            listTrips = {
+                if (listReads++ > 0) {
+                    awaitCancellation()
+                } else if (arabic) {
+                    loadedPage(
+                        dawn = "الفجر على بحيرة البرلس" to "الأكثر حجزًا",
+                        kayak = "قنوات قطّاعي البوص بالكياك" to "موسم الفلامنجو",
+                        facets = facets(arabic = true),
+                    )
+                } else {
+                    loadedPage(
+                        dawn = "Dawn on Lake Burullus" to "Most booked",
+                        kayak = "Reed-cutters' channels, by kayak" to "Flamingo season",
+                        facets = facets(),
+                    )
+                }
+            }
+            home = { if (homeReads++ == 0) AppResult.Success(home(arabic)) else awaitCancellation() }
+        }
+    }
+
     // ---------- Home's filter chips (M4-M1) ----------
 
     /** "Weekend" tapped: its trips under the chips, the chip selected and the count. */
@@ -686,6 +727,8 @@ class TripListScreenshotTest {
         scrollToKey: Any? = null,
         theme: BahrThemeName = BahrThemeName.LakeBurullus,
         unreadAlerts: Int? = null,
+        // Clock time to let pass before each shot, after the first frame: for an animation that must have landed.
+        advanceMillis: Long = 0,
         stub: FakeTripRepository.() -> Unit,
     ) {
         val viewModel = TripListViewModel(FakeTripRepository().apply(stub), waitlistMemory())
@@ -730,6 +773,10 @@ class TripListScreenshotTest {
                 compose.waitForIdle()
             }
             compose.mainClock.advanceTimeByFrame()
+            if (advanceMillis > 0) {
+                compose.mainClock.advanceTimeBy(advanceMillis)
+                compose.waitForIdle()
+            }
             scrollToKey?.let {
                 // The page's own list: Home's rows scroll by key too, sideways.
                 compose
@@ -748,6 +795,12 @@ class TripListScreenshotTest {
         val FRIDAY = LocalDate(2026, 10, 16)
         const val HOME_QUALIFIERS = "en-w360dp-h1400dp-xhdpi"
         const val NOTE_ID = "note"
+
+        /**
+         * Long enough for the pull indicator to come down to its resting place (a spring of a few hundred ms), short of
+         * the hero carousel's own advance, so the banners do not move between recordings.
+         */
+        const val INDICATOR_SETTLE_MILLIS = 1_000L
 
         /** About a Home row card's share of the screen (the row's own fraction is internal to HomeSections). */
         const val COMPACT_CARD_FRACTION = 0.75f
