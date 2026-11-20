@@ -1,9 +1,16 @@
 package eg.bahr.feature.mytrips.data
 
+import eg.bahr.core.catalog.data.TripCardCache
+import eg.bahr.core.catalog.data.WaitlistMemory
+import eg.bahr.core.common.auth.AuthTokens
+import eg.bahr.core.common.auth.StoredSession
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.PageDto
 import eg.bahr.core.network.apiHttpClient
+import eg.bahr.core.network.auth.AuthSession
+import eg.bahr.core.testing.FakeSessionStore
+import eg.bahr.core.testing.FakeWaitlistJoinsStore
 import eg.bahr.core.testing.TEST_BASE_URL
 import eg.bahr.core.testing.jsonMockEngine
 import eg.bahr.feature.mytrips.model.BookingStatus
@@ -19,7 +26,10 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** `listMyBookings` and `listMyWaitlist` on the real client, payloads shaped as openapi's examples. */
+/**
+ * `listMyBookings` and `listMyWaitlist` on the real client, payloads shaped as openapi's examples. The bookings are read
+ * through the repository, which decodes the raw items it keeps (MO-M1; [MyTripsRepositoryTest] has the keeping).
+ */
 class MyTripsApiServiceTest {
     private val requests = mutableListOf<HttpRequestData>()
 
@@ -36,10 +46,19 @@ class MyTripsApiServiceTest {
             ),
         )
 
+    private fun repository(body: String) =
+        DefaultMyTripsRepository(
+            api(body),
+            AuthSession(FakeSessionStore(SIGNED_IN)),
+            WaitlistMemory(FakeWaitlistJoinsStore()),
+            TripCardCache(),
+            FakeBookingStore(),
+        )
+
     @Test
     fun `bookings ask for the list - page and size - and read the booking fields My trips shows`() =
         runTest {
-            val result = api(BOOKING_PAGE).bookings(status = "upcoming", page = 1)
+            val result = repository(BOOKING_PAGE).bookings(BookingList.Upcoming, page = 1)
 
             val url = requests.single().url
             assertTrue(url.encodedPath.endsWith("/me/bookings"))
@@ -76,7 +95,7 @@ class MyTripsApiServiceTest {
     @Test
     fun `past bookings read whether they may be reviewed - and their review's status - M3-B7`() =
         runTest {
-            val result = api(PAST_PAGE).bookings(status = "past", page = 0)
+            val result = repository(PAST_PAGE).bookings(BookingList.Past, page = 0)
 
             assertIs<AppResult.Success<PageDto<MyBookingDto>>>(result)
             val (rate, reviewed, older) = result.data.items
@@ -101,7 +120,16 @@ class MyTripsApiServiceTest {
         assertEquals(BookingStatus.Other, BookingStatus.of("REFUNDED"))
     }
 
-    private companion object {
+    internal companion object {
+        /** A signed-in session whose tokens never need refreshing in a test. */
+        val SIGNED_IN =
+            StoredSession(
+                AuthTokens("access", "2099-01-01T00:00:00Z", "refresh", "2099-01-01T00:00:00Z"),
+                accountName = "Sara",
+                profileComplete = true,
+                providers = listOf("google"),
+            )
+
         const val BOOKING_PAGE =
             """{"success":true,"data":{"items":[{"ref":"BRL-7K4M2X9P","status":"CONFIRMED","serverNow":"2026-10-14T10:00:00+03:00",""" +
                 """"trip":{"slug":"burullus-dawn","title":"Dawn on Lake Burullus"},"date":"2026-10-24","dayLabel":"Sat 24 Oct",""" +

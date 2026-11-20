@@ -43,6 +43,8 @@ include(":core:localization")
 include(":core:datastore")
 // What Home, the trip lists and the map share (M4-M1c): no screens.
 include(":core:catalog")
+// The traveller's bookings kept for offline use (MO-M1): Room 3, no project edges.
+include(":core:database")
 
 // Test-only: helpers for other modules' test source sets (bahr-modularization: core:testing → core:common).
 include(":core:testing")

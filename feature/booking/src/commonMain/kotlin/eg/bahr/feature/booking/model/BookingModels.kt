@@ -264,12 +264,29 @@ internal data class BookingHostDto(
     val whatsappUrl: String? = null,
 )
 
-/** openapi `Booking.trip`. */
+/**
+ * openapi `Booking.trip`. [itinerary] since MO-B1, on `getBooking` (and the routes answering as it does) only: the trip's
+ * day in the request's language, whatever the trip's status now, so the details have it with no signal (MO-M1 keeps it).
+ */
 @Serializable
 internal data class BookingTripSummaryDto(
     val slug: String? = null,
     val title: String? = null,
     val cardImage: BookingImageDto? = null,
+    val itinerary: List<BookingItineraryStopDto>? = null,
+)
+
+/**
+ * openapi `ItineraryStop` (MO-B1 on `Booking.trip`). [kind] (`transit`, `meal`, `activity`) is a string, so a kind added
+ * later cannot fail the decode; [time] is "HH:mm" Cairo time.
+ */
+@Serializable
+internal data class BookingItineraryStopDto(
+    val time: String? = null,
+    val text: String? = null,
+    val icon: String? = null,
+    val kind: String? = null,
+    val approximate: Boolean? = null,
 )
 
 /** openapi `Image`, the fields this screen draws: the photo and its LQIP placeholder. */

@@ -6,6 +6,7 @@ import eg.bahr.core.catalog.di.catalogModule
 import eg.bahr.core.common.error.AppErrorController
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.push.PushChannel
+import eg.bahr.core.database.di.databaseModule
 import eg.bahr.core.datastore.AppSettingsStore
 import eg.bahr.core.datastore.createPreferencesDataStore
 import eg.bahr.core.datastore.di.dataStoreModule
@@ -117,11 +118,14 @@ fun appModules(
     appLinks: AppLinkConfig,
     auth: AuthConfig,
     preferencesPath: () -> String,
+    databasePath: () -> String,
 ): List<Module> =
     listOf(
         appModule(baseUrl, isDebug, appLinks, auth, preferencesPath),
         networkModule,
         dataStoreModule,
+        // The traveller's bookings kept for offline use (MO-M1), opened on first use.
+        databaseModule(databasePath),
         // Shared by Home and the trip lists (M4-M1c): one card cache, one waiting-list memory.
         catalogModule,
         homeModule,
@@ -148,18 +152,19 @@ fun initKoin(
     appLinks: AppLinkConfig,
     auth: AuthConfig,
     preferencesPath: () -> String,
+    databasePath: () -> String,
     appDeclaration: KoinAppDeclaration = {},
 ): KoinApplication =
     startKoin {
         appDeclaration()
-        modules(appModules(baseUrl, isDebug, appLinks, auth, preferencesPath))
+        modules(appModules(baseUrl, isDebug, appLinks, auth, preferencesPath, databasePath))
     }
 
 /**
  * After [initKoin] (M3-M5): reads the push permission once and starts this install's registration (`registerDevice`),
  * which runs for the life of the process on [scope]: now, on each sign-in and sign-out, and whenever the token changes.
  * Also starts the signed-in account's language following the app's (M3-M21), on the same scope, and the boarding codes
- * kept for offline use being forgotten on sign-out (M5-M4).
+ * (M5-M4) and bookings (MO-M1) kept for offline use being forgotten on sign-out.
  */
 fun Koin.startInstallRegistration(scope: CoroutineScope) {
     get<BookingSessionCleanup>().start(scope)

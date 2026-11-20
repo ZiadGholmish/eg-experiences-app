@@ -13,6 +13,8 @@ kotlin {
             // The live hold is stored so it survives a restart and Home can offer to continue it
             // (M2-M4). An allowed edge: a feature may depend on any core module.
             implementation(projects.core.datastore)
+            // A booking's details kept on the phone (MO-M1): shown at once, read again, written back; cleared on sign-out.
+            implementation(projects.core.database)
             // Logs a failed local save of the hold (M2-M4 review #6); the hold itself still goes on.
             implementation(libs.kermit)
             // The ticket's boarding QR (M5-M4): qrose's pure-Kotlin encoder; the modules are drawn in Compose here.

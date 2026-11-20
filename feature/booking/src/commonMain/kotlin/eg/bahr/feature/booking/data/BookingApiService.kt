@@ -1,8 +1,11 @@
 package eg.bahr.feature.booking.data
 
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.network.Conditional
 import eg.bahr.core.network.auth.withInstallSecret
 import eg.bahr.core.network.callApi
+import eg.bahr.core.network.callApiConditional
+import eg.bahr.core.network.ifNoneMatch
 import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
@@ -21,6 +24,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import kotlinx.serialization.json.JsonObject
 
 internal class BookingApiService(
     private val client: HttpClient,
@@ -67,6 +71,19 @@ internal class BookingApiService(
         }
 
     /**
+     * `getBooking` for the signed-in account's own booking (its token, which the client adds), as the server sent it
+     * (openapi `Booking`), so the phone keeps it whole for offline use (MO-M1). [etag] is the one kept with it: the
+     * server answers 304 while nothing it shows has changed (MO-B1).
+     */
+    suspend fun bookingAnswer(
+        ref: String,
+        etag: String?,
+    ): AppResult<Conditional<JsonObject>> =
+        callApiConditional {
+            client.get("bookings/$ref") { ifNoneMatch(etag) }
+        }
+
+    /**
      * `getBookingTicket` (M5-B6): the booking's boarding QR. Ownership as for [bookingByRef]: the signed-in customer's
      * token, which the client adds. 409 `TICKET_NOT_AVAILABLE` when the booking has none (not confirmed, past, called
      * off); 404 as for an unknown reference.
@@ -94,8 +111,10 @@ internal class BookingApiService(
         ref: String,
         idempotencyKey: String,
         phone: String? = null,
-    ): AppResult<BookingDto> =
-        callApi {
+    ): AppResult<Conditional<JsonObject>> =
+        // Conditional only for what it carries besides the body: the booking as the server sent it, kept whole for
+        // offline use, and the language it was asked in (MO-M1). A POST is never answered 304.
+        callApiConditional {
             client.post("bookings/$ref/cancel") {
                 header(IDEMPOTENCY_KEY, idempotencyKey)
                 phone?.let { setBody(CancelMyBookingRequest(phone = it)) }

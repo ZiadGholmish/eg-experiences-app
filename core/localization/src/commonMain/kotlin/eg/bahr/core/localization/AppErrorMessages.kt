@@ -82,6 +82,14 @@ private const val SERVER_ERROR_FLOOR = 500
 val AppError.isOffline: Boolean
     get() = this == AppError.Network
 
+/**
+ * The server could not be reached in time: no route ([isOffline]) or a timeout (a line too weak to answer). What data
+ * kept on the phone stands in for (MO-M1: My trips' rows, a booking's details, its saved boarding code). Unlike
+ * [isOffline] it includes a timeout: the screen keeps what it has rather than saying "check your Wi-Fi".
+ */
+val AppError.unreachable: Boolean
+    get() = this == AppError.Network || this == AppError.Timeout
+
 /** Retrying a contract mismatch just fails again; retrying a dead network does not. */
 val AppError.isRetryable: Boolean
     get() =

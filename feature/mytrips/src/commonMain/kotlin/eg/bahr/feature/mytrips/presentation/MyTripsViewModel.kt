@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 
 /** A waiting-list join made on this device while signed out; [title] when a card on this device showed it. */
 internal data class DeviceJoin(
@@ -50,7 +51,17 @@ internal data class MyTripsUiState(
     /** A pull-to-refresh is under way: until Upcoming and the waiting list are read again. */
     val refreshing: Boolean = false,
     val deviceJoins: List<DeviceJoin> = emptyList(),
-)
+    /**
+     * Upcoming's rows could not be read again (MO-M1): those shown are the ones kept on the phone, current as of this
+     * (the server's clock); null while they are the server's latest answer, or when nobody can tell how old they are.
+     */
+    val upcomingKeptSince: Instant? = null,
+    /** The same for Past's first page, when the kept rows stand in for it. */
+    val pastKeptSince: Instant? = null,
+) {
+    /** The oldest of the sections shown from the phone after a failed read: "Last updated …"; null when all are current. */
+    val keptSince: Instant? get() = listOfNotNull(upcomingKeptSince, pastKeptSince).minOrNull()
+}
 
 /**
  * My trips (M3-M0; one list since MV-M2). Signed out: a sign-in prompt and the device's own waiting-list joins
@@ -85,7 +96,7 @@ internal class MyTripsViewModel(
                     flowOf(PagingData.empty())
                 } else {
                     Pager(PAGING) {
-                        MyBookingsPagingSource(repository, BookingList.Past, onTotal = ::onPastTotal).also { pastSource = it }
+                        MyBookingsPagingSource(repository, BookingList.Past, onFirstPage = ::onPastFirstPage).also { pastSource = it }
                     }.flow
                 }
             }.cachedIn(viewModelScope)
@@ -108,6 +119,8 @@ internal class MyTripsViewModel(
                             waitlist = SectionLoad.Loading,
                             pastTotal = null,
                             refreshing = false,
+                            upcomingKeptSince = null,
+                            pastKeptSince = null,
                         )
                     }
                 } else {
@@ -175,10 +188,18 @@ internal class MyTripsViewModel(
         pastSource?.invalidate()
     }
 
-    private fun onPastTotal(total: Long) {
-        _uiState.update { it.copy(pastTotal = total) }
+    private fun onPastFirstPage(
+        total: Long,
+        keptSince: Instant?,
+    ) {
+        _uiState.update { it.copy(pastTotal = total, pastKeptSince = keptSince) }
     }
 
+    /**
+     * Cache-then-network (MO-M1): with nothing shown yet, the rows kept on the phone show at once (no skeleton when
+     * there are some) while the server is asked. Its answer replaces them; if it cannot be had, the rows shown stay and
+     * say how old they are ([MyTripsUiState.upcomingKeptSince]), so they are never passed off as live.
+     */
     private fun loadUpcoming() {
         if (_uiState.value.session !is SessionState.SignedIn) return
         upcomingJob?.cancel()
@@ -186,12 +207,38 @@ internal class MyTripsViewModel(
         if (_uiState.value.upcoming !is SectionLoad.Loaded) _uiState.update { it.copy(upcoming = SectionLoad.Loading) }
         upcomingJob =
             viewModelScope.launch {
-                val load =
-                    when (val result = repository.allBookings(BookingList.Upcoming)) {
-                        is AppResult.Success -> SectionLoad.Loaded(result.data)
-                        is AppResult.Failure -> SectionLoad.Failed(result.error)
+                if (_uiState.value.upcoming !is SectionLoad.Loaded) {
+                    repository.kept(BookingList.Upcoming)?.let { kept ->
+                        _uiState.update {
+                            if (it.upcoming is SectionLoad.Loaded) {
+                                it
+                            } else {
+                                it.copy(
+                                    upcoming = SectionLoad.Loaded(kept.items),
+                                )
+                            }
+                        }
                     }
-                _uiState.update { it.copy(upcoming = it.upcoming.after(load)) }
+                }
+                when (val result = repository.allBookings(BookingList.Upcoming)) {
+                    is AppResult.Success ->
+                        _uiState.update { it.copy(upcoming = SectionLoad.Loaded(result.data), upcomingKeptSince = null) }
+                    is AppResult.Failure -> {
+                        // Rows still shown are the phone's: when they were last current is the store's to say.
+                        val keptSince =
+                            if (_uiState.value.upcoming is SectionLoad.Loaded) {
+                                repository
+                                    .kept(
+                                        BookingList.Upcoming,
+                                    )?.updatedAt
+                            } else {
+                                null
+                            }
+                        _uiState.update {
+                            it.copy(upcoming = it.upcoming.after(SectionLoad.Failed(result.error)), upcomingKeptSince = keptSince)
+                        }
+                    }
+                }
             }
     }
 

@@ -49,6 +49,8 @@ internal class FakeBookingRepository(
     var cancel: suspend (ref: String, key: String) -> AppResult<BookingDto> = { _, _ -> unset() },
     /** The account's `getMe` (MP-M5): none by default, so "Your details" starts empty as before unless a test asks. */
     var accountContact: suspend () -> AccountContactDto? = { null },
+    /** The booking kept on the phone (MO-M1): none by default, so the details wait on the server as before. */
+    var keptBooking: suspend (ref: String) -> KeptBooking? = { null },
     signedIn: Boolean = true,
     /**
      * A store the codes go through as in [DefaultBookingRepository] (M6-M1 review #1): a code read saves into it, a
@@ -155,6 +157,8 @@ internal class FakeBookingRepository(
         ref: String,
         phone: String?,
     ): AppResult<BookingDto> = bookingByRef.invoke(ref)
+
+    override suspend fun keptBooking(ref: String): KeptBooking? = keptBooking.invoke(ref)
 
     override suspend fun heldBooking(
         ref: String,

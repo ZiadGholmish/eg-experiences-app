@@ -7,6 +7,7 @@ import android.content.Intent
 import androidx.appcompat.app.AppCompatDelegate
 import eg.bahr.core.common.push.PushChannel
 import eg.bahr.core.common.theme.AppAppearance
+import eg.bahr.core.database.di.BAHR_DATABASE_FILE
 import eg.bahr.core.datastore.APP_PREFERENCES_FILE
 import eg.bahr.core.datastore.AppSettingsStore
 import eg.bahr.deeplink.AppDeepLinkInbox
@@ -74,6 +75,8 @@ fun Application.startApp(
         // filesDir is app-private and survives updates; DataStore appends
         // its own file name.
         preferencesPath = { filesDir.resolve(APP_PREFERENCES_FILE).absolutePath },
+        // The app's private databases directory, where Android keeps every app's SQLite files.
+        databasePath = { getDatabasePath(BAHR_DATABASE_FILE).absolutePath },
     ) {
         androidContext(this@startApp)
         androidLogger()

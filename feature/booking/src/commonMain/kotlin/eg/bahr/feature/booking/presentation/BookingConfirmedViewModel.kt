@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.localization.unreachable
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.feature.booking.data.BookingRepository
@@ -22,6 +23,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Instant
 
 internal data class BookingConfirmedUiState(
     val isLoading: Boolean = true,
@@ -34,6 +36,11 @@ internal data class BookingConfirmedUiState(
     val cancelOffer: CancelOffer = CancelOffer.None,
     /** The confirm sheet, while open. */
     val cancelSheet: CancelSheet? = null,
+    /**
+     * [booking] could not be read again (MO-M1): it is the one kept on the phone, current as of this (the server's
+     * clock), and the page says so ("Last updated …"); null while it is the server's latest answer.
+     */
+    val keptSince: Instant? = null,
 )
 
 /** The boarding QR's part of the ticket (M5-M4, openapi `getBookingTicket`). */
@@ -95,30 +102,66 @@ internal class BookingConfirmedViewModel(
     /** The key of the cancel the sheet now open would send; null with the sheet closed. */
     private var cancelKey: String? = null
 
+    /**
+     * The booking and its code. Cache-then-network (MO-M1): on the details, with nothing shown yet, the booking kept on the
+     * phone shows at once (its code still placeholder) while the server is asked; the server's answer replaces it. Right
+     * after paying the server is asked first (the kept booking may be the unpaid hold), the kept one only standing in. If the server cannot
+     * be had, the kept booking stays, saying since when ([BookingConfirmedUiState.keptSince]), and its code is the one
+     * kept from an earlier visit. Only for no signal or a timeout: any answer from the server (an error, a 404) is shown as it is.
+     */
     fun load() {
         refreshJob?.cancel()
         _uiState.update { it.copy(isLoading = true, error = null) }
         refreshJob =
             viewModelScope.launch {
+                val kept = if (_uiState.value.booking == null) repository.keptBooking(ref) else null
+                // Shown first on the details only: right after paying, the kept booking is the hold before the payment,
+                // and the confirmation must not open on "not paid" (it stands in only if the server cannot be had).
+                kept?.takeIf { offersCancel }?.let { stored ->
+                    val placeholder = if (stored.booking.ticketState == TicketState.Confirmed) BoardingCode.Loading else BoardingCode.None
+                    _uiState.update { it.copy(isLoading = false, booking = stored.booking, boarding = placeholder) }
+                }
                 coroutineScope {
                     // Asked alongside the booking, not after it: at the bus, on a weak signal, every round trip shows.
                     val ticket = async { repository.ticket(ref) }
                     when (val result = repository.bookingByRef(ref)) {
                         is AppResult.Success -> {
                             val boarding = boardingFor(result.data, ticket, shown = null)
-                            _uiState.update { it.copy(isLoading = false, booking = result.data, boarding = boarding) }
+                            _uiState.update {
+                                it.copy(isLoading = false, booking = result.data, boarding = boarding, keptSince = null)
+                            }
                             loadQuote(result.data)
                         }
 
                         is AppResult.Failure -> {
                             ticket.cancel()
+                            val shown = _uiState.value.booking ?: kept?.booking
+                            // Only when the server cannot be reached (no signal, too weak to answer), as My trips: a server
+                            // error, or the server not knowing the booking, is said as such, never covered by the kept copy
+                            // (right after paying that copy would be the unpaid hold).
+                            if (shown != null && result.error.unreachable) {
+                                // The kept booking stays, never passed off as live; its code as the ticket keeps one.
+                                val boarding =
+                                    if (shown.ticketState ==
+                                        TicketState.Confirmed
+                                    ) {
+                                        fallback(result.error, shown = null)
+                                    } else {
+                                        BoardingCode.None
+                                    }
+                                val since = repository.keptBooking(ref)?.updatedAt ?: kept?.updatedAt
+                                _uiState.update { it.copy(isLoading = false, booking = shown, boarding = boarding, keptSince = since) }
+                                return@coroutineScope
+                            }
                             // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
-                            val saved = if (result.error.isOffline) repository.savedTicket(ref) else null
+                            val saved = if (result.error.unreachable) repository.savedTicket(ref) else null
                             _uiState.update {
                                 it.copy(
                                     isLoading = false,
+                                    booking = null,
                                     error = result.error,
                                     boarding = saved?.let { code -> BoardingCode.Shown(code, saved = true) } ?: BoardingCode.None,
+                                    keptSince = null,
                                 )
                             }
                         }
@@ -153,7 +196,7 @@ internal class BookingConfirmedViewModel(
                     when (val result = repository.bookingByRef(ref)) {
                         is AppResult.Success -> {
                             val boarding = boardingFor(result.data, early, shown = _uiState.value.boarding as? BoardingCode.Shown)
-                            _uiState.update { it.copy(booking = result.data, boarding = boarding) }
+                            _uiState.update { it.copy(booking = result.data, boarding = boarding, keptSince = null) }
                             loadQuote(result.data)
                         }
 
@@ -163,6 +206,8 @@ internal class BookingConfirmedViewModel(
                                 val boarding = fallback(result.error, shown = null)
                                 _uiState.update { it.copy(boarding = boarding) }
                             }
+                            // What stays on screen was not confirmed now: since when it was, as the phone kept it (MO-M1).
+                            repository.keptBooking(ref)?.updatedAt?.let { since -> _uiState.update { it.copy(keptSince = since) } }
                         }
                     }
                 }
@@ -328,7 +373,7 @@ internal class BookingConfirmedViewModel(
         cancelKey = null
         repository.forgetTicket(ref)
         _uiState.update {
-            it.copy(booking = booking, boarding = BoardingCode.None, cancelOffer = CancelOffer.None, cancelSheet = null)
+            it.copy(booking = booking, boarding = BoardingCode.None, cancelOffer = CancelOffer.None, cancelSheet = null, keptSince = null)
         }
     }
 
@@ -405,12 +450,9 @@ internal class BookingConfirmedViewModel(
         error: AppError,
         shown: BoardingCode.Shown?,
     ): BoardingCode {
-        val saved = if (error.isOffline) repository.savedTicket(ref)?.let { BoardingCode.Shown(it, saved = true) } else null
+        val saved = if (error.unreachable) repository.savedTicket(ref)?.let { BoardingCode.Shown(it, saved = true) } else null
         return saved ?: shown ?: BoardingCode.Failed(error)
     }
-
-    private val AppError.isOffline: Boolean
-        get() = this == AppError.Network || this == AppError.Timeout
 }
 
 /** openapi `BookingCancellationQuote.status` for a booking already cancelled. */

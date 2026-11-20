@@ -57,7 +57,8 @@ class TicketCodeTest {
             BookingApiService(client),
             AuthSession(if (signedIn) SignedIn else SignedOut),
             store,
-            clock,
+            FakeBookingStore(),
+            clock = clock,
         )
     }
 
@@ -139,7 +140,8 @@ class TicketCodeTest {
                     BookingApiService(apiHttpClient(engine, ApiConfig(BASE_URL, isDebug = false)) { "ar" }),
                     AuthSession(SignedIn),
                     store,
-                    sameDay,
+                    FakeBookingStore(),
+                    clock = sameDay,
                 )
 
             assertIs<AppResult.Failure>(repository.ticket(REF))

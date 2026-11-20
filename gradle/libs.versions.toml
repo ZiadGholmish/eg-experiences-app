@@ -126,6 +126,16 @@ kermit = "2.0.8"
 
 # Storage
 datastore = "1.1.1"
+# The traveller's bookings kept for offline use (MO-M1): Room 3, AndroidX's Kotlin Multiplatform database (Android + iosArm64 +
+# iosSimulatorArm64; memory rule "prefer Google KMP libraries"). 3.0.3 is the newest stable (developer.android.com/jetpack/
+# androidx/releases/room3, 2026-09-09; 3.1 is in alpha). Room 3 is KSP only and needs a SQLiteDriver: the bundled one (SQLite
+# compiled in) on iOS and the framework driver (the phone's SQLite) on Android, at the androidx.sqlite line room3-runtime
+# 3.0.3 asks for (2.7.x).
+room3 = "3.0.3"
+sqlite = "2.7.1"
+# KSP2, independent of the Kotlin version since 2.3.0; 2.3.14 (2026-11-13) is the newest, with the Kotlin 2.4 module-name and
+# AGP 9 fixes (2.3.10) and the fix for 2.3.13's regression. Only core:database applies it.
+ksp = "2.3.14"
 okio = "3.9.1"
 
 # Testing: screenshots (Roborazzi on Robolectric, Android JVM) and coverage
@@ -225,6 +235,15 @@ google-maps-compose = { module = "com.google.maps.android:maps-compose", version
 datastore-preferences = { module = "androidx.datastore:datastore-preferences-core", version.ref = "datastore" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 
+# Room 3 (MO-M1)
+androidx-room3-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room3" }
+androidx-room3-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room3" }
+androidx-room3-testing = { module = "androidx.room3:room3-testing", version.ref = "room3" }
+androidx-sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite" }
+# Android's driver (core:database androidMain): the phone's own SQLite, so no native library in the APK. The host tests use it
+# too, on Robolectric's SQLite (the bundled driver's Android .so cannot load on the host JVM).
+androidx-sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
+
 # Coroutines
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
@@ -270,3 +289,5 @@ spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 googleServices = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room3 = { id = "androidx.room3", version.ref = "room3" }

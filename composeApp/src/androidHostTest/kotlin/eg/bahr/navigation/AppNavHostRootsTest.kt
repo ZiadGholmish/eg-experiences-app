@@ -325,6 +325,11 @@ class AppNavHostRootsTest {
         assertFalse(wentHome)
         assertEquals(withHold, screens(), "the held seats are still there, in front")
 
+        // A second tap (or one during the exit transition) finds no campaign on top and leaves the hold alone (review #8).
+        onUi { wentHome = nav.leaveEndedCampaign(AppTab.Home) }
+        assertFalse(wentHome)
+        assertEquals(withHold, screens(), "a second tap pops nothing")
+
         // No booking: back to Home's root.
         show(start = TripListRoute)
         onUi {

@@ -57,6 +57,8 @@ class AppKoinGraphTest {
             auth = AuthConfig(googleServerClientId = "", allowFakeSignIn = false),
             // Never opened: nothing here reads the store.
             preferencesPath = { "app-koin-graph-test.preferences_pb" },
+            // Never opened either: the database is opened on first use, and nothing here uses it.
+            databasePath = { "app-koin-graph-test.db" },
         )
 
     @Test

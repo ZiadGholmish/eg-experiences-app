@@ -2,18 +2,36 @@ package eg.bahr.feature.mytrips.data
 
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
+import co.touchlab.kermit.Logger
 import eg.bahr.core.catalog.data.AppErrorException
 import eg.bahr.core.catalog.data.JoinedWaitlist
 import eg.bahr.core.catalog.data.TripCardCache
 import eg.bahr.core.catalog.data.WaitlistMemory
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.database.BookingStore
+import eg.bahr.core.database.ListPage
+import eg.bahr.core.database.StoreEpoch
+import eg.bahr.core.database.StoredList
+import eg.bahr.core.database.storedBookingOf
+import eg.bahr.core.database.tripSnapshotOf
+import eg.bahr.core.localization.unreachable
+import eg.bahr.core.network.Conditional
 import eg.bahr.core.network.PageDto
 import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.network.auth.SessionState
+import eg.bahr.core.network.decodeContract
+import eg.bahr.core.network.decodeKept
 import eg.bahr.feature.mytrips.model.MyBookingDto
 import eg.bahr.feature.mytrips.model.MyWaitlistEntryDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** The two bookings lists of `listMyBookings`. */
 internal enum class BookingList(
@@ -23,17 +41,34 @@ internal enum class BookingList(
     Past("past"),
 }
 
+/**
+ * A list as the phone kept it (MO-M1): its bookings in the server's order, and when the server last said they were
+ * current ([updatedAt], the server's clock), so a screen never passes them off as live. [totalItems] as the server said.
+ */
+internal data class KeptBookings(
+    val items: List<MyBookingDto>,
+    val updatedAt: Instant,
+    val totalItems: Long,
+)
+
 internal interface MyTripsRepository {
     val session: StateFlow<SessionState>
 
     /** Reads the stored sign-in once (the session starts as Unknown). */
     suspend fun loadSession()
 
+    /**
+     * A page of [list] from the server, kept on the phone as it comes (MO-M1). Upcoming's first page is asked for with
+     * the tag kept with it, and a 304 answers the kept rows.
+     */
     suspend fun bookings(
         list: BookingList,
         page: Int,
         size: Int = MyTripsApiService.PAGE_SIZE,
     ): AppResult<PageDto<MyBookingDto>>
+
+    /** [list] as last kept on the phone for the signed-in account, or null (never read, or nothing kept). */
+    suspend fun kept(list: BookingList): KeptBookings?
 
     suspend fun waitlist(): AppResult<List<MyWaitlistEntryDto>>
 
@@ -44,11 +79,18 @@ internal interface MyTripsRepository {
     fun cachedTitle(slug: String): String?
 }
 
+/**
+ * The lists cache-then-network (MO-M1): every page read is written to [store] (page 0 replaces the list, so a booking
+ * the server no longer lists is gone from the phone too); the view model shows [kept] first. The store failing is never
+ * a reason to fail the screen: the answer is still shown, only not kept.
+ */
 internal class DefaultMyTripsRepository(
     private val api: MyTripsApiService,
     private val authSession: AuthSession,
     private val waitlists: WaitlistMemory,
     private val cards: TripCardCache,
+    private val store: BookingStore,
+    private val clock: Clock = Clock.System,
 ) : MyTripsRepository {
     override val session: StateFlow<SessionState> = authSession.state
 
@@ -60,13 +102,151 @@ internal class DefaultMyTripsRepository(
         list: BookingList,
         page: Int,
         size: Int,
-    ) = api.bookings(list.wire, page, size)
+    ): AppResult<PageDto<MyBookingDto>> {
+        // Read before the request: a sign-out while it is on its way makes the store refuse this answer (BookingStore).
+        val epoch = safely { store.epoch() } ?: return fetch(list, page, size, epoch = null, kept = null)
+        // Only a list kept whole in one page is asked for conditionally: a 304 then stands for all of it.
+        val kept = if (list == BookingList.Upcoming && page == FIRST_PAGE) safely { store.list(list.wire) } else null
+        return fetch(list, page, size, epoch, kept?.takeIf { it.pages <= 1 && it.etag != null })
+    }
+
+    private suspend fun fetch(
+        list: BookingList,
+        page: Int,
+        size: Int,
+        epoch: StoreEpoch?,
+        kept: StoredList?,
+    ): AppResult<PageDto<MyBookingDto>> {
+        val answer =
+            when (val result = api.bookings(list.wire, page, size, etag = kept?.etag)) {
+                is AppResult.Failure -> return result
+                is AppResult.Success -> result.data
+            }
+        return when (answer) {
+            is Conditional.NotModified -> {
+                // Without every row the 304 stands for (one no longer decodes), ask again for the whole page.
+                val rows = kept?.decodedWhole() ?: return fetch(list, page, size, epoch, kept = null)
+                epoch?.let { safely { store.confirmList(list.wire, answer.serverTime ?: clock.now(), it) } }
+                AppResult.Success(PageDto(rows, page = page, size = size, totalItems = kept.totalItems, totalPages = kept.pages))
+            }
+            is Conditional.Fresh -> {
+                val decoded =
+                    when (val read = decodeContract<List<MyBookingDto>>(JsonArray(answer.data.items))) {
+                        is AppResult.Failure -> return read
+                        is AppResult.Success -> read.data
+                    }
+                epoch?.let { keepRead(list, page, answer, it) }
+                AppResult.Success(
+                    PageDto(decoded, answer.data.page, answer.data.size, answer.data.totalItems, answer.data.totalPages),
+                )
+            }
+        }
+    }
+
+    /**
+     * Upcoming is read whole (several pages for a long list): its pages wait here until the last one is in, then are kept
+     * together. A read failing half-way keeps nothing, so the phone still has the last complete list rather than its
+     * first page alone (MO-M1 review #4). Past is paged on screen: each page is kept as it comes.
+     */
+    private val upcomingRead = mutableListOf<Pair<Int, Conditional.Fresh<PageDto<JsonObject>>>>()
+
+    /** The epoch read before Upcoming's first page: a sign-out during a later page refuses the whole read. */
+    private var upcomingEpoch: StoreEpoch? = null
+
+    /** The buffer is the repository's (a Koin single): two reads of Upcoming at once must not interleave their pages. */
+    private val upcomingLock = Mutex()
+
+    private suspend fun keepRead(
+        list: BookingList,
+        page: Int,
+        answer: Conditional.Fresh<PageDto<JsonObject>>,
+        epoch: StoreEpoch,
+    ) {
+        if (list != BookingList.Upcoming) return keep(list, listOf(page to answer), epoch)
+        val read =
+            upcomingLock.withLock {
+                if (page == FIRST_PAGE) {
+                    upcomingRead.clear()
+                    upcomingEpoch = epoch
+                } else if (upcomingRead.lastOrNull()?.first != page - 1) {
+                    // Not the page after the last one held (a read started over elsewhere): nothing whole to keep from this one.
+                    return
+                }
+                upcomingRead += page to answer
+                // The last page, or the last one allBookings reads (its cap): the list as the screen shows it is complete.
+                val pages = minOf(answer.data.totalPages, WHOLE_LIST_MAX_PAGES)
+                val last = answer.data.items.isEmpty() || page + 1 >= pages
+                if (!last) return
+                (upcomingRead.toList() to (upcomingEpoch ?: epoch)).also {
+                    upcomingRead.clear()
+                    upcomingEpoch = null
+                }
+            }
+        keep(list, read.first, read.second)
+    }
+
+    private suspend fun keep(
+        list: BookingList,
+        pages: List<Pair<Int, Conditional.Fresh<PageDto<JsonObject>>>>,
+        epoch: StoreEpoch,
+    ) {
+        safely {
+            store.saveListPages(
+                list = list.wire,
+                pages =
+                    pages.map { (page, answer) ->
+                        ListPage(
+                            page = page,
+                            rows = answer.data.items.mapNotNull(::storedBookingOf),
+                            etag = answer.etag,
+                            fetchedAt = answer.serverTime ?: clock.now(),
+                            totalItems = answer.data.totalItems,
+                            pages = answer.data.totalPages,
+                            language = answer.language,
+                        )
+                    },
+                trips =
+                    pages
+                        .flatMap { (_, answer) -> answer.data.items.mapNotNull { tripSnapshotOf(it, answer.language) } }
+                        .distinctBy { it.slug },
+                epoch = epoch,
+            )
+        }
+    }
+
+    override suspend fun kept(list: BookingList): KeptBookings? {
+        // Kept rows are the signed-in account's; nobody signed in, none are shown (the store is cleared then too).
+        if (authSession.load() !is SessionState.SignedIn) return null
+        val stored = safely { store.list(list.wire) } ?: return null
+        return KeptBookings(stored.decoded(), stored.fetchedAt, stored.totalItems)
+    }
 
     override suspend fun waitlist() = api.waitlist()
 
     override val deviceJoins: Flow<List<JoinedWaitlist>> = waitlists.joins
 
     override fun cachedTitle(slug: String): String? = cards.card(slug)?.title
+
+    /** A row that no longer decodes (a DTO changed since it was kept) is left out rather than failing the list. */
+    private fun StoredList.decoded(): List<MyBookingDto> = rows.mapNotNull { decodeKept<MyBookingDto>(it.json) }
+
+    /** Every row, or null when one no longer decodes: a 304 stands for the whole page, never for part of it. */
+    private fun StoredList.decodedWhole(): List<MyBookingDto>? = decoded().takeIf { it.size == rows.size }
+
+    private suspend fun <T> safely(block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failed: Exception) {
+            Logger.withTag(LOG_TAG).w(failed) { "The bookings kept on the phone could not be read or written" }
+            null
+        }
+
+    private companion object {
+        const val FIRST_PAGE = 0
+        const val LOG_TAG = "MyTripsRepository"
+    }
 }
 
 /**
@@ -98,19 +278,20 @@ internal suspend fun MyTripsRepository.allBookings(
 internal const val WHOLE_LIST_MAX_PAGES = 5
 
 /**
- * One of the bookings lists (Past, MV-M2), page by page from 0; a refresh starts over at the top. [onTotal] hears
- * the first page's `totalItems`, the section header's count.
+ * One of the bookings lists (Past, MV-M2), page by page from 0; a refresh starts over at the top. [onFirstPage] hears
+ * the first page's `totalItems` (the section header's count) and, when the server could not be reached and the rows
+ * kept on the phone stand in for it (MO-M1), when those were last current; null when they came from the server now.
  */
 internal class MyBookingsPagingSource(
     private val repository: MyTripsRepository,
     private val list: BookingList,
-    private val onTotal: (Long) -> Unit = {},
+    private val onFirstPage: (total: Long, keptSince: Instant?) -> Unit = { _, _ -> },
 ) : PagingSource<Int, MyBookingDto>() {
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, MyBookingDto> {
         val page = params.key ?: FIRST_PAGE
         return when (val result = repository.bookings(list, page)) {
             is AppResult.Success -> {
-                if (page == FIRST_PAGE) onTotal(result.data.totalItems)
+                if (page == FIRST_PAGE) onFirstPage(result.data.totalItems, null)
                 LoadResult.Page(
                     data = result.data.items,
                     prevKey = null,
@@ -118,7 +299,16 @@ internal class MyBookingsPagingSource(
                     nextKey = (page + 1).takeIf { result.data.hasMore && result.data.items.isNotEmpty() },
                 )
             }
-            is AppResult.Failure -> LoadResult.Error(AppErrorException(result.error))
+            is AppResult.Failure -> {
+                // No signal: the rows kept from earlier reads, all of them as one page; a later page's failure stays one.
+                val kept = if (page == FIRST_PAGE && result.error.unreachable) repository.kept(list) else null
+                if (kept == null) {
+                    LoadResult.Error(AppErrorException(result.error))
+                } else {
+                    onFirstPage(kept.totalItems, kept.updatedAt)
+                    LoadResult.Page(data = kept.items, prevKey = null, nextKey = null)
+                }
+            }
         }
     }
 

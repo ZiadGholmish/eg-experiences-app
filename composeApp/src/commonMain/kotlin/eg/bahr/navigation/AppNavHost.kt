@@ -532,10 +532,14 @@ internal fun NavController.isShowing(route: TripDetailRoute): Boolean {
 /**
  * An ended campaign's "Back to Home" (MC-M1 review #1). A booking under way (date + party, or held seats) stays: a
  * campaign link opened over it ([tripLinkPlacement] `OnTop`) must not drop the hold, so only the campaign goes and the
- * booking is back in front. Otherwise back to [tab]'s root. True when it went to the root. Internal for
+ * booking is back in front. Otherwise back to [tab]'s root. True when it went to the root; a call with the campaign no
+ * longer on top does nothing. Internal for
  * AppNavHostRootsTest.
  */
 internal fun NavController.leaveEndedCampaign(tab: AppTab): Boolean {
+    // Only from the campaign itself: a second tap, or one during the exit transition, would otherwise pop whatever is
+    // on top by then, the hold included (review #8).
+    if (currentBackStackEntry?.destination?.hasRoute<CollectionRoute>() != true) return false
     if (hasBookingInProgress()) {
         popBackStack()
         return false
