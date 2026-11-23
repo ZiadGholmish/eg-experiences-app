@@ -33,6 +33,8 @@ interface BahrPillButton {
         val text: String,
         val icon: BahrIcons,
         val onClick: () -> Unit = {},
+        /** False while it cannot work (MO-M3: offline, for an action that needs the server): greyed, not tappable. */
+        val enabled: Boolean = true,
     )
 }
 
@@ -46,23 +48,24 @@ fun BahrPillButton(
             modifier
                 .heightIn(min = BahrSpacing.minTouch)
                 .clip(BahrTheme.shapes.full)
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .clickable(role = Role.Button, onClick = props.onClick)
+                .background(if (props.enabled) MaterialTheme.colorScheme.primaryContainer else BahrTheme.colors.surfaceLowest)
+                .clickable(enabled = props.enabled, role = Role.Button, onClick = props.onClick)
                 .padding(horizontal = BahrSpacing.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
     ) {
+        val ink = if (props.enabled) MaterialTheme.colorScheme.primary else BahrTheme.colors.onSurfaceDisabled
         Icon(
             imageVector = props.icon.outlined(),
             // The label says it; the icon would only repeat it.
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+            tint = ink,
             modifier = Modifier.size(BahrSize.iconMedium),
         )
         Text(
             text = props.text,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = ink,
             maxLines = 1,
         )
     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -22,11 +23,13 @@ import androidx.compose.ui.test.swipeDown
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.designsystem.components.NEEDS_CONNECTION_TAG
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
+import eg.bahr.core.testing.FakeConnectivity
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
@@ -134,6 +137,24 @@ class HoldScreenshotTest {
 
     @Test
     fun multiDayEnglish() = snapMultiDay(AppLanguage.ENGLISH)
+
+    /**
+     * MO-M3: no connection on the held seats. The countdown keeps going from the server's deadline; the pay button (it
+     * needs the server) is disabled, with the line saying why, never queued.
+     */
+    @Test
+    fun offlineArabic() = snapOffline(AppLanguage.ARABIC)
+
+    @Test
+    fun offlineEnglish() = snapOffline(AppLanguage.ENGLISH)
+
+    private fun snapOffline(language: AppLanguage) {
+        val vm = HoldViewModel(hold, answering(language), FakeActiveHoldStore(), clock, connectivity = FakeConnectivity(online = false))
+        show(language, vm)
+        compose.onNodeWithTag(PAY_BUTTON_TAG).assertIsNotEnabled()
+        compose.onNodeWithTag(NEEDS_CONNECTION_TAG).assertExists()
+        capture("hold_offline", language)
+    }
 
     private fun snapMultiDay(language: AppLanguage) {
         show(language, HoldViewModel(hold, answering(language, returnDate = SUNDAY), FakeActiveHoldStore(), clock))

@@ -29,6 +29,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import eg.bahr.core.designsystem.components.BahrBottomSheet
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
 import eg.bahr.core.designsystem.components.BahrCard
+import eg.bahr.core.designsystem.components.BahrNeedsConnection
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.BahrSecondaryButton
 import eg.bahr.core.designsystem.components.BahrSkeletonLine
@@ -228,6 +229,7 @@ internal fun HoldScreen(
             onHoldAgain = viewModel::releaseAndHoldAgain,
             changeMethod = changeMethodOffer(state),
             onChangeMethod = viewModel::requestChangeMethod,
+            offline = state.offline,
         )
     }
 
@@ -459,6 +461,8 @@ private fun PayBar(
     onHoldAgain: () -> Unit = {},
     changeMethod: ChangeMethodOffer = ChangeMethodOffer.None,
     onChangeMethod: () -> Unit = {},
+    /** MO-M3: what needs the server (pay, the page again, pay another way, hold again) is disabled and says why. */
+    offline: Boolean = false,
 ) {
     val total = BahrFormat.money(totalAmount, totalCurrency, BahrTheme.locale.isArabic)
     val text =
@@ -479,7 +483,7 @@ private fun PayBar(
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
             // With no page to open, nothing to pay here: the bar is "Pay another way" alone.
             if (look != PayBarLook.ChangeOnly) {
-                PrimaryAction(look = look, text = text, onPay = onPay, onReopen = onReopen, onHoldAgain = onHoldAgain)
+                PrimaryAction(look = look, text = text, onPay = onPay, onReopen = onReopen, onHoldAgain = onHoldAgain, offline = offline)
             }
             when (changeMethod) {
                 ChangeMethodOffer.Offered ->
@@ -488,6 +492,7 @@ private fun PayBar(
                             BahrSecondaryButton.Props(
                                 text = stringResource(Res.string.booking_pay_change_method),
                                 onClick = onChangeMethod,
+                                enabled = !offline,
                                 testTag = CHANGE_METHOD_TAG,
                             ),
                     )
@@ -503,6 +508,8 @@ private fun PayBar(
                     )
                 ChangeMethodOffer.None -> Unit
             }
+            // Offline (MO-M3), when the bar offers a step that needs the server: why it is off. Never queued.
+            if (offline && (look in OFFLINE_GATED || changeMethod == ChangeMethodOffer.Offered)) BahrNeedsConnection()
             // About the reference a payment brings; nothing to do with releasing the seats.
             if (look != PayBarLook.HoldAgain && look != PayBarLook.Releasing) {
                 Text(
@@ -523,6 +530,7 @@ private fun PrimaryAction(
     onPay: () -> Unit,
     onReopen: () -> Unit,
     onHoldAgain: () -> Unit,
+    offline: Boolean = false,
 ) {
     BahrPrimaryButton(
         text = text,
@@ -532,13 +540,16 @@ private fun PrimaryAction(
                 PayBarLook.HoldAgain -> onHoldAgain
                 else -> onPay
             },
-        enabled = look == PayBarLook.Pay || look == PayBarLook.Reopen || look == PayBarLook.HoldAgain,
+        enabled = look in OFFLINE_GATED && !offline,
         loading = look == PayBarLook.Starting || look == PayBarLook.Waiting || look == PayBarLook.Releasing,
         // The lock is for paying; holding again pays nothing yet.
         leadingIcon = BahrIcons.Lock.outlined().takeUnless { look == PayBarLook.HoldAgain || look == PayBarLook.Releasing },
         modifier = Modifier.fillMaxWidth().testTag(PAY_BUTTON_TAG),
     )
 }
+
+/** The pay bar's steps that each start a request: off with no connection (MO-M3). Spinning ones keep their spinner. */
+private val OFFLINE_GATED = setOf(PayBarLook.Pay, PayBarLook.Reopen, PayBarLook.HoldAgain)
 
 /**
  * What happens while a payment is under way, under the countdown: finish on the payment page, approve on the phone,
@@ -617,6 +628,8 @@ private fun changeMethodProps(
                     style = BahrBottomSheet.Action.Style.Primary,
                     onClick = onConfirm,
                     loading = state.isChangingMethod,
+                    // Offline (MO-M3): nothing can be given up; the body says why. One already on its way keeps its spinner.
+                    enabled = !state.offline || state.isChangingMethod,
                     testTag = CHANGE_METHOD_CONFIRM_TAG,
                 ),
             ),
@@ -646,6 +659,7 @@ private fun ChangeMethodBody(state: HoldUiState) {
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
+    if (state.offline && !state.isChangingMethod) BahrNeedsConnection()
 }
 
 /**

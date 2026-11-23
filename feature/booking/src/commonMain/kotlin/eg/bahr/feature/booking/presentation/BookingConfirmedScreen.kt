@@ -53,7 +53,9 @@ import eg.bahr.core.designsystem.components.BahrBadge
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLastUpdated
 import eg.bahr.core.designsystem.components.BahrLottie
+import eg.bahr.core.designsystem.components.BahrNeedsConnection
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
+import eg.bahr.core.designsystem.components.BahrOfflineBanner
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.components.BahrSkeletonBlock
@@ -75,6 +77,7 @@ import eg.bahr.core.localization.generated.resources.booking_party_count
 import eg.bahr.core.localization.generated.resources.booking_total
 import eg.bahr.core.localization.generated.resources.mytrips_rate_trip
 import eg.bahr.core.localization.generated.resources.ticket_add_to_calendar
+import eg.bahr.core.localization.generated.resources.ticket_directions
 import eg.bahr.core.localization.generated.resources.ticket_not_found
 import eg.bahr.core.localization.generated.resources.ticket_note_called_off
 import eg.bahr.core.localization.generated.resources.ticket_note_cancelled
@@ -180,7 +183,7 @@ internal fun BookingConfirmedScreen(
         state.isLoading -> TicketSkeleton(entry, actions.onBack, modifier)
 
         booking == null && state.boarding is BoardingCode.Shown ->
-            OfflineTicket(state.boarding as BoardingCode.Shown, entry, actions.onBack, viewModel::load, modifier)
+            OfflineTicket(state.boarding as BoardingCode.Shown, entry, actions.onBack, viewModel::load, modifier, offline = state.offline)
 
         booking == null ->
             Column(modifier.fillMaxSize()) {
@@ -217,11 +220,23 @@ internal fun BookingConfirmedScreen(
                     offer = if (entry == TicketEntry.Details) state.cancelOffer else CancelOffer.None,
                     onCancel = viewModel::openCancel,
                 )
-            Ticket(booking, state.boarding, viewModel::retryBoarding, entry, actions, calendar, modifier, cancel, state.keptSince)
+            Ticket(
+                booking,
+                state.boarding,
+                viewModel::retryBoarding,
+                entry,
+                actions,
+                calendar,
+                modifier,
+                cancel,
+                TicketKept(keptSince = state.keptSince, offline = state.offline),
+            )
         }
     }
     // The traveller's own cancel (M6-M1): the confirm sheet over the details.
-    state.cancelSheet?.let { CancelSheetHost(it, onConfirm = viewModel::confirmCancel, onDismiss = viewModel::dismissCancel) }
+    state.cancelSheet?.let {
+        CancelSheetHost(it, onConfirm = viewModel::confirmCancel, onDismiss = viewModel::dismissCancel, offline = state.offline)
+    }
 }
 
 /**
@@ -231,6 +246,16 @@ internal fun BookingConfirmedScreen(
 internal class TicketCancel(
     val offer: CancelOffer = CancelOffer.None,
     val onCancel: () -> Unit = {},
+)
+
+/**
+ * How current the ticket on screen is (MO-M1, MO-M3): [keptSince] when it is the booking kept on the phone (the server
+ * could not be reached), [offline] while the platform says there is no connection. Offline, the banner says so in place
+ * of the "Last updated" line, carrying it, and the actions that need the server are disabled with their reason.
+ */
+internal data class TicketKept(
+    val keptSince: Instant? = null,
+    val offline: Boolean = false,
 )
 
 /** How the ticket was opened (MV-M6): what its bar says and which way out it offers. */
@@ -263,7 +288,7 @@ private fun Ticket(
     calendar: CalendarInserter,
     modifier: Modifier,
     cancel: TicketCancel = TicketCancel(),
-    keptSince: Instant? = null,
+    kept: TicketKept = TicketKept(),
 ) {
     val ticket = booking.ticketState
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -274,8 +299,8 @@ private fun Ticket(
         ) {
             // First under the header: the thing the host scans, before anything else on the page.
             BoardingSection(ticket, boarding, onRetryBoarding)
-            // MO-M1: the booking is the one kept on the phone; never passed off as live.
-            keptSince?.let { BahrLastUpdated(props = BahrLastUpdated.Props(at = it)) }
+            // MO-M1: the booking is the one kept on the phone; never passed off as live. MO-M3: offline, the banner says it.
+            KeptLine(kept)
             booking.trip?.title?.let { title ->
                 Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
             }
@@ -285,11 +310,21 @@ private fun Ticket(
                 ?.whereToStand
                 ?.takeIf { it.isNotBlank() && ticket in BUS_AHEAD }
                 ?.let { WhereToStand(it) }
-            TicketActions(booking, ticket, entry, actions, calendar)
+            TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline)
             // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
-            CancelEntry(cancel.offer, cancel.onCancel)
+            CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
         }
         Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+    }
+}
+
+/** "You're offline" with the line under it (MO-M3), else "Last updated" alone when the server could not be reached. */
+@Composable
+private fun KeptLine(kept: TicketKept) {
+    if (kept.offline) {
+        BahrOfflineBanner(props = BahrOfflineBanner.Props(lastUpdated = kept.keptSince))
+    } else {
+        kept.keptSince?.let { BahrLastUpdated(props = BahrLastUpdated.Props(at = it)) }
     }
 }
 
@@ -441,6 +476,7 @@ private fun OfflineTicket(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier,
+    offline: Boolean = false,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         TicketBar(
@@ -453,6 +489,8 @@ private fun OfflineTicket(
             modifier = Modifier.padding(horizontal = BahrSpacing.gutter).padding(top = BahrSpacing.gutter),
             verticalArrangement = Arrangement.spacedBy(BahrSpacing.lg),
         ) {
+            // MO-M3: no booking to show, only the code kept; the banner says why at once.
+            if (offline) BahrOfflineBanner()
             BoardingCard(shown)
             // No icon, as the app's other "Try again" buttons (BahrErrorView); a ticket icon would say something else.
             SecondaryButton(icon = null, text = stringResource(Res.string.action_retry), onClick = onRetry, tag = TICKET_QR_RETRY_TAG)
@@ -824,6 +862,7 @@ private fun TicketActions(
     entry: TicketEntry,
     actions: TicketCallbacks,
     calendar: CalendarInserter,
+    online: Boolean = true,
 ) {
     Column(
         modifier = Modifier.padding(vertical = BahrSpacing.sm),
@@ -859,6 +898,17 @@ private fun TicketActions(
                 tag = TICKET_CALENDAR_TAG,
             )
         }
+        // MO-M3: the way to where the bus leaves, from the booking as kept (offline too: only the maps app is opened).
+        val point = remember(booking.departure) { booking.meetingPoint() }
+        if (point != null && ticket in BUS_AHEAD) {
+            val directions = rememberDirectionsOpener()
+            SecondaryButton(
+                icon = BahrIcons.Map,
+                text = stringResource(Res.string.ticket_directions),
+                onClick = { directions.open(point) },
+                tag = TICKET_DIRECTIONS_TAG,
+            )
+        }
         when (entry) {
             TicketEntry.Paid -> SecondaryButton(BahrIcons.Sailing, stringResource(Res.string.trips_title), actions.onDone)
             TicketEntry.Details -> {
@@ -868,7 +918,10 @@ private fun TicketActions(
                         text = stringResource(Res.string.mytrips_rate_trip),
                         onClick = { actions.onRateTrip(booking.ref, booking.trip?.title) },
                         tag = TICKET_RATE_TAG,
+                        enabled = online,
                     )
+                    // Offline (MO-M3): a review needs the server; disabled, never queued, and why.
+                    if (!online) BahrNeedsConnection()
                 }
                 // The trip's page needs its slug; a booking served without one simply has no way there.
                 booking.trip?.slug?.takeIf { it.isNotBlank() }?.let { slug ->
@@ -903,16 +956,19 @@ private fun SecondaryButton(
     text: String,
     onClick: () -> Unit,
     tag: String? = null,
+    enabled: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Disabled (MO-M3, offline): greyed as the app's other disabled controls, not tappable.
+    val ink = if (enabled) scheme.primary else BahrTheme.colors.onSurfaceDisabled
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = BahrSize.touchTarget)
                 .clip(BahrTheme.shapes.full)
-                .background(scheme.primaryContainer)
-                .clickable(role = Role.Button, onClick = onClick)
+                .background(if (enabled) scheme.primaryContainer else BahrTheme.colors.surfaceLowest)
+                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .then(if (tag != null) Modifier.testTag(tag) else Modifier)
                 .padding(horizontal = BahrSpacing.xl, vertical = BahrSpacing.md),
         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm, Alignment.CenterHorizontally),
@@ -922,11 +978,11 @@ private fun SecondaryButton(
             Icon(
                 imageVector = icon.outlined(),
                 contentDescription = null,
-                tint = scheme.primary,
+                tint = ink,
                 modifier = Modifier.size(BahrSize.iconMedium),
             )
         }
-        Text(text = text, style = MaterialTheme.typography.titleSmall, color = scheme.primary)
+        Text(text = text, style = MaterialTheme.typography.titleSmall, color = ink)
     }
 }
 
@@ -1091,6 +1147,9 @@ internal const val TICKET_RATE_TAG = "ticket_rate"
 
 /** For tests (MV-M13): "Add to calendar". */
 internal const val TICKET_CALENDAR_TAG = "ticket_calendar"
+
+/** For tests (MO-M3): "Directions to the meeting point". */
+internal const val TICKET_DIRECTIONS_TAG = "ticket_directions"
 
 /** For tests (M5-M4): the QR card, the reference under the code, the offline line, the why-line and "Try again". */
 internal const val TICKET_QR_TAG = "ticket_qr"

@@ -45,6 +45,7 @@ import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.BahrLastUpdated
 import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrNoConnectionView
+import eg.bahr.core.designsystem.components.BahrOfflineBanner
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.lifecycle.RefreshesOnReturn
 import eg.bahr.core.designsystem.theme.BahrElevation
@@ -251,8 +252,17 @@ private fun LazyListScope.signedIn(
     actions: MyTripsActions,
 ) {
     // MO-M1: rows the server could not confirm are the phone's; say since when, under the title, before any of them.
-    state.keptSince?.let { since ->
-        item(key = "kept_since", contentType = CONTENT_KEPT_SINCE) { BahrLastUpdated(props = BahrLastUpdated.Props(at = since)) }
+    // MO-M3: with no connection the offline banner says it at once, and carries that line. Only over rows on screen:
+    // with nothing kept it would say "showing what's saved" over the no-connection view, which speaks alone.
+    if (state.offline && blocks.any { it is SectionBlock.Rows }) {
+        item(
+            key = "offline",
+            contentType = CONTENT_OFFLINE,
+        ) { BahrOfflineBanner(props = BahrOfflineBanner.Props(lastUpdated = state.keptSince)) }
+    } else {
+        state.keptSince?.let { since ->
+            item(key = "kept_since", contentType = CONTENT_KEPT_SINCE) { BahrLastUpdated(props = BahrLastUpdated.Props(at = since)) }
+        }
     }
     // M6-M4: offline, every section fails at once; the traveller shows once, in the first, the rest keep their line.
     val offlineBlock = blocks.firstOrNull { it is SectionBlock.Error && it.error.isOffline }
@@ -270,9 +280,9 @@ private fun LazyListScope.signedIn(
             is SectionBlock.Rows -> {
                 header(section, block.count)
                 when (section) {
-                    MyTripsSection.Upcoming -> upcomingRows(state.upcoming, actions)
+                    MyTripsSection.Upcoming -> upcomingRows(state.upcoming, actions, online = !state.offline)
                     MyTripsSection.Waitlist -> waitlistRows(state.waitlist, actions)
-                    MyTripsSection.Past -> pastRows(past, actions)
+                    MyTripsSection.Past -> pastRows(past, actions, online = !state.offline)
                 }
             }
         }
@@ -305,6 +315,7 @@ private fun LazyListScope.header(
 private fun LazyListScope.upcomingRows(
     load: SectionLoad<MyBookingDto>,
     actions: MyTripsActions,
+    online: Boolean,
 ) {
     val bookings = (load as? SectionLoad.Loaded)?.items.orEmpty()
     // Keys carry the section: a booking that has just moved from Upcoming to Past may sit in both for a moment.
@@ -330,6 +341,7 @@ private fun LazyListScope.waitlistRows(
 private fun LazyListScope.pastRows(
     past: LazyPagingItems<MyBookingDto>,
     actions: MyTripsActions,
+    online: Boolean,
 ) {
     // `ref` is never null (the contract requires it); Paging's itemKey covers the placeholder case.
     items(
@@ -342,6 +354,7 @@ private fun LazyListScope.pastRows(
                 booking,
                 onClick = { actions.onBookingClick(booking.ref) },
                 onRateTrip = { actions.onRateTrip(booking.ref, booking.trip?.title) },
+                rateEnabled = online,
             )
         }
     }
@@ -486,6 +499,7 @@ private const val CONTENT_LOADING = "loading"
 private const val CONTENT_ERROR = "error"
 private const val CONTENT_EMPTY = "empty"
 private const val CONTENT_KEPT_SINCE = "kept-since"
+private const val CONTENT_OFFLINE = "offline"
 private const val CONTENT_SIGN_IN = "sign-in"
 private const val CONTENT_DEVICE_HEADING = "device-heading"
 private const val CONTENT_DEVICE_JOIN = "device-join"

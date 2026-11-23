@@ -22,5 +22,5 @@ val reviewsModule =
         viewModel { (trip: String?, host: String?, title: String?) -> ReviewsViewModel(trip, host, title, get()) }
         single { WriteReviewApiService(get()) }
         single<WriteReviewRepository> { DefaultWriteReviewRepository(get()) }
-        viewModel { (ref: String, title: String?) -> WriteReviewViewModel(ref, title, get()) }
+        viewModel { (ref: String, title: String?) -> WriteReviewViewModel(ref, title, get(), connectivity = get()) }
     }

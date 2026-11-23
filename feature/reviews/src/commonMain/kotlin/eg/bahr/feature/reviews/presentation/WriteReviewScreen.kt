@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import eg.bahr.core.catalog.model.MAX_STARS
 import eg.bahr.core.designsystem.components.BahrLottie
+import eg.bahr.core.designsystem.components.BahrNeedsConnection
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.ImageGround
 import eg.bahr.core.designsystem.components.StickyActionBar
@@ -166,12 +167,17 @@ internal fun WriteReviewContent(
         } else {
             Form(state, actions, Modifier.weight(1f))
             StickyActionBar {
-                BahrPrimaryButton(
-                    text = stringResource(if (state.submitting) Res.string.review_submitting else Res.string.review_submit),
-                    onClick = actions.onSubmit,
-                    loading = state.submitting,
-                    modifier = Modifier.weight(1f).testTag(REVIEW_SUBMIT_TAG),
-                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
+                    BahrPrimaryButton(
+                        text = stringResource(if (state.submitting) Res.string.review_submitting else Res.string.review_submit),
+                        onClick = actions.onSubmit,
+                        loading = state.submitting,
+                        // Offline (MO-M3): the review stays written; it is sent only once the phone is back online.
+                        enabled = !state.offline || state.submitting,
+                        modifier = Modifier.fillMaxWidth().testTag(REVIEW_SUBMIT_TAG),
+                    )
+                    if (state.offline && !state.submitting) BahrNeedsConnection()
+                }
             }
         }
     }

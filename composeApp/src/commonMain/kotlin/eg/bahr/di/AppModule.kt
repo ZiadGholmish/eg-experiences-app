@@ -2,6 +2,7 @@ package eg.bahr.di
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import coil3.ImageLoader
 import eg.bahr.core.catalog.di.catalogModule
 import eg.bahr.core.common.error.AppErrorController
 import eg.bahr.core.common.locale.AppLanguage
@@ -64,12 +65,17 @@ fun appModule(
     appLinks: AppLinkConfig,
     auth: AuthConfig,
     preferencesPath: () -> String,
+    imageCachePath: () -> String,
 ) = module {
     single { ApiConfig(baseUrl = baseUrl, isDebug = isDebug) }
     // Sign-in client ids and whether fake sign-in is allowed (M3-M0), from the build config.
     single { auth }
     single { DeepLinkParser(host = appLinks.host, allowsHttp = appLinks.allowsHttp) }
     single<DataStore<Preferences>> { createPreferencesDataStore(preferencesPath) }
+
+    // Every photo in the app (MO-M3): one Coil loader with a disk cache that keeps the booked trips' covers offline. The
+    // platform's `PlatformContext` comes from its entry point (Android's `androidContext`, iOS's single instance).
+    single<ImageLoader> { appImageLoader(get(), imageCachePath()) }
 
     // One per app: view models report transient errors here, App's BahrErrorHost shows them.
     single { AppErrorController() }
@@ -120,9 +126,10 @@ fun appModules(
     auth: AuthConfig,
     preferencesPath: () -> String,
     databasePath: () -> String,
+    imageCachePath: () -> String,
 ): List<Module> =
     listOf(
-        appModule(baseUrl, isDebug, appLinks, auth, preferencesPath),
+        appModule(baseUrl, isDebug, appLinks, auth, preferencesPath, imageCachePath),
         networkModule,
         dataStoreModule,
         // The traveller's bookings kept for offline use (MO-M1), opened on first use.
@@ -154,12 +161,13 @@ fun initKoin(
     auth: AuthConfig,
     preferencesPath: () -> String,
     databasePath: () -> String,
+    imageCachePath: () -> String,
     appDeclaration: KoinAppDeclaration = {},
 ): KoinApplication =
     startKoin {
         appDeclaration()
-        modules(appModules(baseUrl, isDebug, appLinks, auth, preferencesPath, databasePath))
-    }
+        modules(appModules(baseUrl, isDebug, appLinks, auth, preferencesPath, databasePath, imageCachePath))
+    }.also { it.koin.useAppImageLoader() }
 
 /**
  * After [initKoin] (M3-M5): reads the push permission once and starts this install's registration (`registerDevice`),

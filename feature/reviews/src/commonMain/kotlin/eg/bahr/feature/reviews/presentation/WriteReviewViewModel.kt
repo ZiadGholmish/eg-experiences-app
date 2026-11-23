@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import eg.bahr.core.catalog.model.MAX_STARS
 import eg.bahr.core.catalog.model.MIN_STARS
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiErrorCodes
@@ -12,6 +13,8 @@ import eg.bahr.feature.reviews.model.ReviewLimits
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -61,6 +64,8 @@ internal data class WriteReviewUiState(
     val submitting: Boolean = false,
     val problem: SubmitProblem? = null,
     val outcome: ReviewOutcome? = null,
+    /** The platform says offline (MO-M3): sending needs the server, so the button is disabled and says why; never queued. */
+    val offline: Boolean = false,
 ) {
     val ratingMissing: Boolean get() = validated && rating == 0
 
@@ -82,9 +87,15 @@ internal class WriteReviewViewModel(
     private val ref: String,
     title: String?,
     private val repository: WriteReviewRepository,
+    /** Whether the phone is online (MO-M3): the review is written offline, but only sent with a connection. */
+    connectivity: Connectivity = Connectivity.AlwaysOnline,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(WriteReviewUiState(title = title))
+    private val _uiState = MutableStateFlow(WriteReviewUiState(title = title, offline = !connectivity.online.value))
     val uiState: StateFlow<WriteReviewUiState> = _uiState.asStateFlow()
+
+    init {
+        connectivity.online.onEach { online -> _uiState.update { it.copy(offline = !online) } }.launchIn(viewModelScope)
+    }
 
     private var nextPhotoId = 0
 
@@ -120,7 +131,7 @@ internal class WriteReviewViewModel(
 
     fun submit() {
         val state = _uiState.value
-        if (!state.editable) return
+        if (!state.editable || state.offline) return
         _uiState.update { it.copy(validated = true, problem = null) }
         if (state.rating == 0 || state.textTooLong) return
         _uiState.update { it.copy(submitting = true) }

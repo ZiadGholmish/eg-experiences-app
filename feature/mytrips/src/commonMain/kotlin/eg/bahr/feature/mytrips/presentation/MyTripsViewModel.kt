@@ -6,12 +6,16 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import androidx.paging.cachedIn
+import eg.bahr.core.common.error.AppErrorController
+import eg.bahr.core.common.network.Connectivity
+import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.mytrips.data.BookingList
 import eg.bahr.feature.mytrips.data.MyBookingsPagingSource
 import eg.bahr.feature.mytrips.data.MyTripsApiService
 import eg.bahr.feature.mytrips.data.MyTripsRepository
+import eg.bahr.feature.mytrips.data.TripPhotos
 import eg.bahr.feature.mytrips.data.UpcomingTickets
 import eg.bahr.feature.mytrips.data.allBookings
 import eg.bahr.feature.mytrips.model.MyBookingDto
@@ -59,6 +63,11 @@ internal data class MyTripsUiState(
     val upcomingKeptSince: Instant? = null,
     /** The same for Past's first page, when the kept rows stand in for it. */
     val pastKeptSince: Instant? = null,
+    /**
+     * The platform says the phone has no connection (MO-M3): the offline banner shows, and "Rate your trip" (it needs the
+     * server) is disabled with its reason.
+     */
+    val offline: Boolean = false,
 ) {
     /** The oldest of the sections shown from the phone after a failed read: "Last updated …"; null when all are current. */
     val keptSince: Instant? get() = listOfNotNull(upcomingKeptSince, pastKeptSince).minOrNull()
@@ -81,6 +90,12 @@ internal class MyTripsViewModel(
      * the pull's indicator do not depend on them.
      */
     private val tickets: UpcomingTickets = UpcomingTickets.None,
+    /** Whether the phone is online (MO-M3): the banner, and the read again when the connection comes back. */
+    private val connectivity: Connectivity = Connectivity.AlwaysOnline,
+    /** "No connection" after a pull that could not reach the server (MO-M3), said once by the app's message host. */
+    private val errors: AppErrorController = AppErrorController(),
+    /** The booked trips' covers loaded onto the disk after each Upcoming read (MO-M3), never waited for. */
+    private val photos: TripPhotos = TripPhotos.None,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MyTripsUiState())
     val uiState: StateFlow<MyTripsUiState> = _uiState.asStateFlow()
@@ -137,6 +152,17 @@ internal class MyTripsViewModel(
                     }
                 }
             }.launchIn(viewModelScope)
+        connectivity.online
+            .onEach { online ->
+                val wasOffline = _uiState.value.offline
+                _uiState.update { it.copy(offline = !online) }
+                when {
+                    // The connection came back (MO-M3, MO-M2 review #8): what is shown from the phone is read again.
+                    online && wasOffline -> refresh()
+                    // Gone: rows read a moment ago are now as old as their last read, and say so at once (MO-M1 review #9).
+                    !online -> markKeptRows()
+                }
+            }.launchIn(viewModelScope)
         repository.deviceJoins
             .onEach { joins ->
                 _uiState.update { state ->
@@ -168,13 +194,21 @@ internal class MyTripsViewModel(
         reloadAll()
     }
 
-    /** Pull-to-refresh: all three again; the indicator stays until Upcoming and the waiting list are back. */
+    /**
+     * Pull-to-refresh: all three again; the indicator stays until Upcoming and the waiting list are back. With no
+     * connection (MO-M3) nothing is asked: the indicator does not turn, the rows stay, and the app says "No connection"
+     * once; never an error screen over the rows. A pull whose Upcoming read cannot reach the server says the same.
+     */
     fun pullToRefresh() {
         if (_uiState.value.session !is SessionState.SignedIn) return
+        if (_uiState.value.offline) {
+            errors.show(AppError.Network)
+            return
+        }
         refreshJob?.cancel()
         _uiState.update { it.copy(refreshing = true) }
         // A pull asks again for the codes checked a moment ago too: the traveller asked for everything fresh.
-        reloadAll(forceTickets = true)
+        reloadAll(forceTickets = true, pulled = true)
         val reads = listOfNotNull(upcomingJob, waitlistJob)
         refreshJob =
             viewModelScope.launch {
@@ -189,8 +223,11 @@ internal class MyTripsViewModel(
     /** "Try again" in the Waiting list section. */
     fun retryWaitlist() = loadWaitlist()
 
-    private fun reloadAll(forceTickets: Boolean = false) {
-        loadUpcoming(forceTickets)
+    private fun reloadAll(
+        forceTickets: Boolean = false,
+        pulled: Boolean = false,
+    ) {
+        loadUpcoming(forceTickets, pulled)
         loadWaitlist()
         pastSource?.invalidate()
     }
@@ -207,7 +244,10 @@ internal class MyTripsViewModel(
      * there are some) while the server is asked. Its answer replaces them; if it cannot be had, the rows shown stay and
      * say how old they are ([MyTripsUiState.upcomingKeptSince]), so they are never passed off as live.
      */
-    private fun loadUpcoming(forceTickets: Boolean = false) {
+    private fun loadUpcoming(
+        forceTickets: Boolean = false,
+        pulled: Boolean = false,
+    ) {
         if (_uiState.value.session !is SessionState.SignedIn) return
         upcomingJob?.cancel()
         // Keep what is shown while re-reading; only a first read (or one after a failure) shows the skeleton.
@@ -222,6 +262,8 @@ internal class MyTripsViewModel(
                             } else {
                                 it.copy(
                                     upcoming = SectionLoad.Loaded(kept.items),
+                                    // Offline, the kept rows say how old they are at once, not after the read fails.
+                                    upcomingKeptSince = if (it.offline) kept.updatedAt else it.upcomingKeptSince,
                                 )
                             }
                         }
@@ -234,6 +276,7 @@ internal class MyTripsViewModel(
                         // A list that changed (a refund re-issues a code without changing its status) asks again for every
                         // code, each with its tag; only an unchanged one (a 304) may skip those checked a moment ago.
                         tickets.refresh(result.data, force = forceTickets || !repository.upcomingUnchanged)
+                        photos.keep(result.data)
                     }
                     is AppResult.Failure -> {
                         // Rows still shown are the phone's: when they were last current is the store's to say.
@@ -249,9 +292,33 @@ internal class MyTripsViewModel(
                         _uiState.update {
                             it.copy(upcoming = it.upcoming.after(SectionLoad.Failed(result.error)), upcomingKeptSince = keptSince)
                         }
+                        // A pull over rows still shown: they stay, and the reason is said once (MO-M3), as Home does.
+                        if (pulled && keptSince != null) errors.show(result.error)
                     }
                 }
             }
+    }
+
+    /**
+     * The connection just went (MO-M3): Upcoming's rows on screen were current as of their last read, which the store
+     * knows; the banner says since when. Nothing to do while nothing is shown, or while they already say it.
+     */
+    private fun markKeptRows() {
+        if (_uiState.value.session !is SessionState.SignedIn) return
+        if (_uiState.value.upcoming !is SectionLoad.Loaded || _uiState.value.upcomingKeptSince != null) return
+        viewModelScope.launch {
+            val since = repository.kept(BookingList.Upcoming)?.updatedAt ?: return@launch
+            _uiState.update {
+                if (it.offline &&
+                    it.upcoming is SectionLoad.Loaded &&
+                    it.upcomingKeptSince == null
+                ) {
+                    it.copy(upcomingKeptSince = since)
+                } else {
+                    it
+                }
+            }
+        }
     }
 
     private fun loadWaitlist() {

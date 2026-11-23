@@ -37,9 +37,16 @@ val bookingModule =
         }
         // Checkout (M3-M1): the return link comes from :composeApp's entry points; without one none is sent.
         viewModel { (hold: HoldRoute) ->
-            HoldViewModel(hold, get(), get(), reminders = get(), checkout = getOrNull<CheckoutConfig>() ?: CheckoutConfig())
+            HoldViewModel(
+                hold,
+                get(),
+                get(),
+                reminders = get(),
+                checkout = getOrNull<CheckoutConfig>() ?: CheckoutConfig(),
+                connectivity = get(),
+            )
         }
         viewModel { ContinueBookingViewModel(get(), get(), reminders = get()) }
-        viewModel { (ref: String, offersCancel: Boolean) -> BookingConfirmedViewModel(ref, get(), offersCancel) }
+        viewModel { (ref: String, offersCancel: Boolean) -> BookingConfirmedViewModel(ref, get(), offersCancel, connectivity = get()) }
         viewModel { (ref: String) -> OpenHoldViewModel(ref, get(), get(), errors = get(), reminders = get()) }
     }

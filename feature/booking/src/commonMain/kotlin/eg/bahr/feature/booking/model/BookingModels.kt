@@ -299,12 +299,14 @@ internal data class BookingImageDto(
     val lqip: String? = null,
 )
 
-/** openapi `Booking.departure`: a `Place` plus the local departure time. */
+/** openapi `Booking.departure`: a `Place` plus the local departure time. [lat]/[lng] (the `Place`'s) for directions, MO-M3. */
 @Serializable
 internal data class BookingDeparturePlaceDto(
     val placeName: String? = null,
     val city: String? = null,
     val governorate: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
     val timeLocal: String? = null,
     val arriveBy: String? = null,
     val whereToStand: String? = null,

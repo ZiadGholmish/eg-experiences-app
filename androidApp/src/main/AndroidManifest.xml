@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Whether the phone is online (MO-M3): the offline banner and the actions that need the server. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 13+ asks before an app shows notifications (M3-M5): only after the push pre-prompt's "Yes" (after a
          waiting-list join, or a hold just placed for its reminder, M3-M7). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

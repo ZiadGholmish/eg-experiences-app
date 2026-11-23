@@ -69,6 +69,13 @@ class WriteReviewScreenshotTest {
     @Test
     fun fullEnglish() = shoot("write_review_full", AppLanguage.ENGLISH, full(AppLanguage.ENGLISH))
 
+    /** MO-M3: no connection; the review stays written, "Send" is disabled and says why (never queued). */
+    @Test
+    fun offlineArabic() = shoot("write_review_offline", AppLanguage.ARABIC, filled(AppLanguage.ARABIC).copy(offline = true))
+
+    @Test
+    fun offlineEnglish() = shoot("write_review_offline", AppLanguage.ENGLISH, filled(AppLanguage.ENGLISH).copy(offline = true))
+
     /** Sending: the form dimmed, the button busy. */
     @Test
     fun submittingArabic() = shoot("write_review_submitting", AppLanguage.ARABIC, filled(AppLanguage.ARABIC).copy(submitting = true))

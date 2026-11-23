@@ -2,6 +2,7 @@ package eg.bahr.feature.booking.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.ActiveHoldStore
@@ -119,6 +120,11 @@ internal data class HoldUiState(
      * waits) but takes no more starts: no picker, no "pay another way"; the pay bar offers to release and hold again.
      */
     val attemptsExhausted: Boolean = false,
+    /**
+     * The platform says the phone has no connection (MO-M3): pay, open the payment page again, pay another way and hold
+     * again are disabled with their reason, never queued. The countdown keeps running from the server's deadline.
+     */
+    val offline: Boolean = false,
 ) {
     /** The pay button is live: seats still held with time left, and no payment started or starting. */
     val canPay: Boolean
@@ -185,6 +191,8 @@ internal class HoldViewModel(
     private val reminders: HoldReminderSchedule = NoHoldReminderSchedule,
     /** Where the hosted checkout returns to (M3-M1); none by default. */
     private val checkout: CheckoutConfig = CheckoutConfig(),
+    /** Whether the phone is online (MO-M3): what needs the server is disabled offline; back online the hold is re-read. */
+    private val connectivity: Connectivity = Connectivity.AlwaysOnline,
 ) : ViewModel() {
     /** The hold's full length by the server's clock, from the answer that placed it; never re-derived. */
     private val holdLength: Duration? =
@@ -233,6 +241,14 @@ internal class HoldViewModel(
             repository.session.collect { session ->
                 val name = (session as? SessionState.SignedIn)?.accountName?.takeIf { it.isNotBlank() } ?: return@collect
                 _uiState.update { if (it.payer.name.isBlank()) it.copy(payer = it.payer.copy(name = name)) else it }
+            }
+        }
+        viewModelScope.launch {
+            connectivity.online.collect { online ->
+                val wasOffline = _uiState.value.offline
+                _uiState.update { it.copy(offline = !online) }
+                // Back online while the screen is shown (it ticks): the hold as the server has it now, as on a return.
+                if (online && wasOffline && ticker?.isActive == true && !_uiState.value.phase.isEnded) reread()
             }
         }
     }
@@ -511,7 +527,8 @@ internal class HoldViewModel(
      */
     fun pay() {
         val state = _uiState.value
-        if (!state.canPay) return
+        // Offline (MO-M3) the button is disabled; the keyboard's Done must not start a payment either.
+        if (!state.canPay || state.offline) return
         if (!state.payer.isValid) {
             _uiState.update { it.copy(showPayerErrors = true) }
             return
@@ -619,6 +636,7 @@ internal class HoldViewModel(
     fun reopenCheckout() {
         val state = _uiState.value
         val url = state.checkoutUrl ?: return
+        if (state.offline) return
         if (state.payment == PaymentStep.AwaitingCheckout) _uiState.update { it.copy(checkoutToOpen = url) }
     }
 
@@ -626,7 +644,7 @@ internal class HoldViewModel(
 
     /** "Pay another way": asks first, since the payment under way is given up. */
     fun requestChangeMethod() {
-        if (!_uiState.value.canChangeMethod) return
+        if (!_uiState.value.canChangeMethod || _uiState.value.offline) return
         _uiState.update { it.copy(isChangeMethodConfirmVisible = true, changeMethodError = null) }
     }
 
@@ -644,7 +662,7 @@ internal class HoldViewModel(
      */
     fun confirmChangeMethod() {
         val state = _uiState.value
-        if (state.isChangingMethod || !state.canChangeMethod) return
+        if (state.isChangingMethod || !state.canChangeMethod || state.offline) return
         paymentGeneration++
         reread?.cancel()
         _uiState.update { it.copy(isChangingMethod = true, changeMethodError = null) }
@@ -723,6 +741,7 @@ internal class HoldViewModel(
     fun releaseAndHoldAgain() {
         val state = _uiState.value
         if (!state.attemptsExhausted || state.payment != PaymentStep.Choosing || state.isReleasing || state.phase.isEnded) return
+        if (state.offline) return
         _uiState.update { it.copy(isReleasing = true, releaseError = null) }
         releaseSeats()
     }

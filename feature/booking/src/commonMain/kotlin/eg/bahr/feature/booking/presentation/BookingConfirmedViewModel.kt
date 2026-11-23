@@ -2,6 +2,7 @@ package eg.bahr.feature.booking.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.localization.unreachable
@@ -47,6 +48,11 @@ internal data class BookingConfirmedUiState(
      * clock), and the page says so ("Last updated …"); null while it is the server's latest answer.
      */
     val keptSince: Instant? = null,
+    /**
+     * The platform says the phone has no connection (MO-M3): the offline banner shows where "Last updated" was, and what
+     * needs the server (cancel, "Rate your trip") is disabled with its reason. WhatsApp, the calendar and directions stay.
+     */
+    val offline: Boolean = false,
 )
 
 /** The boarding QR's part of the ticket (M5-M4, openapi `getBookingTicket`). */
@@ -98,13 +104,47 @@ internal class BookingConfirmedViewModel(
      */
     private val offersCancel: Boolean = true,
     private val newKey: () -> String = ::newCancelKey,
+    /** Whether the phone is online (MO-M3): the banner, the actions that need the server, the read on reconnect. */
+    private val connectivity: Connectivity = Connectivity.AlwaysOnline,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(BookingConfirmedUiState())
+    private val _uiState = MutableStateFlow(BookingConfirmedUiState(offline = !connectivity.online.value))
     val uiState: StateFlow<BookingConfirmedUiState> = _uiState.asStateFlow()
 
     init {
         load()
         followBoardingWindow()
+        followConnectivity()
+    }
+
+    /**
+     * MO-M3. The connection gone: a booking on screen is now as old as its last read, which the store knows, and the
+     * banner says since when. Back: what is shown from the phone (or the error for want of a signal) is read again
+     * (MO-M2 review #8), quietly, as on a return to the screen.
+     */
+    private fun followConnectivity() {
+        viewModelScope.launch {
+            connectivity.online.collect { online ->
+                val wasOffline = _uiState.value.offline
+                _uiState.update { it.copy(offline = !online) }
+                val state = _uiState.value
+                when {
+                    online && wasOffline && (state.keptSince != null || state.error?.unreachable == true) -> refresh()
+                    !online && state.booking != null && state.keptSince == null ->
+                        repository.keptBooking(ref)?.updatedAt?.let { since ->
+                            _uiState.update {
+                                if (it.offline &&
+                                    it.keptSince == null &&
+                                    it.booking != null
+                                ) {
+                                    it.copy(keptSince = since)
+                                } else {
+                                    it
+                                }
+                            }
+                        }
+                }
+            }
+        }
     }
 
     /**
@@ -177,7 +217,15 @@ internal class BookingConfirmedViewModel(
                 // and the confirmation must not open on "not paid" (it stands in only if the server cannot be had).
                 kept?.takeIf { offersCancel }?.let { stored ->
                     val placeholder = if (stored.booking.ticketState == TicketState.Confirmed) BoardingCode.Loading else BoardingCode.None
-                    _uiState.update { it.copy(isLoading = false, booking = stored.booking, boarding = placeholder) }
+                    _uiState.update {
+                        // Offline (MO-M3) the kept booking says how old it is at once, not after the read fails.
+                        it.copy(
+                            isLoading = false,
+                            booking = stored.booking,
+                            boarding = placeholder,
+                            keptSince = if (it.offline) stored.updatedAt else it.keptSince,
+                        )
+                    }
                 }
                 coroutineScope {
                     // Asked alongside the booking, not after it: at the bus, on a weak signal, every round trip shows.
@@ -282,6 +330,8 @@ internal class BookingConfirmedViewModel(
     /** "Cancel booking": the sheet opens on the quote shown, with a new key, and reads the quote again. */
     fun openCancel() {
         val state = _uiState.value
+        // Offline the cancel cannot be sent, and is never queued (MO-M3): the button is disabled and says why.
+        if (state.offline) return
         val quote = (state.cancelOffer as? CancelOffer.Quoted)?.quote ?: return
         if (!quote.cancellable || state.cancelSheet != null) return
         cancelKey = newKey()
@@ -306,6 +356,8 @@ internal class BookingConfirmedViewModel(
      * changed (the free-cancellation deadline passed) is shown to confirm again; the same quote sends the same cancel.
      */
     fun confirmCancel() {
+        // The sheet's confirm is disabled offline (MO-M3); nothing is sent, nor kept to send later.
+        if (_uiState.value.offline) return
         val sheet = _uiState.value.cancelSheet ?: return
         if (sheet.problem is CancelProblem.QuoteFailed && !sheet.checking) {
             updateSheet { it.copy(checking = true, problem = null) }

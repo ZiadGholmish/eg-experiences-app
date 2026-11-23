@@ -1,10 +1,12 @@
 package eg.bahr.feature.booking.presentation
 
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.StoredHold
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
+import eg.bahr.core.testing.FakeConnectivity
 import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
@@ -91,8 +93,11 @@ class ChangePaymentMethodViewModelTest {
     private val reminders = RecordingHoldReminderSchedule()
     private val store = FakeActiveHoldStore(StoredHold(hold.ref, hold.guestPhone, hold.holdExpiresAt, hold.serverNow))
 
-    private fun TestScope.started(repo: FakeBookingRepository): HoldViewModel {
-        val vm = HoldViewModel(hold, repo, store, deviceClock(), reminders, CheckoutConfig("eg.bahr.app.dev://checkout"))
+    private fun TestScope.started(
+        repo: FakeBookingRepository,
+        connectivity: Connectivity = Connectivity.AlwaysOnline,
+    ): HoldViewModel {
+        val vm = HoldViewModel(hold, repo, store, deviceClock(), reminders, CheckoutConfig("eg.bahr.app.dev://checkout"), connectivity)
         vm.onStart()
         runCurrent()
         return vm
@@ -471,6 +476,79 @@ class ChangePaymentMethodViewModelTest {
             assertEquals(listOf(hold.ref to hold.guestPhone), repo.releases)
             assertEquals(HoldPhase.Released, state.phase)
             assertNull(store.hold.value)
+        }
+
+    // ---- Offline (MO-M3 review #7): each step that needs the server sends nothing, and nothing is queued ----
+
+    @Test
+    fun `offline - the payment page is not opened again`() =
+        runViewModelTest {
+            val connectivity = FakeConnectivity()
+            val repo = repository()
+            repo.startPayment = { _, _ ->
+                status = "PAYMENT_PENDING"
+                AppResult.Success(BookingFixtures.paymentStarted())
+            }
+            val vm = started(repo, connectivity)
+            vm.selectMethod(PaymentMethod.Card)
+            vm.pay()
+            runCurrent()
+            vm.onCheckoutClosed()
+            assertEquals(PaymentStep.AwaitingCheckout, vm.uiState.value.payment)
+
+            connectivity.goOffline()
+            runCurrent()
+            vm.reopenCheckout()
+
+            assertNull(vm.uiState.value.checkoutToOpen)
+            vm.onStop()
+        }
+
+    @Test
+    fun `offline - pay another way neither asks nor gives the payment up - an open sheet's confirm sends nothing`() =
+        runViewModelTest {
+            val connectivity = FakeConnectivity()
+            val repo = repository()
+            val vm = started(repo, connectivity)
+            vm.pay()
+            runCurrent()
+            assertTrue(vm.uiState.value.canChangeMethod)
+
+            connectivity.goOffline()
+            runCurrent()
+            vm.requestChangeMethod()
+            assertFalse(vm.uiState.value.isChangeMethodConfirmVisible)
+
+            // The sheet opened online, then the connection went.
+            connectivity.goOnline()
+            runCurrent()
+            vm.requestChangeMethod()
+            connectivity.goOffline()
+            runCurrent()
+            vm.confirmChangeMethod()
+            runCurrent()
+
+            assertTrue(repo.abandons.isEmpty(), "never sent, never queued")
+            assertFalse(vm.uiState.value.isChangingMethod)
+            vm.onStop()
+        }
+
+    @Test
+    fun `offline - hold again releases nothing`() =
+        runViewModelTest {
+            attemptsLeft = 0
+            val connectivity = FakeConnectivity(online = false)
+            val repo = repository().apply { releaseHold = { _, _ -> AppResult.Success(Unit) } }
+            val vm = started(repo, connectivity)
+            assertTrue(vm.uiState.value.attemptsExhausted)
+
+            vm.releaseAndHoldAgain()
+            runCurrent()
+
+            assertTrue(repo.releases.isEmpty())
+            assertFalse(vm.uiState.value.isReleasing)
+            assertEquals(HoldPhase.Holding, vm.uiState.value.phase)
+            vm.onStop()
         }
 
     @Test

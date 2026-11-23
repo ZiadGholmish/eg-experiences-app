@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import eg.bahr.core.designsystem.components.BahrBottomSheet
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
+import eg.bahr.core.designsystem.components.BahrNeedsConnection
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.theme.BahrBorder
 import eg.bahr.core.designsystem.theme.BahrSize
@@ -72,6 +73,8 @@ import org.jetbrains.compose.resources.stringResource
 internal fun CancelEntry(
     offer: CancelOffer,
     onCancel: () -> Unit,
+    /** False offline (MO-M3): the cancel needs the server, so the button is disabled and says why; never queued. */
+    online: Boolean = true,
 ) {
     val quote = (offer as? CancelOffer.Quoted)?.quote ?: return
     if (!quote.cancellable) {
@@ -80,7 +83,7 @@ internal fun CancelEntry(
     }
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
         deadlineLine(quote)?.let { CancelLine(it, Modifier.testTag(TICKET_CANCEL_DEADLINE_TAG)) }
-        val error = MaterialTheme.colorScheme.error
+        val error = if (online) MaterialTheme.colorScheme.error else BahrTheme.colors.onSurfaceDisabled
         Row(
             modifier =
                 Modifier
@@ -88,7 +91,7 @@ internal fun CancelEntry(
                     .heightIn(min = BahrSize.touchTarget)
                     .clip(BahrTheme.shapes.full)
                     .border(BahrBorder.hairline, error, BahrTheme.shapes.full)
-                    .clickable(role = Role.Button, onClick = onCancel)
+                    .clickable(enabled = online, role = Role.Button, onClick = onCancel)
                     .testTag(TICKET_CANCEL_TAG)
                     .padding(horizontal = BahrSpacing.xl, vertical = BahrSpacing.md),
             horizontalArrangement = Arrangement.Center,
@@ -96,6 +99,7 @@ internal fun CancelEntry(
         ) {
             Text(stringResource(Res.string.ticket_cancel_action), style = MaterialTheme.typography.titleSmall, color = error)
         }
+        if (!online) BahrNeedsConnection()
     }
 }
 
@@ -105,14 +109,18 @@ internal fun CancelSheetHost(
     sheet: CancelSheet,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    offline: Boolean = false,
 ) {
-    BahrBottomSheet(props = cancelProps(sheet, onConfirm, onDismiss)) { CancelBody(sheet) }
+    BahrBottomSheet(props = cancelProps(sheet, onConfirm, onDismiss, offline)) { CancelBody(sheet, offline) }
 }
 
 /** The sheet's inside, for the screenshot tests (a sheet is a second window they cannot draw). */
 @Composable
-internal fun CancelSheetContent(sheet: CancelSheet) {
-    BahrBottomSheetContent(cancelProps(sheet, {}, {})) { CancelBody(sheet) }
+internal fun CancelSheetContent(
+    sheet: CancelSheet,
+    offline: Boolean = false,
+) {
+    BahrBottomSheetContent(cancelProps(sheet, {}, {}, offline)) { CancelBody(sheet, offline) }
 }
 
 @Composable
@@ -120,6 +128,7 @@ private fun cancelProps(
     sheet: CancelSheet,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    offline: Boolean,
 ): BahrBottomSheet.Props {
     val refused = sheet.problem is CancelProblem.Refused
     val confirm =
@@ -145,7 +154,9 @@ private fun cancelProps(
                         style = BahrBottomSheet.Action.Style.Destructive,
                         onClick = onConfirm,
                         loading = sheet.sending || sheet.checking,
-                        enabled = sheet.canConfirm || (sheet.problem is CancelProblem.QuoteFailed && !sheet.checking),
+                        // Offline (MO-M3) nothing can be sent: disabled, the body says why. A cancel already on its way
+                        // keeps its spinner (its answer, or the lack of one, is handled as before).
+                        enabled = !offline && (sheet.canConfirm || (sheet.problem is CancelProblem.QuoteFailed && !sheet.checking)),
                         testTag = CANCEL_CONFIRM_TAG,
                     ),
                 )
@@ -161,7 +172,10 @@ private fun cancelProps(
 }
 
 @Composable
-private fun ColumnScope.CancelBody(sheet: CancelSheet) {
+private fun ColumnScope.CancelBody(
+    sheet: CancelSheet,
+    offline: Boolean,
+) {
     val quote = sheet.quote
     Text(
         stringResource(Res.string.cancel_sheet_body),
@@ -196,6 +210,7 @@ private fun ColumnScope.CancelBody(sheet: CancelSheet) {
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(CANCEL_PROBLEM_TAG),
         )
     }
+    if (offline && !sheet.sending) BahrNeedsConnection()
 }
 
 /** "You get back · 900 EGP" as one row on the sheet's ground: the server's amount, formatted only. */

@@ -2,11 +2,13 @@ package eg.bahr.feature.reviews.di
 
 import eg.bahr.core.catalog.di.catalogModule
 import eg.bahr.core.common.error.AppErrorController
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.datastore.WaitlistJoinsStore
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.apiHttpClient
 import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.testing.EMPTY_TRIP_PAGE_JSON
+import eg.bahr.core.testing.FakeConnectivity
 import eg.bahr.core.testing.FakeSessionStore
 import eg.bahr.core.testing.FakeWaitlistJoinsStore
 import eg.bahr.core.testing.TEST_BASE_URL
@@ -42,6 +44,8 @@ class ReviewsKoinGraphTest {
                     single<WaitlistJoinsStore> { FakeWaitlistJoinsStore() }
                     // The app module's error outlet, which core:catalog's heart store reports to (MP-M1).
                     single { AppErrorController() }
+                    // The platform's connectivity (MO-M3), bound by each platform's entry point in the app.
+                    single<Connectivity> { FakeConnectivity() }
                     // core:network's sign-in, signed out: the heart store follows it (MP-M1).
                     single { AuthSession(FakeSessionStore()) }
                 },

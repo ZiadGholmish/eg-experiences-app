@@ -5,14 +5,17 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.appcompat.app.AppCompatDelegate
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.push.PushChannel
 import eg.bahr.core.common.theme.AppAppearance
 import eg.bahr.core.database.di.BAHR_DATABASE_FILE
 import eg.bahr.core.datastore.APP_PREFERENCES_FILE
 import eg.bahr.core.datastore.AppSettingsStore
+import eg.bahr.core.network.connectivity.AndroidConnectivity
 import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.deeplink.isPaymentReturn
 import eg.bahr.di.AppLinkConfig
+import eg.bahr.di.IMAGE_CACHE_DIRECTORY
 import eg.bahr.di.initKoin
 import eg.bahr.di.onAppForeground
 import eg.bahr.di.seedStoredAppearance
@@ -77,11 +80,15 @@ fun Application.startApp(
         preferencesPath = { filesDir.resolve(APP_PREFERENCES_FILE).absolutePath },
         // The app's private databases directory, where Android keeps every app's SQLite files.
         databasePath = { getDatabasePath(BAHR_DATABASE_FILE).absolutePath },
+        // The app's cache directory: the system may empty it when space runs low, never while the app is running.
+        imageCachePath = { cacheDir.resolve(IMAGE_CACHE_DIRECTORY).absolutePath },
     ) {
         androidContext(this@startApp)
         androidLogger()
         // The platform's push (M3-M5): core:network registers the install with its token.
         modules(module { single<PushChannel> { push } })
+        // Whether the phone is online (MO-M3): the offline banner, the actions that need the server, the read on reconnect.
+        modules(module { single<Connectivity> { AndroidConnectivity(this@startApp) } })
         // The hold reminder (M3-M7), scheduled on the phone: feature:booking decides when.
         modules(module { single<HoldReminders> { holdReminders } })
         // Checkout (M3-M1): where the hosted checkout sends the browser back to.

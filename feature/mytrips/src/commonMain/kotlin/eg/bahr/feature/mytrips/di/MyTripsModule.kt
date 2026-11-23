@@ -1,10 +1,12 @@
 package eg.bahr.feature.mytrips.di
 
+import eg.bahr.feature.mytrips.data.CoilTripPhotos
 import eg.bahr.feature.mytrips.data.DefaultMyTripsRepository
 import eg.bahr.feature.mytrips.data.MyTripsApiService
 import eg.bahr.feature.mytrips.data.MyTripsRepository
 import eg.bahr.feature.mytrips.data.TicketPrefetcher
 import eg.bahr.feature.mytrips.data.TicketsAtLaunch
+import eg.bahr.feature.mytrips.data.TripPhotos
 import eg.bahr.feature.mytrips.presentation.MyTripsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -14,7 +16,8 @@ import org.koin.dsl.module
 
 /**
  * My trips. `AuthSession` from core:network; `WaitlistMemory` and `TripCardCache` from
- * core:catalog; the bookings kept for offline use (MO-M1) and their boarding codes (MO-M2) from core:database.
+ * core:catalog; the bookings kept for offline use (MO-M1) and their boarding codes (MO-M2) from core:database; the
+ * platform's `Connectivity` and Coil's `ImageLoader`/`PlatformContext` from :composeApp's entry points (MO-M3).
  */
 val myTripsModule =
     module {
@@ -25,6 +28,13 @@ val myTripsModule =
         // The codes fetched ahead (MO-M2) run on a scope of their own, so leaving the tab does not stop a pass half-way.
         single { TicketPrefetcher(get(), get(), tickets = get(), scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
         // Started by :composeApp at launch: the week's codes before My trips is ever opened.
-        single<UpcomingTicketsSync> { TicketsAtLaunch(get(), get(), get()) }
-        viewModel { MyTripsViewModel(get(), tickets = get<TicketPrefetcher>()) }
+        // Also on every sign-in and reconnect (MO-M3), with the booked trips' covers loaded onto the disk.
+        single<UpcomingTicketsSync> {
+            TicketsAtLaunch(get(), tickets = get<TicketPrefetcher>(), connectivity = get(), photos = get())
+        }
+        // The app's Coil loader and its platform context, both bound by :composeApp (MO-M3).
+        single<TripPhotos> { CoilTripPhotos(get(), get()) }
+        viewModel {
+            MyTripsViewModel(get(), tickets = get<TicketPrefetcher>(), connectivity = get(), errors = get(), photos = get())
+        }
     }

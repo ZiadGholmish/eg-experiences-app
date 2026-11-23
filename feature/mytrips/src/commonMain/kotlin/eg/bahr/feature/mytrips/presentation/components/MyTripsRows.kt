@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import eg.bahr.core.catalog.model.ImageDto
 import eg.bahr.core.designsystem.components.BahrBadge
+import eg.bahr.core.designsystem.components.BahrNeedsConnection
 import eg.bahr.core.designsystem.components.BahrPillButton
 import eg.bahr.core.designsystem.components.BahrSkeleton
 import eg.bahr.core.designsystem.components.BahrSkeletonBlock
@@ -83,6 +84,8 @@ internal fun BookingRow(
     booking: MyBookingDto,
     onClick: () -> Unit,
     onRateTrip: () -> Unit = {},
+    /** False offline (MO-M3): a review needs the server, so "Rate your trip" is disabled and says why. */
+    rateEnabled: Boolean = true,
 ) {
     val status = BookingStatus.of(booking.status)
     val (label, tone) = status.badge()
@@ -100,6 +103,7 @@ internal fun BookingRow(
         // A finished trip (M3-M4): "Rate your trip" while it may be reviewed, then where its review stands.
         review = booking.review?.let { ReviewStatus.of(it.status).badge() },
         onRateTrip = if (booking.rateable) onRateTrip else null,
+        rateEnabled = rateEnabled,
     )
 }
 
@@ -157,6 +161,7 @@ private fun TripRow(
     onRateTrip: (() -> Unit)? = null,
     paidWith: String? = null,
     testBadge: Boolean = false,
+    rateEnabled: Boolean = true,
 ) {
     val x = BahrTheme.colors
     val shape = BahrTheme.shapes.extraLarge
@@ -214,8 +219,11 @@ private fun TripRow(
                             text = stringResource(Res.string.mytrips_rate_trip),
                             icon = BahrIcons.RateReview,
                             onClick = it,
+                            enabled = rateEnabled,
                         ),
                 )
+                // Offline (MO-M3): disabled, never queued, and why.
+                if (!rateEnabled) BahrNeedsConnection()
             }
         }
     }

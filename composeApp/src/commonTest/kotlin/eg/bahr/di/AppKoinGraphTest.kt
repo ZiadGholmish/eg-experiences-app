@@ -59,6 +59,8 @@ class AppKoinGraphTest {
             preferencesPath = { "app-koin-graph-test.preferences_pb" },
             // Never opened either: the database is opened on first use, and nothing here uses it.
             databasePath = { "app-koin-graph-test.db" },
+            // Never opened: the loader is built on the first image.
+            imageCachePath = { "app-koin-graph-test-images" },
         )
 
     @Test

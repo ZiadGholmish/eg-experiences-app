@@ -2,14 +2,18 @@ package eg.bahr
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.ComposeUIViewController
+import coil3.PlatformContext
 import eg.bahr.core.common.locale.AppLanguage
+import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.push.PushChannel
 import eg.bahr.core.database.di.BAHR_DATABASE_FILE
 import eg.bahr.core.datastore.APP_PREFERENCES_FILE
+import eg.bahr.core.network.connectivity.IosConnectivity
 import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.di.AppAppearanceState
 import eg.bahr.di.AppLanguageState
 import eg.bahr.di.AppLinkConfig
+import eg.bahr.di.IMAGE_CACHE_DIRECTORY
 import eg.bahr.di.initKoin
 import eg.bahr.di.onAppForeground
 import eg.bahr.di.seedStoredAppearance
@@ -35,6 +39,7 @@ import kotlinx.coroutines.launch
 import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
 import platform.Foundation.NSBundle
+import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
@@ -151,11 +156,16 @@ fun startApp(
         preferencesPath = { documentsPath(APP_PREFERENCES_FILE) },
         // Next to the preferences, in the app's own Documents directory.
         databasePath = { documentsPath(BAHR_DATABASE_FILE) },
+        // The Caches directory: never backed up, emptied by the system only when space runs low.
+        imageCachePath = { cachesPath(IMAGE_CACHE_DIRECTORY) },
     ) {
         mapViews?.let { views -> modules(module { single<TripMapNativeViews> { views } }) }
         nativeSignIn?.let { bridge -> modules(module { single<NativeSignIn> { bridge } }) }
         // The platform's push (M3-M5): core:network registers the install with its token.
         modules(module { single<PushChannel> { push } })
+        // Whether the phone is online (MO-M3), and Coil's context for the photos loaded ahead (one instance on iOS).
+        modules(module { single<Connectivity> { IosConnectivity() } })
+        modules(module { single<PlatformContext> { PlatformContext.INSTANCE } })
         // The hold reminder (M3-M7), scheduled on the phone: feature:booking decides when.
         modules(module { single<HoldReminders> { IosHoldReminders } })
         // Checkout (M3-M1): where the hosted checkout returns (Info.plist's PAYMENT_RETURN_URL, from the xcconfig).
@@ -352,6 +362,20 @@ internal object IosTabs {
 
 /** The build's version name, as Profile's About shows it (Android's comes from BuildConfig). */
 private fun appVersion(): String = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: ""
+
+/** [name] in the app's Caches directory (MO-M3: the photos' disk cache). */
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+private fun cachesPath(name: String): String {
+    val caches: NSURL? =
+        NSFileManager.defaultManager.URLForDirectory(
+            directory = NSCachesDirectory,
+            inDomain = NSUserDomainMask,
+            appropriateForURL = null,
+            create = true,
+            error = null,
+        )
+    return requireNotNull(caches).path + "/" + name
+}
 
 @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
 private fun documentsPath(fileName: String): String {

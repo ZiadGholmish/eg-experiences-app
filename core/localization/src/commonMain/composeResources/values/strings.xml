@@ -324,6 +324,8 @@
     <string name="ticket_screenshot_note">Screenshot this — there is no signal for part of the drive.</string>
     <!-- MV-M13: opens the phone's calendar with the trip filled in; the argument is the trip's date ("Sat 10 Oct"). -->
     <string name="ticket_add_to_calendar">Add %1$s to calendar</string>
+    <!-- MO-M3: opens the phone's maps app with the way to where the bus leaves; works from the booking kept on the phone. -->
+    <string name="ticket_directions">Directions to the meeting point</string>
     <!-- MV-M6: the ticket's bar names how it was opened (after paying, or a booking from My trips), and its way to the trip. -->
     <string name="ticket_title_confirmation">Booking confirmation</string>
     <string name="ticket_title_details">Booking details</string>
@@ -429,6 +431,10 @@
     <!-- MO-M1: what a screen kept on the phone shows when it could not be read again; never passed off as live. -->
     <string name="kept_last_updated">Last updated %1$s</string>
     <string name="kept_last_updated_on">Last updated %1$s, %2$s</string>
+    <!-- MO-M3: the band over a screen shown from the phone while it has no connection; a disabled action's reason. -->
+    <string name="offline_banner_title">You’re offline</string>
+    <string name="offline_banner_body">Showing what’s saved on your phone.</string>
+    <string name="offline_needs_connection">Needs a connection. Try again when you’re back online.</string>
     <string name="error_timeout">That took too long. Try again.</string>
     <string name="error_generic">Something went wrong. Try again.</string>
     <string name="error_hold_expired">Your seats were released. Pick a date again.</string>

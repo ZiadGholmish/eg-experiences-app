@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
@@ -36,12 +37,14 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.designsystem.components.BAHR_LOTTIE_READY_TAG
 import eg.bahr.core.designsystem.components.LAST_UPDATED_TAG
+import eg.bahr.core.designsystem.components.OFFLINE_BANNER_TAG
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.MoneyDto
+import eg.bahr.core.testing.FakeConnectivity
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.booking.data.BookingFixtures
@@ -55,6 +58,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
@@ -679,6 +684,99 @@ class BookingConfirmedScreenshotTest {
         }
     }
 
+    /**
+     * MO-M3: the details read with the server, then the connection goes. The banner takes the "Last updated" line's place
+     * and carries it; WhatsApp, the calendar and the new "Directions to the meeting point" stay; "Cancel booking" (and on
+     * a finished trip "Rate your trip") is disabled with its reason, never queued. Shot tall enough for the actions and
+     * the disabled cancel under the ticket.
+     */
+    @Config(qualifiers = "en-w360dp-h2200dp-xhdpi")
+    @Test
+    fun offlineDetailsArabic() = shootOfflineDetails(AppLanguage.ARABIC)
+
+    @Config(qualifiers = "en-w360dp-h2200dp-xhdpi")
+    @Test
+    fun offlineDetailsEnglish() = shootOfflineDetails(AppLanguage.ENGLISH)
+
+    @Config(qualifiers = "en-w360dp-h2200dp-xhdpi")
+    @Test
+    fun offlineRateArabic() = shootOfflineDetails(AppLanguage.ARABIC, completed = true)
+
+    @Config(qualifiers = "en-w360dp-h2200dp-xhdpi")
+    @Test
+    fun offlineRateEnglish() = shootOfflineDetails(AppLanguage.ENGLISH, completed = true)
+
+    private fun shootOfflineDetails(
+        language: AppLanguage,
+        completed: Boolean = false,
+    ) {
+        val arabic = language == AppLanguage.ARABIC
+        val booking =
+            BookingFixtures
+                .heldBooking(
+                    status = if (completed) "COMPLETED" else "CONFIRMED",
+                    title = if (arabic) "الفجر على بحيرة البرلس" else "Dawn on Lake Burullus",
+                    dayLabel = if (arabic) "السبت 10 أكتوبر" else "Sat 10 Oct",
+                    city = if (arabic) "القاهرة" else "Cairo",
+                    placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
+                    method = "card",
+                    whereToStand = if (arabic) WHERE_AR else WHERE_EN,
+                    host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+                    canReview = if (completed) true else null,
+                ).let { it.copy(departure = it.departure?.copy(lat = MEETING_LAT, lng = MEETING_LNG)) }
+        val connectivity = FakeConnectivity()
+        val repository =
+            FakeBookingRepository(
+                bookingByRef = { AppResult.Success(booking) },
+                cancellationQuote = { AppResult.Success(BookingFixtures.quote()) },
+                keptBooking = { KeptBooking(booking, Instant.parse("2026-11-18T08:42:00Z")) },
+            )
+        withCairoClock {
+            setScreen(
+                language,
+                BahrThemeName.LakeBurullus,
+                BookingConfirmedViewModel(REF, repository, connectivity = connectivity),
+                TicketEntry.Details,
+            )
+            compose.waitForIdle()
+            connectivity.goOffline()
+            compose.waitForIdle()
+            if (!completed) {
+                compose.waitUntil(
+                    LOTTIE_LOAD_TIMEOUT_MS,
+                ) { compose.onAllNodesWithTag(BAHR_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
+            }
+            compose.onNodeWithTag(OFFLINE_BANNER_TAG).assertExists()
+            // The way to the bus only while there is one to catch.
+            if (completed) {
+                compose
+                    .onNodeWithTag(
+                        TICKET_DIRECTIONS_TAG,
+                    ).assertDoesNotExist()
+            } else {
+                compose.onNodeWithTag(TICKET_DIRECTIONS_TAG).assertExists()
+            }
+            compose.onNodeWithTag(if (completed) TICKET_RATE_TAG else TICKET_CANCEL_TAG).assertIsNotEnabled()
+            compose.captureScreenshot("ticket_details_offline${if (completed) "_rate" else ""}_${language.tag}")
+        }
+    }
+
+    /** MO-M3 review #4: any maps app takes the `geo:` point, offline ones included, not only Google Maps' web link. */
+    @Test
+    fun `Directions hands the meeting point to a maps app as a geo intent`() {
+        val booking =
+            BookingFixtures
+                .heldBooking(status = "CONFIRMED", method = "card")
+                .let { it.copy(departure = it.departure?.copy(lat = MEETING_LAT, lng = MEETING_LNG)) }
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        setScreen(AppLanguage.ENGLISH, BahrThemeName.LakeBurullus, viewModel, TicketEntry.Details)
+
+        compose.onNodeWithTag(TICKET_DIRECTIONS_TAG).performScrollTo().performClick()
+
+        val started = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals("geo:$MEETING_LAT,$MEETING_LNG?q=$MEETING_LAT,$MEETING_LNG", started.data.toString())
+    }
+
     /** "Last updated" is the phone's local time: pinned to Cairo's so the goldens do not move with the machine. */
     private fun withCairoClock(block: () -> Unit) {
         val zone = java.util.TimeZone.getDefault()
@@ -845,6 +943,10 @@ class BookingConfirmedScreenshotTest {
         /** Android's largest font size step. */
         const val LARGE_FONT_SCALE = 2f
         const val NOT_FOUND_STATUS = 404
+
+        /** Abdel Moneim Riad, Cairo: where the fixture's bus leaves (MO-M3's directions). */
+        const val MEETING_LAT = 30.0478
+        const val MEETING_LNG = 31.2336
         val NOT_AVAILABLE =
             AppResult.Failure(AppError.Api(ApiErrorCodes.CONFLICT, null, httpStatus = 409, reason = "TICKET_NOT_AVAILABLE"))
         const val WHERE_EN =

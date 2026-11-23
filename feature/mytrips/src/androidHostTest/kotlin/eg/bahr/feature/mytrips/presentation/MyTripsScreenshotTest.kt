@@ -173,6 +173,55 @@ class MyTripsScreenshotTest {
     @Test
     fun keptOfflineEnglish() = withCairoClock { shoot("mytrips_kept_offline", AppLanguage.ENGLISH, keptOffline, MyTripsFixtures.past()) }
 
+    /**
+     * MO-M3: the platform says offline. The banner takes the "Last updated" line's place and carries it, and each "Rate
+     * your trip" (a review needs the server) is disabled with its reason.
+     */
+    private val offline =
+        allSections.copy(
+            upcoming = SectionLoad.Loaded(MyTripsFixtures.upcoming()),
+            upcomingKeptSince = Instant.parse("2026-11-18T08:42:00Z"),
+            offline = true,
+        )
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun offlineArabic() = withCairoClock { shoot("mytrips_offline", AppLanguage.ARABIC, offline, MyTripsFixtures.pastWithReviews()) }
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun offlineEnglish() = withCairoClock { shoot("mytrips_offline", AppLanguage.ENGLISH, offline, MyTripsFixtures.pastWithReviews()) }
+
+    /**
+     * MO-M3: offline with nothing kept (a first launch with no signal): no banner over the no-connection view, which says
+     * it alone (the banner's "showing what's saved" would be untrue).
+     */
+    private val offlineNothingKept =
+        MyTripsUiState(
+            session = signedIn,
+            upcoming = SectionLoad.Failed(AppError.Network),
+            waitlist = SectionLoad.Failed(AppError.Network),
+            offline = true,
+        )
+
+    @Test
+    fun offlineNothingKeptArabic() =
+        shootStill(
+            "mytrips_offline_nothing_kept",
+            AppLanguage.ARABIC,
+            offlineNothingKept,
+            past = LoadStates(LoadState.Error(java.io.IOException()), LoadState.NotLoading(false), LoadState.NotLoading(false)),
+        )
+
+    @Test
+    fun offlineNothingKeptEnglish() =
+        shootStill(
+            "mytrips_offline_nothing_kept",
+            AppLanguage.ENGLISH,
+            offlineNothingKept,
+            past = LoadStates(LoadState.Error(java.io.IOException()), LoadState.NotLoading(false), LoadState.NotLoading(false)),
+        )
+
     /** "Last updated" is the phone's local time: pinned to Cairo's so the goldens do not move with the machine. */
     private fun withCairoClock(block: () -> Unit) {
         val zone = java.util.TimeZone.getDefault()
@@ -516,12 +565,13 @@ class MyTripsScreenshotTest {
         language: AppLanguage,
         state: MyTripsUiState,
         theme: BahrThemeName = BahrThemeName.LakeBurullus,
+        past: LoadStates = loaded,
     ) {
         compose.setContent {
             Themed(language, theme, reducedMotion = true) {
                 MyTripsContent(
                     state = state,
-                    past = flowOf(PagingData.from(emptyList<MyBookingDto>(), loaded)).collectAsLazyPagingItems(),
+                    past = flowOf(PagingData.from(emptyList<MyBookingDto>(), past)).collectAsLazyPagingItems(),
                     actions = MyTripsActions(),
                 )
             }

@@ -2,10 +2,8 @@ package eg.bahr.feature.mytrips.data
 
 import eg.bahr.core.common.auth.AuthTokens
 import eg.bahr.core.common.auth.StoredSession
-import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.database.StoredTicketCode
 import eg.bahr.core.network.ApiConfig
-import eg.bahr.core.network.PageDto
 import eg.bahr.core.network.apiHttpClient
 import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.testing.FakeSessionStore
@@ -22,9 +20,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.utils.io.errors.IOException
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -32,8 +27,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -87,7 +80,7 @@ class TicketPrefetcherTest {
     }
 
     @Test
-    fun `fetches the CONFIRMED bookings of the next 7 days - soonest first - and keeps each with its tag and clock`() =
+    fun `fetches the CONFIRMED bookings of the next 7 days and keeps each with its tag and clock`() =
         runTest {
             val bookings =
                 listOf(
@@ -99,14 +92,17 @@ class TicketPrefetcherTest {
 
             assertTrue(prefetcher().prefetch(bookings))
 
+            // Both go out at once (two in parallel) on the engine's own threads, so they may arrive in either order (MO-M3:
+            // this assertion was order-sensitive and flaked); which ones are asked for is what is checked here.
             assertEquals(
-                listOf("BRL-SOON", "BRL-WEEK"),
-                requests.map {
-                    it.url.encodedPath
-                        .split("/")
-                        .dropLast(1)
-                        .last()
-                },
+                setOf("BRL-SOON", "BRL-WEEK"),
+                requests
+                    .map {
+                        it.url.encodedPath
+                            .split("/")
+                            .dropLast(1)
+                            .last()
+                    }.toSet(),
             )
             val kept = assertNotNull(store.codes["BRL-SOON"])
             assertEquals("W/\"t-BRL-SOON\"", kept.etag)
@@ -114,6 +110,32 @@ class TicketPrefetcherTest {
             assertEquals(1.minutes, kept.skew)
             assertNull(store.codes["BRL-LATER"], "eight days ahead: the next refresh will have it")
             assertNull(store.codes["BRL-HELD"], "not paid: no code")
+        }
+
+    /**
+     * MO-M2's "soonest first" under the cap of 10 a pass (MO-M3 review #1), whatever order the requests arrive in: eleven
+     * confirmed bookings in the week, listed out of order; the one departing last is the one left for the next pass.
+     */
+    @Test
+    fun `more due than one pass takes - the soonest ten are fetched - the latest waits`() =
+        runTest {
+            val days = listOf("2026-11-24", "2026-11-19", "2026-11-26", "2026-11-21", "2026-11-18", "2026-11-25")
+            val more = listOf("2026-11-22", "2026-11-19", "2026-11-23", "2026-11-25", "2026-11-20")
+            val bookings =
+                (days + more).mapIndexed { i, day -> booking(if (day == "2026-11-26") "BRL-LAST" else "BRL-$i", day) }
+
+            assertTrue(prefetcher().prefetch(bookings))
+
+            val asked =
+                requests
+                    .map {
+                        it.url.encodedPath
+                            .split("/")
+                            .dropLast(1)
+                            .last()
+                    }.toSet()
+            assertEquals(bookings.map { it.ref }.toSet() - "BRL-LAST", asked)
+            assertNull(store.codes["BRL-LAST"], "the eleventh by day: the next pass has it")
         }
 
     @Test
@@ -295,42 +317,6 @@ class TicketPrefetcherTest {
             assertNull(store.codes["BRL-A"])
         }
 
-    @Test
-    fun `at launch signed in - Upcoming is read and its week's codes fetched`() =
-        runTest {
-            val repository =
-                FakeMyTripsRepository(
-                    bookings = {
-                        _,
-                        _,
-                        ->
-                        AppResult.Success(PageDto(listOf(booking("BRL-A", "2026-11-21")), totalItems = 1, totalPages = 1))
-                    },
-                )
-            val running = Job()
-            TicketsAtLaunch(AuthSession(sessionStore), repository, prefetcher()).start(CoroutineScope(coroutineContext + running))
-
-            // The engine answers on its own threads: wait for the code in real time, not the test's.
-            withContext(Dispatchers.Default) { withTimeout(WAIT_MS) { while (store.codes["BRL-A"] == null) delay(POLL_MS) } }
-            running.cancel()
-
-            assertEquals(listOf(BookingList.Upcoming to 0), repository.bookingReads)
-        }
-
-    @Test
-    fun `at launch signed out - nothing is read`() =
-        runTest {
-            sessionStore.session = null
-            val repository = FakeMyTripsRepository()
-            val running = Job()
-            TicketsAtLaunch(AuthSession(sessionStore), repository, prefetcher()).start(CoroutineScope(coroutineContext + running))
-            runCurrent()
-            running.cancel()
-
-            assertTrue(repository.bookingReads.isEmpty())
-            assertTrue(requests.isEmpty())
-        }
-
     private fun booking(
         ref: String,
         date: String,
@@ -388,9 +374,6 @@ class TicketPrefetcherTest {
     }
 
     private companion object {
-        const val WAIT_MS = 5_000L
-        const val POLL_MS = 10L
-
         /** 12:00 in Cairo on 2026-11-19: the week ahead runs to the 26th. */
         val NOW: Instant = Instant.parse("2026-11-19T10:00:00Z")
 

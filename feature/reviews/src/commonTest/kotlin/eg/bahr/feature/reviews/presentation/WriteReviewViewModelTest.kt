@@ -2,6 +2,7 @@ package eg.bahr.feature.reviews.presentation
 
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.testing.FakeConnectivity
 import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.reviews.data.FakeWriteReviewRepository
 import eg.bahr.feature.reviews.data.ReviewFixtures
@@ -36,6 +37,29 @@ class WriteReviewViewModelTest {
             assertEquals(0, state.rating)
             assertFalse(state.ratingMissing)
             assertEquals(ReviewLimits.MAX_PHOTOS, state.photoSlotsLeft)
+        }
+
+    @Test
+    fun `offline the review stays written and nothing is sent - back online it can be`() =
+        runViewModelTest {
+            val connectivity = FakeConnectivity(online = false)
+            val repository = FakeWriteReviewRepository()
+            val vm = WriteReviewViewModel(REF, "Burullus at dawn", repository, connectivity)
+            vm.setRating(4)
+            vm.setText("Lovely")
+
+            vm.submit()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.offline)
+            assertTrue(repository.requests.isEmpty(), "never sent, never queued")
+            assertEquals(4, vm.uiState.value.rating)
+
+            connectivity.goOnline()
+            advanceUntilIdle()
+            assertTrue(repository.requests.isEmpty(), "nothing goes on its own when the connection comes back")
+            vm.submit()
+            advanceUntilIdle()
+            assertEquals(1, repository.requests.size)
         }
 
     @Test
