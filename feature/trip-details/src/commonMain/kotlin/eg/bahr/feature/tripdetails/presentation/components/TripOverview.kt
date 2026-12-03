@@ -230,7 +230,7 @@ internal fun TripFacts(
                     Tint.Teal,
                     BahrIcons.Payments,
                     stringResource(Res.string.trip_fact_price),
-                    BahrFormat.money(source.price.amount, source.price.currencyCode, arabic),
+                    BahrFormat.money(source.price.amount, source.price.amountPiastres, source.price.currencyCode, arabic),
                     stringResource(Res.string.trip_fact_price_note),
                     testTag = TRIP_PRICE_FACT_TAG,
                 ),

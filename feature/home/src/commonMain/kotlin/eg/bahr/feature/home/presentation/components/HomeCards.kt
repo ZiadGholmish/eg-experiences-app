@@ -245,7 +245,13 @@ private fun DepartureCard(
                 // A narrow grid card puts "per person" under the price rather than breaking it mid-word.
                 FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
                     Text(
-                        text = BahrFormat.money(departure.price.amount, departure.price.currencyCode, BahrTheme.locale.isArabic),
+                        text =
+                            BahrFormat.money(
+                                departure.price.amount,
+                                departure.price.amountPiastres,
+                                departure.price.currencyCode,
+                                BahrTheme.locale.isArabic,
+                            ),
                         style = BahrTheme.type.price,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.alignByBaseline(),

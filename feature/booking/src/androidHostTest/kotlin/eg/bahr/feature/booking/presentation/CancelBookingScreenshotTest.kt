@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import eg.bahr.core.common.locale.AppLanguage
@@ -26,6 +27,7 @@ import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorReasons
+import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeBookingRepository
@@ -84,6 +86,29 @@ class CancelBookingScreenshotTest {
     fun startedDarkEnglish() = shootDetails(AppLanguage.ENGLISH, "cancel_started", confirmed(), STARTED, BahrThemeName.Dark)
 
     // ---------- The confirm sheet ----------
+
+    /**
+     * M3-M15: a refund of piastres only (0.40 EGP, `amount` rounded to 0) is still money to expect: shown exact, with
+     * the line saying when it comes. Under the rounded `amount` the line was hidden.
+     */
+    @Test
+    fun `a piastres-only refund shows exact - with when to expect it - en`() =
+        piastresOnlyRefund(AppLanguage.ENGLISH, "0.40 EGP", "Once it’s cancelled, this page shows when to expect your money.")
+
+    @Test
+    fun `a piastres-only refund shows exact - with when to expect it - ar`() =
+        piastresOnlyRefund(AppLanguage.ARABIC, "0.40 ج.م", "بعد الإلغاء، الصفحة دي هتقولك الفلوس هتوصل إمتى.")
+
+    private fun piastresOnlyRefund(
+        language: AppLanguage,
+        amount: String,
+        how: String,
+    ) {
+        val quote = BookingFixtures.quote().copy(suggestedRefund = MoneyDto(amount = 0, currencyCode = "EGP", amountPiastres = 40))
+        setThemed(language, BahrThemeName.LakeBurullus, Alignment.BottomCenter) { CancelSheetContent(CancelSheet(quote, checking = false)) }
+        compose.onNodeWithText(amount).assertExists()
+        compose.onNodeWithText(how).assertExists()
+    }
 
     @Test
     fun sheetFullArabic() = shootSheet(AppLanguage.ARABIC, "cancel_sheet_full", CancelSheet(BookingFixtures.quote(), checking = false))

@@ -198,7 +198,12 @@ internal fun HoldScreen(
             }
             TripSummary(state.booking)
             // The fields each reads, not the whole state: those skip the 500 ms ticks (Compose audit L15).
-            TotalPanel(partySize = state.booking?.partySize, totalAmount = state.totalAmount, totalCurrency = state.totalCurrency)
+            TotalPanel(
+                partySize = state.booking?.partySize,
+                totalAmount = state.totalAmount,
+                totalPiastres = state.totalPiastres,
+                totalCurrency = state.totalCurrency,
+            )
             // The form until a payment is under way; then the progress line above says what happens.
             if (!state.payment.isUnderWay) {
                 val editable = state.payment == PaymentStep.Choosing && !state.phase.isEnded
@@ -221,6 +226,7 @@ internal fun HoldScreen(
         PayBar(
             look = payBarLook(state),
             totalAmount = state.totalAmount,
+            totalPiastres = state.totalPiastres,
             totalCurrency = state.totalCurrency,
             phone = state.payer.takeIf { state.method == PaymentMethod.VodafoneCash && it.phoneValid }?.cleanPhone,
             testCash = state.method == PaymentMethod.TestCash,
@@ -344,6 +350,7 @@ private fun SecondaryLine(text: String) {
 private fun TotalPanel(
     partySize: Int?,
     totalAmount: Long,
+    totalPiastres: Long?,
     totalCurrency: String,
 ) {
     Column(
@@ -369,7 +376,7 @@ private fun TotalPanel(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                text = BahrFormat.money(totalAmount, totalCurrency, BahrTheme.locale.isArabic),
+                text = BahrFormat.money(totalAmount, totalPiastres, totalCurrency, BahrTheme.locale.isArabic),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -453,6 +460,7 @@ internal fun changeMethodOffer(state: HoldUiState): ChangeMethodOffer =
 private fun PayBar(
     look: PayBarLook,
     totalAmount: Long,
+    totalPiastres: Long?,
     totalCurrency: String,
     phone: String?,
     onPay: () -> Unit,
@@ -464,7 +472,7 @@ private fun PayBar(
     /** MO-M3: what needs the server (pay, the page again, pay another way, hold again) is disabled and says why. */
     offline: Boolean = false,
 ) {
-    val total = BahrFormat.money(totalAmount, totalCurrency, BahrTheme.locale.isArabic)
+    val total = BahrFormat.money(totalAmount, totalPiastres, totalCurrency, BahrTheme.locale.isArabic)
     val text =
         when (look) {
             // Opening the page again is paying (user feedback 2026-11-19): the total, whatever method's page it is.

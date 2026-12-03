@@ -187,7 +187,7 @@ private fun ColumnScope.CancelBody(
         Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // "When to expect your money" only when there is money to expect (review #2): never under the server's 0.
-    if (quote.suggestedRefund.amount > 0) {
+    if (quote.suggestedRefund.exactPiastres > 0) {
         Text(
             stringResource(Res.string.cancel_sheet_refund_how),
             style = MaterialTheme.typography.bodyMedium,
@@ -231,7 +231,7 @@ private fun RefundAmount(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            BahrFormat.money(money.amount, money.currencyCode, BahrTheme.locale.isArabic),
+            BahrFormat.money(money.amount, money.amountPiastres, money.currencyCode, BahrTheme.locale.isArabic),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End,

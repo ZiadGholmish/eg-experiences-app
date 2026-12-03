@@ -281,7 +281,7 @@ private fun Manifest(
                     icon = BahrIcons.Payments,
                     label = stringResource(Res.string.host_collected),
                     // Formatted only: the server added it up (rule 7).
-                    figure = BahrFormat.money(departure.collected.amount, departure.collected.currency, arabic),
+                    figure = money(departure.collected, arabic),
                     after = null,
                     container = MaterialTheme.colorScheme.secondaryContainer,
                     content = MaterialTheme.colorScheme.onSecondaryContainer,

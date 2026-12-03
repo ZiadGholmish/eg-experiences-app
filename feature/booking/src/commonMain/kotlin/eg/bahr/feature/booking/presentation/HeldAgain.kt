@@ -41,6 +41,7 @@ internal fun reopenedHold(
         serverNow = serverNow,
         totalAmount = booking.total.amount,
         totalCurrency = booking.total.currencyCode,
+        totalPiastres = booking.total.amountPiastres,
         guestPhone = stored.guestPhone,
         holdLengthSeconds = HoldDeadline.length(stored.holdExpiresAt, stored.serverNow)?.inWholeSeconds,
         paymentMethods = booking.paymentMethods,

@@ -694,7 +694,7 @@ private fun MoneyRow(
 ) {
     val payment = booking.ticketPayment
     val money = booking.paid?.takeIf { payment == TicketPayment.Paid } ?: booking.total
-    val amount = BahrFormat.money(money.amount, money.currencyCode, arabic)
+    val amount = BahrFormat.money(money.amount, money.amountPiastres, money.currencyCode, arabic)
     val method = PaymentMethod.of(booking.method)
     val key =
         when (payment) {
@@ -728,7 +728,13 @@ private fun RefundRow(
         TicketRow(
             icon = BahrIcons.Payments,
             key = stringResource(Res.string.ticket_row_refund),
-            value = BahrFormat.money(cancellation.refund.amount, cancellation.refund.currencyCode, arabic),
+            value =
+                BahrFormat.money(
+                    cancellation.refund.amount,
+                    cancellation.refund.amountPiastres,
+                    cancellation.refund.currencyCode,
+                    arabic,
+                ),
             valueTag = TICKET_REFUND_TAG,
         )
         Text(

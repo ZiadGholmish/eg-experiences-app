@@ -37,7 +37,7 @@ internal fun rememberTripMapScene(state: TripMapUiState): TripMapScene? {
     val arabic = BahrTheme.locale.isArabic
     val density = LocalDensity.current
 
-    val prices = data.pins.map { BahrFormat.money(it.price.amount, it.price.currencyCode, arabic) }
+    val prices = data.pins.map { BahrFormat.money(it.price.amount, it.price.amountPiastres, it.price.currencyCode, arabic) }
     val pinImages =
         remember(data.pins, prices, state.selectedSlug, painter, palette) {
             data.pins.mapIndexed { i, pin ->
@@ -125,7 +125,7 @@ private fun clustered(
         if (!group.isCluster) return@map pins[group.members.first()]
         val members = group.members.map { data.pins[it] }
         val from = clusterPrice(members)
-        val price = BahrFormat.money(from.price.amount, from.price.currencyCode, arabic)
+        val price = BahrFormat.money(from.price.amount, from.price.amountPiastres, from.price.currencyCode, arabic)
         val count = members.size
         val trips = pluralStringResource(Res.plurals.trips_count, count, count)
         MapMarker(
@@ -156,7 +156,7 @@ internal fun clusterPrice(members: List<MapPinDto>): ClusterPrice {
     val bookable = members.filterNot { it.isSoldOut }
     val pool = bookable.ifEmpty { members }
     val currency = pool.first().price.currencyCode
-    val cheapest = pool.filter { it.price.currencyCode == currency }.minBy { it.price.amount }
+    val cheapest = pool.filter { it.price.currencyCode == currency }.minBy { it.price.exactPiastres }
     return ClusterPrice(cheapest.price, allSoldOut = bookable.isEmpty())
 }
 

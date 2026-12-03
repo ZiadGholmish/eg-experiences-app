@@ -58,12 +58,26 @@ data class PageDto<T>(
  * The contract's `Money`: an amount with its currency, never a bare number.
  *
  * A number without a currency forces each client to assume one; phase 1 is EGP-only, and carrying
- * the currency is what makes a second one a feature rather than a bug. [amount] is whole pounds
- * (`int64` in openapi.yaml). The client never does money arithmetic — totals, refunds and
- * commission come from the server — so this is only ever formatted, by `BahrFormat.money`.
+ * the currency is what makes a second one a feature rather than a bug. [amountPiastres] is the exact
+ * amount (M3-B3b, `int64` piastres, 1/100 EGP); [amount] is the same value rounded half up to whole
+ * pounds, kept for older apps, and the only figure a server before M3-B3b sends ([amountPiastres] is
+ * then null). The client never does money arithmetic — totals, refunds and commission come from the
+ * server — so this is only ever formatted, by the piastre overload of `BahrFormat.money` (M3-M15),
+ * and compared through [exactPiastres].
  */
 @Serializable
 data class MoneyDto(
     val amount: Long,
     @SerialName("currency") val currencyCode: String,
-)
+    val amountPiastres: Long? = null,
+) {
+    /**
+     * The exact amount in piastres, for comparing two amounts (is a refund more than nothing, which pin is the
+     * cheapest): [amountPiastres], else the whole pounds of an older server in piastres. Not serialized (no backing
+     * field). Comparing [amount] instead would call 0.40 EGP nothing and tie 450.40 with 450.
+     */
+    val exactPiastres: Long get() = amountPiastres ?: (amount * PIASTRES_PER_POUND)
+}
+
+// Top level, not a private companion: the serializer plugin owns MoneyDto's companion (`MoneyDto.serializer()`).
+private const val PIASTRES_PER_POUND = 100L

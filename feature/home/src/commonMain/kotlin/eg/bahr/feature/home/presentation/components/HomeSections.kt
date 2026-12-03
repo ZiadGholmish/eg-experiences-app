@@ -322,7 +322,11 @@ private fun Banner(
             }
             if (footer) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
-                    banner.price?.let { PricePill(BahrFormat.money(it.amount, it.currencyCode, BahrTheme.locale.isArabic)) }
+                    banner.price?.let {
+                        PricePill(
+                            BahrFormat.money(it.amount, it.amountPiastres, it.currencyCode, BahrTheme.locale.isArabic),
+                        )
+                    }
                     if (meta != null) {
                         Text(
                             text = meta,

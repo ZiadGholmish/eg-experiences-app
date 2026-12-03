@@ -221,6 +221,31 @@ class KeptBookingReadTest {
             )
         }
 
+    @Test
+    fun `money kept before M3-B3b reads as whole pounds - and kept piastres survive offline`() =
+        runTest {
+            // A row kept from an older server has no amountPiastres: no migration, it reads as before.
+            val old = assertNotNull(storedBookingOf(Json.parseToJsonElement(BOOKING_ITEM).jsonObject))
+            store.saveListPage(
+                "upcoming",
+                ListPage(0, listOf(old), null, Instant.parse("2026-11-19T08:00:00Z"), 1, 1, "ar"),
+                emptyList(),
+                store.epoch(),
+            )
+            val oldTotal = assertNotNull(repository { json(BOOKING) }.keptBooking(REF)).booking.total
+            assertNull(oldTotal.amountPiastres)
+            assertEquals(900, oldTotal.amount)
+
+            // The kept JSON is the server's own, so an exact total is still exact with no signal.
+            val exact =
+                BOOKING.replace(
+                    """"total":{"amount":900,"currency":"EGP"}""",
+                    """"total":{"amount":901,"amountPiastres":90050,"currency":"EGP"}""",
+                )
+            repository { json(exact) }.bookingByRef(REF)
+            assertEquals(90_050, assertNotNull(repository { json(exact) }.keptBooking(REF)).booking.total.amountPiastres)
+        }
+
     private companion object {
         const val REF = "BRL-7K4M2X9P"
         const val TAG = "W/\"b0Kq2c9Q1rT7kZwXq3b6lA\""

@@ -314,6 +314,7 @@ internal class BookingViewModel(
                             serverNow = seats.serverNow,
                             totalAmount = seats.total.amount,
                             totalCurrency = seats.total.currencyCode,
+                            totalPiastres = seats.total.amountPiastres,
                             guestPhone = request.guest.phone,
                             paymentMethods = seats.paymentMethods,
                         )

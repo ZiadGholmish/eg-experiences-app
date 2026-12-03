@@ -268,7 +268,7 @@ private fun PinCard(
 private fun PriceRow(pin: MapPinDto) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
         Text(
-            text = BahrFormat.money(pin.price.amount, pin.price.currencyCode, BahrTheme.locale.isArabic),
+            text = BahrFormat.money(pin.price.amount, pin.price.amountPiastres, pin.price.currencyCode, BahrTheme.locale.isArabic),
             style = BahrTheme.type.price,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.alignByBaseline(),

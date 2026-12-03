@@ -5,6 +5,7 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.ActiveHoldStore
 import eg.bahr.core.datastore.StoredHold
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.booking.data.BookingFixtures.SLUG
 import eg.bahr.feature.booking.data.BookingFixtures.held
@@ -214,6 +215,24 @@ class BookingViewModelTest {
 
             vm.onHeldHandled()
             assertNull(vm.uiState.value.held)
+        }
+
+    @Test
+    fun `the hold screen gets the server's exact total - piastres included`() =
+        runViewModelTest {
+            // M3-M15: a fractional total travels in piastres; `amount` is only its rounded pounds.
+            val exact = held().copy(total = MoneyDto(amount = 901, currencyCode = "EGP", amountPiastres = 90_050))
+            val repo = loaded().apply { placeHold = { AppResult.Success(exact) } }
+            val vm = BookingViewModel(SLUG, "dep-1", repo, FakeActiveHoldStore())
+            advanceUntilIdle()
+            vm.fillGuest()
+
+            vm.placeHold()
+            advanceUntilIdle()
+
+            val route = assertNotNull(vm.uiState.value.held)
+            assertEquals(90_050, route.totalPiastres)
+            assertEquals(901, route.totalAmount)
         }
 
     @Test

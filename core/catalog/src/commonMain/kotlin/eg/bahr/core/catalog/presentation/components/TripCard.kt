@@ -137,7 +137,13 @@ fun TripCard(
                     horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs),
                 ) {
                     Text(
-                        text = BahrFormat.money(trip.price.amount, trip.price.currencyCode, BahrTheme.locale.isArabic),
+                        text =
+                            BahrFormat.money(
+                                trip.price.amount,
+                                trip.price.amountPiastres,
+                                trip.price.currencyCode,
+                                BahrTheme.locale.isArabic,
+                            ),
                         style = BahrTheme.type.price,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.alignByBaseline(),

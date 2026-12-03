@@ -13,8 +13,8 @@ import kotlin.math.round
  * Product rules: prices in EGP, 24-hour times, Western digits (0-9) in BOTH languages.
  * Never use platform number/date formatters with the ar locale — they emit ٠١٢٣.
  *
- * The app's only formatter. Money arrives as the contract's `{ amount: int64, currency }` in whole
- * pounds; the client never does arithmetic on it, so these functions only format.
+ * The app's only formatter. Money arrives as the contract's `{ amount, amountPiastres, currency }`: exact piastres,
+ * plus whole pounds for older apps; the client never does arithmetic on it, so these functions only format.
  */
 object BahrFormat {
     /** `Money.currency` in openapi.yaml is `const: EGP` today. */
@@ -36,8 +36,9 @@ object BahrFormat {
     ): String = money(amount, EGP, arabic)
 
     /**
-     * Formats a contract `Money`. A currency other than EGP is shown by its code rather than
-     * guessed at, so a second currency is visible instead of mislabelled.
+     * Formats a whole-pound figure. A currency other than EGP is shown by its code rather than
+     * guessed at, so a second currency is visible instead of mislabelled. A contract `Money` goes through the
+     * piastre overload below instead (M3-M15), so a fractional price is never shown rounded.
      */
     fun money(
         amount: Long,
@@ -56,9 +57,10 @@ object BahrFormat {
         }
 
     /**
-     * A contract `Money` to the piastre (M6-M2: a host's statement, where a percentage commission is rarely whole
-     * pounds): `1,250.50 EGP`, `450 EGP` (no `.00`), from [amountPiastres] when the server sent it, else the whole-pound
-     * [amount] (a server before M3-B3b). The pounds/piastres split is done on the digits, never by arithmetic on the
+     * A contract `Money` to the piastre (M6-M2 for a host's statement; every price, total and refund since M3-M15):
+     * `1,250.50 EGP`, `450 EGP` (no `.00`), from [amountPiastres] when the server sent it, else the whole-pound
+     * [amount] (a server before M3-B3b). The figure matches the server's `toPoundsLabel` (bahr-be `common.format`):
+     * Western digits, `,` thousands, two piastre digits only when they are not `00`. The pounds/piastres split is done on the digits, never by arithmetic on the
      * amount. A negative amount (a host who owes Bahr) keeps its sign, isolated left to right so an Arabic line cannot
      * move the minus to the other side of the digits.
      */

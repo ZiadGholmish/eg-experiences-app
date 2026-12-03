@@ -71,6 +71,38 @@ class BahrFormatTest {
         assertEquals("⁦-40⁩ EGP", BahrFormat.money(-40, null, "EGP", arabic = false))
     }
 
+    /**
+     * M3-M15: the same figures as the server's `toPoundsLabel` (bahr-be `MoneyFormatTest`), row for row, so a price
+     * reads the same in the app as on the trip page and in the confirmation texts. The one intended difference: a
+     * negative figure is wrapped in a left to right isolate here (the server leaves direction to its page).
+     */
+    @Test
+    fun `exact money prints as the server's toPoundsLabel in both languages`() {
+        val serverTable =
+            listOf(
+                45_000L to "450",
+                630_000L to "6,300",
+                45_050L to "450.50",
+                45_005L to "450.05",
+                123_456_789L to "1,234,567.89",
+                0L to "0",
+                -45_000L to "⁦-450⁩",
+                -5L to "⁦-0.05⁩",
+            )
+        serverTable.forEach { (piastres, figure) ->
+            // `amount` is roughly the server's whole pounds; with piastres present it is never read.
+            val wholePounds = (piastres + HALF_POUND).floorDiv(PIASTRES_PER_POUND)
+            assertEquals("$figure EGP", BahrFormat.money(wholePounds, piastres, "EGP", arabic = false))
+            assertEquals("$figure ج.م", BahrFormat.money(wholePounds, piastres, "EGP", arabic = true))
+        }
+    }
+
+    @Test
+    fun `an older server's whole pounds print as before in both languages`() {
+        assertEquals("6,300 EGP", BahrFormat.money(6_300, null, "EGP", arabic = false))
+        assertEquals("6,300 ج.م", BahrFormat.money(6_300, null, "EGP", arabic = true))
+    }
+
     @Test
     fun `a percentage has at most two decimals and no trailing zero`() {
         assertEquals("15", BahrFormat.percent(15.0))
@@ -192,5 +224,10 @@ class BahrFormatTest {
         assertEquals(BahrFormat.ltr("1:05"), BahrFormat.duration(65))
         assertEquals(BahrFormat.ltr("1:02:03"), BahrFormat.duration(3723))
         assertEquals(BahrFormat.ltr("0:00"), BahrFormat.duration(-4))
+    }
+
+    private companion object {
+        const val PIASTRES_PER_POUND = 100L
+        const val HALF_POUND = 50L
     }
 }

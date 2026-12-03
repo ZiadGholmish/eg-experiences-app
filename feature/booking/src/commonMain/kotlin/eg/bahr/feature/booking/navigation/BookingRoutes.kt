@@ -18,7 +18,8 @@ data class BookingRoute(
  *
  * [holdExpiresAt] and [serverNow] are the server's ISO-8601 instants from `HeldSeats`; the countdown
  * (M2-M2) runs against the deadline corrected by the skew between [serverNow] and the device clock.
- * [total] is the server's total, as an amount and currency, because the client never computes one.
+ * [totalAmount] + [totalCurrency] are the server's total, because the client never computes one; [totalPiastres] is
+ * its exact amount (M3-M15), null from a server before M3-B3b (the whole pounds then stand in).
  * [guestPhone] is the guest's proof of ownership: without an account, `GET /bookings/{ref}` and
  * `DELETE /bookings/{ref}/hold` need it.
  *
@@ -43,6 +44,7 @@ data class HoldRoute(
     val guestPhone: String,
     val holdLengthSeconds: Long? = null,
     val paymentMethods: List<String>? = null,
+    val totalPiastres: Long? = null,
 )
 
 /**

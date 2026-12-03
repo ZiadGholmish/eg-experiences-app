@@ -156,6 +156,19 @@ class PinClusteringTest {
         assertEquals(ClusterPrice(MoneyDto(1800, "EGP"), allSoldOut = true), clusterPrice(members))
     }
 
+    @Test
+    fun `a cluster compares exact piastres - not the rounded pounds`() {
+        // M3-M15: both round to 450 whole pounds; only the piastres say which is cheaper.
+        val cheaper = MoneyDto(amount = 450, currencyCode = "EGP", amountPiastres = 44_960)
+        val members =
+            listOf(
+                MapFixtures.pin("a", 31.5, 30.8).copy(price = MoneyDto(amount = 450, currencyCode = "EGP", amountPiastres = 45_040)),
+                MapFixtures.pin("b", 31.5, 30.8).copy(price = cheaper),
+            )
+
+        assertEquals(ClusterPrice(cheaper, allSoldOut = false), clusterPrice(members))
+    }
+
     private companion object {
         const val PIN_WIDTH = 80f
         const val PIN_HEIGHT = 40f

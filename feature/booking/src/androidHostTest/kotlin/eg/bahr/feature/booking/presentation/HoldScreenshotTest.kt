@@ -156,6 +156,23 @@ class HoldScreenshotTest {
         capture("hold_offline", language)
     }
 
+    /** M3-M15: a total that is not whole pounds prints its piastres (the server's `amountPiastres`), never rounded. */
+    @Test
+    fun exactTotalArabic() = snapExactTotal(AppLanguage.ARABIC, "900.50 ج.م")
+
+    @Test
+    fun exactTotalEnglish() = snapExactTotal(AppLanguage.ENGLISH, "900.50 EGP")
+
+    private fun snapExactTotal(
+        language: AppLanguage,
+        total: String,
+    ) {
+        val exact = hold.copy(totalAmount = 901, totalPiastres = 90_050)
+        show(language, HoldViewModel(exact, answering(language), FakeActiveHoldStore(), clock))
+        compose.onNodeWithText(total).assertExists()
+        capture("hold_exact_total", language)
+    }
+
     private fun snapMultiDay(language: AppLanguage) {
         show(language, HoldViewModel(hold, answering(language, returnDate = SUNDAY), FakeActiveHoldStore(), clock))
         capture("hold_multi_day", language)

@@ -379,7 +379,13 @@ internal fun PriceSummary(
     ) {
         SummaryRow(
             label = stringResource(Res.string.booking_summary_price),
-            value = BahrFormat.money(pricePerPerson.amount, pricePerPerson.currencyCode, BahrTheme.locale.isArabic),
+            value =
+                BahrFormat.money(
+                    pricePerPerson.amount,
+                    pricePerPerson.amountPiastres,
+                    pricePerPerson.currencyCode,
+                    BahrTheme.locale.isArabic,
+                ),
         )
         SummaryRow(
             label = stringResource(Res.string.booking_summary_party),

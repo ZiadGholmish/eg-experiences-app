@@ -437,7 +437,7 @@ internal fun TripStickyBar(
             val shown = selected?.price ?: price
             if (shown != null) {
                 Text(
-                    text = BahrFormat.money(shown.amount, shown.currencyCode, BahrTheme.locale.isArabic),
+                    text = BahrFormat.money(shown.amount, shown.amountPiastres, shown.currencyCode, BahrTheme.locale.isArabic),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,

@@ -63,6 +63,8 @@ internal data class HoldUiState(
     val ref: String,
     val totalAmount: Long,
     val totalCurrency: String,
+    /** The total's exact piastres (M3-M15); null from an older server. */
+    val totalPiastres: Long? = null,
     val phase: HoldPhase = HoldPhase.Holding,
     /** Seconds left, rounded up; drives `mm:ss`. */
     val secondsLeft: Int = 0,
@@ -228,6 +230,7 @@ internal class HoldViewModel(
                 ref = hold.ref,
                 totalAmount = hold.totalAmount,
                 totalCurrency = hold.totalCurrency,
+                totalPiastres = hold.totalPiastres,
                 payer = PayerForm.prefilled(hold.guestPhone),
                 checkoutReturnUrl = checkout.returnUrlFor(hold.ref),
             ).withMethods(PaymentMethod.offered(hold.paymentMethods)),

@@ -7,6 +7,7 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.StoredHold
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
@@ -140,6 +141,25 @@ class ContinueBookingViewModelTest {
             )
             assertEquals(900L, route?.totalAmount)
             assertEquals("EGP", route?.totalCurrency)
+            vm.onStop()
+        }
+
+    @Test
+    fun `a reopened hold carries the server's exact total - piastres included`() =
+        runViewModelTest {
+            // M3-M15: reopenedHold (the card, the reminder, hold again) must not fall back to the rounded pounds.
+            val exact = MoneyDto(amount = 901, currencyCode = "EGP", amountPiastres = 90_050)
+            val vm =
+                started(
+                    FakeBookingRepository(heldBooking = { _, _ ->
+                        val held = serverAnswer(sinceHold = 5.minutes) as AppResult.Success
+                        AppResult.Success(held.data.copy(total = exact))
+                    }),
+                )
+
+            val route = vm.routeForTap()
+            assertEquals(90_050, route?.totalPiastres)
+            assertEquals(901L, route?.totalAmount)
             vm.onStop()
         }
 
