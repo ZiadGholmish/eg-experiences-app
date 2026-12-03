@@ -3,9 +3,14 @@ package eg.bahr.feature.mytrips.data
 import eg.bahr.core.database.BookingStore
 import eg.bahr.core.database.ListPage
 import eg.bahr.core.database.StoreEpoch
+import eg.bahr.core.database.StoredBooking
 import eg.bahr.core.database.StoredDetail
 import eg.bahr.core.database.StoredList
 import eg.bahr.core.database.TripSnapshot
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.time.Instant
 
 /**
@@ -24,6 +29,15 @@ internal class FakeBookingStore : BookingStore {
     override suspend fun epoch(): StoreEpoch = check { StoreEpoch(epochValue) }
 
     override suspend fun list(list: String): StoredList? = check { lists[list] }
+
+    /** Bumped by every write that changes rows, as Room's invalidation would; a test that edits [lists] itself calls [changed]. */
+    private val version = MutableStateFlow(0)
+
+    fun changed() {
+        version.value++
+    }
+
+    override fun observeRows(list: String): Flow<List<StoredBooking>> = version.map { lists[list]?.rows.orEmpty() }.distinctUntilChanged()
 
     /** Every multi-page save, page counts in order: what a list read whole kept at once. */
     val multiPageSaves = mutableListOf<Int>()
@@ -47,6 +61,7 @@ internal class FakeBookingStore : BookingStore {
                     }
             }
             trips.forEach { this.trips[it.slug] = it }
+            changed()
             true
         }
 
@@ -98,6 +113,7 @@ internal class FakeBookingStore : BookingStore {
                     }
             }
             trip?.let { trips[it.slug] = it }
+            changed()
             true
         }
 
@@ -121,6 +137,7 @@ internal class FakeBookingStore : BookingStore {
                 lists[key] =
                     lists.getValue(key).let { list -> list.copy(rows = list.rows.filterNot { it.ref == ref }) }
             }
+            changed()
             Unit
         }
 
@@ -133,6 +150,7 @@ internal class FakeBookingStore : BookingStore {
             details.clear()
             trips.clear()
             epochValue++
+            changed()
             Unit
         }
 

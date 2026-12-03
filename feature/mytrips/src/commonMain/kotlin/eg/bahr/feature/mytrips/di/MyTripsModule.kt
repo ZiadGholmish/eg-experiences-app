@@ -7,17 +7,21 @@ import eg.bahr.feature.mytrips.data.MyTripsRepository
 import eg.bahr.feature.mytrips.data.TicketPrefetcher
 import eg.bahr.feature.mytrips.data.TicketsAtLaunch
 import eg.bahr.feature.mytrips.data.TripPhotos
+import eg.bahr.feature.mytrips.data.UpcomingTripsCounter
+import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.feature.mytrips.presentation.MyTripsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
  * My trips. `AuthSession` from core:network; `WaitlistMemory` and `TripCardCache` from
  * core:catalog; the bookings kept for offline use (MO-M1) and their boarding codes (MO-M2) from core:database; the
- * platform's `Connectivity` and Coil's `ImageLoader`/`PlatformContext` from :composeApp's entry points (MO-M3).
+ * platform's `Connectivity` and Coil's `ImageLoader`/`PlatformContext` from :composeApp's entry points (MO-M3). The tab's
+ * badge ([UpcomingTrips], MV-M15) for :composeApp's bars.
  */
 val myTripsModule =
     module {
@@ -29,8 +33,18 @@ val myTripsModule =
         single { TicketPrefetcher(get(), get(), tickets = get(), scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
         // Started by :composeApp at launch: the week's codes before My trips is ever opened.
         // Also on every sign-in and reconnect (MO-M3), with the booked trips' covers loaded onto the disk.
-        single<UpcomingTicketsSync> {
+        single {
             TicketsAtLaunch(get(), tickets = get<TicketPrefetcher>(), connectivity = get(), photos = get())
+        } bind UpcomingTicketsSync::class
+        // The tab's badge (MV-M15), one per app on a scope of its own: counted from the kept Upcoming rows, read again
+        // through the launch sync's pass (one reader of Upcoming outside the screen).
+        single<UpcomingTrips> {
+            UpcomingTripsCounter(
+                repository = get(),
+                store = get(),
+                requestPass = get<TicketsAtLaunch>()::requestPass,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
         }
         // The app's Coil loader and its platform context, both bound by :composeApp (MO-M3).
         single<TripPhotos> { CoilTripPhotos(get(), get()) }

@@ -531,6 +531,8 @@
     <string name="tab_profile">حسابي</string>
     <string name="nav_item_unread">%1$s، %2$s جديدة</string>
     <string name="nav_badge_more_than">أكتر من 9</string>
+    <!-- MV-M15: تبويب رحلاتي وفيه رحلات محجوزة جاية. -->
+    <string name="nav_item_upcoming">%1$s، %2$s جاية</string>
     <string name="profile_title">حسابي</string>
     <string name="profile_welcome_title">أهلًا بيك في بحر</string>
     <string name="profile_welcome_body">سجّل دخول عشان تدفع وتتابع حجوزاتك من أي موبايل.</string>

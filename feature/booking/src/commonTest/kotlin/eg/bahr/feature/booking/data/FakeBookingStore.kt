@@ -3,9 +3,12 @@ package eg.bahr.feature.booking.data
 import eg.bahr.core.database.BookingStore
 import eg.bahr.core.database.ListPage
 import eg.bahr.core.database.StoreEpoch
+import eg.bahr.core.database.StoredBooking
 import eg.bahr.core.database.StoredDetail
 import eg.bahr.core.database.StoredList
 import eg.bahr.core.database.TripSnapshot
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Instant
 
 /**
@@ -24,6 +27,9 @@ internal class FakeBookingStore : BookingStore {
     override suspend fun epoch(): StoreEpoch = check { StoreEpoch(epochValue) }
 
     override suspend fun list(list: String): StoredList? = check { lists[list] }
+
+    /** The rows as they are now: nothing in feature:booking observes them (the My trips tab's badge does, MV-M15). */
+    override fun observeRows(list: String): Flow<List<StoredBooking>> = flowOf(lists[list]?.rows.orEmpty())
 
     /** Every multi-page save, page counts in order: what a list read whole kept at once. */
     val multiPageSaves = mutableListOf<Int>()

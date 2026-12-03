@@ -29,11 +29,13 @@ import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.di.AppAppearanceState
 import eg.bahr.di.AppLanguageState
 import eg.bahr.feature.auth.navigation.CompleteProfileSheetSlot
+import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.navigation.AppNavHost
 import eg.bahr.navigation.AppTab
 import eg.bahr.navigation.AppTabs
 import eg.bahr.navigation.AppTabsState
 import eg.bahr.navigation.badgeCount
+import eg.bahr.navigation.badgeSpoken
 import eg.bahr.navigation.title
 import eg.bahr.testing.testTagsAsResourceIds
 import org.jetbrains.compose.resources.stringResource
@@ -66,7 +68,10 @@ fun App(appVersion: String) {
     val languages: AppLanguageState = koinInject()
     LaunchedEffect(languages, tabs) { languages.language.collect(tabs::onLanguage) }
 
-    App { AppTabs(tabs = tabs, appVersion = appVersion) }
+    // My trips' badge (MV-M15): one count per app, kept up by feature:mytrips.
+    val upcomingTrips by koinInject<UpcomingTrips>().count.collectAsStateWithLifecycle()
+
+    App { AppTabs(tabs = tabs, appVersion = appVersion, upcomingTrips = upcomingTrips) }
 }
 
 /**
@@ -99,14 +104,19 @@ fun App(
 ) {
     App {
         val language by koinInject<AppLanguageState>().language.collectAsStateWithLifecycle()
+        // My trips' badge (MV-M15), on the native bar as on Android's.
+        val upcomingTrips by koinInject<UpcomingTrips>().count.collectAsStateWithLifecycle()
         val titles = AppTab.entries.map { stringResource(it.title) }
-        val spoken = AppTab.entries.mapIndexed { index, it -> bahrNavigationSpokenLabel(titles[index], it.badgeCount) }
+        val spoken =
+            AppTab.entries.mapIndexed { index, it ->
+                bahrNavigationSpokenLabel(titles[index], it.badgeCount(upcomingTrips), it.badgeSpoken)
+            }
         val content =
             IosBarContent(
                 language = language,
                 titles = titles,
                 spokenLabels = spoken,
-                badges = AppTab.entries.map { BahrNavigationBar.badgeText(it.badgeCount) },
+                badges = AppTab.entries.map { BahrNavigationBar.badgeText(it.badgeCount(upcomingTrips)) },
                 selectedTint = MaterialTheme.colorScheme.onPrimaryContainer,
                 // As Android's bar: the tabs not selected are muted, so the bar stays calm.
                 unselectedTint = MaterialTheme.colorScheme.onSurfaceVariant,

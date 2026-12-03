@@ -24,6 +24,7 @@ import eg.bahr.feature.auth.di.AuthConfig
 import eg.bahr.feature.booking.di.CheckoutConfig
 import eg.bahr.feature.booking.di.HoldReminder
 import eg.bahr.feature.booking.di.HoldReminders
+import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.feature.notifications.navigation.UnreadAlerts
 import eg.bahr.push.PUSH_REF
 import eg.bahr.push.PUSH_TYPE
@@ -141,8 +142,11 @@ fun Context.onPushMessage(
     // A server `hold_expiring` for a hold whose reminder is still to come (M3-M7): the push takes its place, once.
     data[PUSH_REF]?.takeIf { data[PUSH_TYPE] == HoldReminder.TYPE }?.let { holdRemindersInUse?.cancelPending(it) }
     AndroidPush.showInForeground(this, pushChannelIdInUse, pushSmallIconInUse, title, body, data, tag)
-    // A new item in the inbox: the bell's count, and an open notifications page, read again (M3-M6).
-    GlobalContext.getOrNull()?.getOrNull<UnreadAlerts>()?.onPushReceived()
+    // A new item in the inbox: the bell's count, and an open notifications page, read again (M3-M6). It may be about a
+    // booking (cancelled, its date called off): My trips' badge is read again too (MV-M15).
+    val koin = GlobalContext.getOrNull()
+    koin?.getOrNull<UnreadAlerts>()?.onPushReceived()
+    koin?.getOrNull<UpcomingTrips>()?.refresh()
 }
 
 /**

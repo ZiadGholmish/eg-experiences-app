@@ -148,4 +148,42 @@ class TicketsAtLaunchTest {
             assertEquals(2, repository.bookingReads.size)
             assertEquals(listOf(listOf("BRL-B")), tickets.calls, "only the second account's codes are asked for")
         }
+
+    @Test
+    fun `a pass asked for - the app in front - reads Upcoming again - MV-M15`() =
+        runTest {
+            val repository = FakeMyTripsRepository(session = signedIn, bookings = { _, _ -> page("BRL-A") })
+            val sync = TicketsAtLaunch(repository, tickets, connectivity, photos)
+            val running = Job()
+            sync.start(CoroutineScope(coroutineContext + running))
+            runCurrent()
+
+            sync.requestPass()
+            runCurrent()
+            running.cancel()
+
+            assertEquals(2, repository.bookingReads.size, "the launch pass, then the one asked for")
+            assertEquals(2, tickets.calls.size)
+        }
+
+    @Test
+    fun `a pass asked for offline or signed out reads nothing - MV-M15`() =
+        runTest {
+            val repository = FakeMyTripsRepository(session = SessionState.SignedOut, bookings = { _, _ -> page("BRL-A") })
+            val sync = TicketsAtLaunch(repository, tickets, connectivity, photos)
+            val running = Job()
+            sync.start(CoroutineScope(coroutineContext + running))
+            runCurrent()
+
+            sync.requestPass()
+            runCurrent()
+            connectivity.goOffline()
+            repository.sessionState.value = signedIn
+            runCurrent()
+            sync.requestPass()
+            runCurrent()
+            running.cancel()
+
+            assertTrue(repository.bookingReads.isEmpty())
+        }
 }

@@ -27,6 +27,7 @@ import eg.bahr.feature.hostworkspace.di.hostWorkspaceModule
 import eg.bahr.feature.map.di.mapModule
 import eg.bahr.feature.mytrips.di.UpcomingTicketsSync
 import eg.bahr.feature.mytrips.di.myTripsModule
+import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.feature.notifications.di.notificationsModule
 import eg.bahr.feature.notifications.navigation.UnreadAlerts
 import eg.bahr.feature.reviews.di.reviewsModule
@@ -188,11 +189,12 @@ fun Koin.startInstallRegistration(scope: CoroutineScope) {
 
 /**
  * The app came to the front (both platforms' entry points): the notification permission is read again (M3-M5), a
- * registration that did not land (an offline first launch) is tried again on [scope] (M3-M5 review #2), and the bell's
- * unread count is read again (M3-M6, handoff §1: on app foreground).
+ * registration that did not land (an offline first launch) is tried again on [scope] (M3-M5 review #2), the bell's
+ * unread count is read again (M3-M6, handoff §1: on app foreground), and so is My trips' badge (MV-M15).
  */
 fun Koin.onAppForeground(scope: CoroutineScope) {
     getOrNull<PushChannel>()?.refresh()
     getOrNull<InstallRegistrar>()?.onForeground(scope)
     getOrNull<UnreadAlerts>()?.refresh()
+    getOrNull<UpcomingTrips>()?.refresh()
 }

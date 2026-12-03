@@ -1,5 +1,6 @@
 package eg.bahr.core.database
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
@@ -26,6 +27,13 @@ interface BookingStore {
 
     /** The list [list] (the contract's `upcoming` or `past`) as last kept, its rows in the server's order; null if never. */
     suspend fun list(list: String): StoredList?
+
+    /**
+     * [list]'s rows as kept, in the server's order, and again after every change to them (MV-M15: the My trips tab's
+     * badge): a list read kept, a booking's details written into its rows ([saveDetail], a cancel), [forget],
+     * [clearAccount]. Empty when nothing is kept.
+     */
+    fun observeRows(list: String): Flow<List<StoredBooking>>
 
     /**
      * Keeps a page of [list]: [page] 0 replaces the whole list (a booking gone from the server's answer is gone here

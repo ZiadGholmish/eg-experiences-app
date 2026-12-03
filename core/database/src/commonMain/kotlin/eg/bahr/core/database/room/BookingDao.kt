@@ -5,6 +5,7 @@ import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 import androidx.room3.Upsert
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 internal interface BookingDao {
@@ -15,6 +16,13 @@ internal interface BookingDao {
         owner: String,
         list: String,
     ): List<BookingSummaryEntity>
+
+    /** [summaries] again after every write to the table (MV-M15: the My trips tab's badge follows the kept list). */
+    @Query("SELECT * FROM booking_summary WHERE owner = :owner AND list = :list ORDER BY position")
+    fun observeSummaries(
+        owner: String,
+        list: String,
+    ): Flow<List<BookingSummaryEntity>>
 
     @Query("SELECT * FROM booking_summary WHERE owner = :owner AND ref = :ref LIMIT 1")
     suspend fun summary(

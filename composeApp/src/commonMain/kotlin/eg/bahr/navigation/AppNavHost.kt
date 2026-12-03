@@ -64,6 +64,7 @@ import eg.bahr.feature.hostworkspace.navigation.popToHostMode
 import eg.bahr.feature.map.navigation.TripMapRoute
 import eg.bahr.feature.map.navigation.tripMapScreen
 import eg.bahr.feature.mytrips.navigation.MyTripsRoute
+import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.feature.mytrips.navigation.myTripsScreen
 import eg.bahr.feature.notifications.navigation.PushPromptReason
 import eg.bahr.feature.notifications.navigation.PushPromptSlot
@@ -146,6 +147,8 @@ fun AppNavHost(
 
     // The bell's count (M3-M6): one per app, which the notifications page keeps up with each change.
     val unreadAlerts: UnreadAlerts = koinInject()
+    // My trips' badge (MV-M15): read again once a booking is paid.
+    val upcomingTrips: UpcomingTrips = koinInject()
 
     // Splash runs once per process; a NavHost rebuilt later (a language switch) starts on Home itself.
     val start: Any = remember(tab) { tab.startRoute(splashDone = tabs.splashDone) }
@@ -443,7 +446,11 @@ fun AppNavHost(
                 // (M3-M1) asks feature:auth's sign-in sheet over it when signed out, and hands over to the booking once paid.
                 holdScreen(
                     onEnded = navController::returnToDateSelection,
-                    onPaid = navController::navigateToPaidBooking,
+                    onPaid = { ref ->
+                        // Paid means CONFIRMED (HoldViewModel): one more trip ahead for My trips' badge (MV-M15).
+                        upcomingTrips.refresh()
+                        navController.navigateToPaidBooking(ref)
+                    },
                     onSignIn = { navController.navigateToSignIn() },
                     reminderPrompt = { onDone -> PushPromptSlot(onDone = onDone, reason = PushPromptReason.HoldReminder) },
                 )
