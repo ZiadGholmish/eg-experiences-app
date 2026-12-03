@@ -1,7 +1,12 @@
 package eg.bahr.core.database
 
 import eg.bahr.core.database.room.BahrDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -173,6 +178,42 @@ class BookingStoreTest : DatabaseTest() {
             assertNull(store.detail("BRL-A"))
         }
 
+    /**
+     * MV-M15: the My trips tab's badge follows the kept Upcoming rows. Each write the badge depends on reaches an observer
+     * already collecting: a list kept, a cancel written into its row, the account cleared.
+     */
+    @Test
+    fun `observed rows follow every change - a list kept - a cancel in place - the account cleared`() =
+        runTest {
+            // Room hands the changes over on its own threads: wait in real time, not the test's virtual clock.
+            withContext(Dispatchers.Default) {
+                val seen = Channel<List<String>>(Channel.UNLIMITED)
+                val watching =
+                    launch {
+                        store.observeRows(UPCOMING).collect { rows -> seen.send(rows.map { "${it.ref}:${it.status}" }) }
+                    }
+
+                suspend fun next(expected: List<String>) =
+                    withTimeout(OBSERVE_TIMEOUT_MS) {
+                        // Room may emit the same rows twice (one table write, two invalidations): wait for the change.
+                        while (seen.receive() != expected) Unit
+                    }
+
+                next(emptyList())
+                val epoch = store.epoch()
+                store.saveListPage(UPCOMING, page(0, row("BRL-A"), row("BRL-B")), emptyList(), epoch)
+                next(listOf("BRL-A:CONFIRMED", "BRL-B:CONFIRMED"))
+
+                val cancelled = StoredBooking("BRL-A", "CANCELLED", LocalDate.parse("2026-11-27"), "dawn", "{}")
+                store.saveDetail(StoredDetail(cancelled, null, ANSWERED, "ar"), null, epoch)
+                next(listOf("BRL-A:CANCELLED", "BRL-B:CONFIRMED"))
+
+                store.clearAccount()
+                next(emptyList())
+                watching.cancel()
+            }
+        }
+
     private fun row(
         ref: String,
         lastDay: String = "2026-11-27",
@@ -206,5 +247,8 @@ class BookingStoreTest : DatabaseTest() {
         /** 12:00 in Cairo on 2026-11-19. */
         val NOW: Instant = Instant.parse("2026-11-19T10:00:00Z")
         val ANSWERED: Instant = Instant.parse("2026-11-19T09:58:00Z")
+
+        /** Real time: generous, a change normally lands in a few milliseconds. */
+        const val OBSERVE_TIMEOUT_MS = 10_000L
     }
 }

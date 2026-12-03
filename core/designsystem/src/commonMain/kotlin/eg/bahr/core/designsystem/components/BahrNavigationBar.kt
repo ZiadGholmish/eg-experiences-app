@@ -28,6 +28,7 @@ import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.nav_badge_more_than
 import eg.bahr.core.localization.generated.resources.nav_item_unread
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -37,9 +38,10 @@ import org.jetbrains.compose.resources.stringResource
  * label at 800 in `onSurface`; the others are outlined in `onSurfaceVariant` with a 600 label. Labels
  * always show. A way around the app, so never coral. (M4-M8's per-tab colours went with this design.)
  *
- * An item may carry an unread count ([Item.badgeCount]): a [BahrCountBadge] on the icon's top-end corner
+ * An item may carry a count ([Item.badgeCount]): a [BahrCountBadge] on the icon's top-end corner
  * (it mirrors in RTL), "1"–"9", then "9+". The pill is hidden from screen readers; the item's label
- * carries the count instead ("Alerts, 3 unread"; 9+ is read as "more than 9"), so it is heard once.
+ * carries the count instead, in the item's own words ([Item.badgeSpoken]: "Alerts, 3 unread", "My trips, 2 upcoming";
+ * 9+ is read as "more than 9"), so it is heard once.
  *
  * Edge to edge: the bar draws under the gesture area and pads its items above it (M3's default
  * window insets). In RTL the items run from the right, because the bar is a row and rows mirror;
@@ -61,6 +63,11 @@ interface BahrNavigationBar {
         val testTag: String? = null,
         /** Unread items to show on the icon; null or 0 shows none. */
         val badgeCount: Int? = null,
+        /**
+         * How a screen reader says the count with the label (`%1$s` the label, `%2$s` the count): "Alerts, 3 unread" by
+         * default; My trips says "My trips, 2 upcoming" (MV-M15).
+         */
+        val badgeSpoken: StringResource = Res.string.nav_item_unread,
     )
 
     @Immutable
@@ -145,21 +152,23 @@ fun BahrNavigationBar(
     }
 }
 
-/** The label a screen reader hears: the tab's name, then its unread count if it has one. */
+/** The label a screen reader hears: the tab's name, then its count if it has one. */
 @Composable
-private fun BahrNavigationBar.Item.spokenLabel(): String = bahrNavigationSpokenLabel(label, badgeCount)
+private fun BahrNavigationBar.Item.spokenLabel(): String = bahrNavigationSpokenLabel(label, badgeCount, badgeSpoken)
 
 /**
- * What a screen reader should say for a bar item [label] with [badgeCount] unread (handoff §1): the name
- * alone, or "Alerts, 3 unread" / "الإشعارات، 3 جديدة", 9+ as "more than 9". Public for iOS's native tab
+ * What a screen reader should say for a bar item [label] with a count of [badgeCount] (handoff §1): the name
+ * alone, or the name and the count in [spoken]'s words, "Alerts, 3 unread" / "الإشعارات، 3 جديدة" by default,
+ * "My trips, 2 upcoming" / "رحلاتي، 2 جاية" for My trips (MV-M15); 9+ as "more than 9". Public for iOS's native tab
  * bar (M3-M0b), which the shared code hands the same words.
  */
 @Composable
 fun bahrNavigationSpokenLabel(
     label: String,
     badgeCount: Int?,
+    spoken: StringResource = Res.string.nav_item_unread,
 ): String {
     val shown = BahrNavigationBar.badgeText(badgeCount) ?: return label
     val count = if ((badgeCount ?: 0) > BahrNavigationBar.BADGE_MAX) stringResource(Res.string.nav_badge_more_than) else shown
-    return stringResource(Res.string.nav_item_unread, label, count)
+    return stringResource(spoken, label, count)
 }

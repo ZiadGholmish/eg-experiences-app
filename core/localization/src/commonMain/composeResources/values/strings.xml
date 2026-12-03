@@ -512,6 +512,8 @@
     <string name="nav_item_unread">%1$s, %2$s unread</string>
     <!-- What a screen reader says for the 9+ badge. -->
     <string name="nav_badge_more_than">more than 9</string>
+    <!-- MV-M15: the My trips tab with booked trips still ahead, as a screen reader says it: %1$s is the tab, %2$s the count. -->
+    <string name="nav_item_upcoming">%1$s, %2$s upcoming</string>
     <string name="profile_title">Profile</string>
     <string name="profile_welcome_title">Welcome to Bahr</string>
     <string name="profile_welcome_body">Sign in to pay and keep your bookings on any phone.</string>

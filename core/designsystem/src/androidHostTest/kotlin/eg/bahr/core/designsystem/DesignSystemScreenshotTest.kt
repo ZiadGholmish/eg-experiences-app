@@ -58,6 +58,7 @@ import eg.bahr.core.localization.generated.resources.auth_delete_title
 import eg.bahr.core.localization.generated.resources.booking_confirm
 import eg.bahr.core.localization.generated.resources.booking_hold_label
 import eg.bahr.core.localization.generated.resources.error_no_seats_available
+import eg.bahr.core.localization.generated.resources.nav_item_upcoming
 import eg.bahr.core.localization.generated.resources.tab_home
 import eg.bahr.core.localization.generated.resources.tab_hosts
 import eg.bahr.core.localization.generated.resources.tab_map
@@ -215,6 +216,41 @@ class DesignSystemScreenshotTest {
     @Test
     fun navigationBarDark() = snapEach(perLanguage("navigation_bar_dark"), theme = BahrThemeName.Dark) { NavigationBars() }
 
+    /**
+     * MV-M15: My trips' badge, the booked trips still ahead, on the tab not selected (2) and selected (9+ for 12), with
+     * Home selected in the first bar as on launch. Visually the bar's one badge; it is the words a screen reader hears
+     * that differ ("My trips, 2 upcoming", BahrNavigationBarSemanticsTest).
+     */
+    @Test
+    fun navigationBarUpcoming() =
+        snapEach(perLanguage("navigation_bar_upcoming")) {
+            val tabs =
+                listOf(
+                    BahrIcons.Home to stringResource(L10n.string.tab_home),
+                    BahrIcons.Map to stringResource(L10n.string.tab_map),
+                    BahrIcons.Groups to stringResource(L10n.string.tab_hosts),
+                    BahrIcons.ConfirmationNumber to stringResource(L10n.string.tab_my_trips),
+                    BahrIcons.Person to stringResource(L10n.string.tab_profile),
+                )
+            listOf(0 to UPCOMING_FEW, BADGED to BADGE_MANY).forEach { (selected, count) ->
+                BahrNavigationBar(
+                    props =
+                        BahrNavigationBar.Props(
+                            items =
+                                tabs.mapIndexed { index, (icon, label) ->
+                                    BahrNavigationBar.Item(
+                                        label,
+                                        icon,
+                                        index == selected,
+                                        badgeCount = count.takeIf { index == BADGED },
+                                        badgeSpoken = L10n.string.nav_item_upcoming,
+                                    )
+                                },
+                        ),
+                )
+            }
+        }
+
     @Composable
     private fun NavigationBars() {
         val tabs =
@@ -361,8 +397,9 @@ class DesignSystemScreenshotTest {
     private companion object {
         const val LARGE_FONT_SCALE = 2f
 
-        /** The tab the bars draw a count on (My trips): no tab carries one today, the bar keeps the support. */
+        /** The tab the bars draw a count on: My trips, its booked trips still ahead (MV-M15). */
         const val BADGED = 3
+        const val UPCOMING_FEW = 2
         const val BADGE_FEW = 3
         const val BADGE_MANY = 12
         const val STEPPER_MAX = 6

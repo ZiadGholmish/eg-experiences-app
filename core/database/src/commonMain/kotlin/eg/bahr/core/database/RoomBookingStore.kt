@@ -10,6 +10,8 @@ import eg.bahr.core.database.room.OWNER_ACCOUNT
 import eg.bahr.core.database.room.StoreEpochEntity
 import eg.bahr.core.database.room.TicketCodeEntity
 import eg.bahr.core.database.room.TripSnapshotEntity
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -51,6 +53,9 @@ internal class RoomBookingStore(
             language = state.language,
         )
     }
+
+    override fun observeRows(list: String): Flow<List<StoredBooking>> =
+        dao.observeSummaries(OWNER_ACCOUNT, list).map { rows -> rows.map { it.stored() } }
 
     override suspend fun saveListPages(
         list: String,

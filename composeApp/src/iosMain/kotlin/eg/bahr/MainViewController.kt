@@ -24,6 +24,7 @@ import eg.bahr.feature.booking.di.CheckoutConfig
 import eg.bahr.feature.booking.di.HoldReminder
 import eg.bahr.feature.booking.di.HoldReminders
 import eg.bahr.feature.map.di.TripMapNativeViews
+import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.feature.notifications.navigation.UnreadAlerts
 import eg.bahr.navigation.AppTab
 import eg.bahr.navigation.AppTabsState
@@ -259,12 +260,15 @@ fun onAppForeground() {
 
 /**
  * Swift entry point (M3-M6): one of our pushes arrived while the app is in front (`willPresent`). A new item is in the
- * inbox: the bell's count, and an open notifications page, are read again.
+ * inbox: the bell's count, and an open notifications page, are read again; and My trips' badge, as the push may be about a
+ * booking (MV-M15).
  */
 @Suppress("unused")
 fun onPushReceived() {
     if (!IosTabs.started) return
-    KoinPlatform.getKoin().getOrNull<UnreadAlerts>()?.onPushReceived()
+    val koin = KoinPlatform.getKoin()
+    koin.getOrNull<UnreadAlerts>()?.onPushReceived()
+    koin.getOrNull<UpcomingTrips>()?.refresh()
 }
 
 /** The push channel [startApp] made, and a token Swift handed over before it. One per process, like Koin. */

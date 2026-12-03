@@ -2,6 +2,8 @@ package eg.bahr.navigation
 
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.localization.generated.resources.Res
+import eg.bahr.core.localization.generated.resources.nav_item_unread
+import eg.bahr.core.localization.generated.resources.nav_item_upcoming
 import eg.bahr.core.localization.generated.resources.tab_home
 import eg.bahr.core.localization.generated.resources.tab_hosts
 import eg.bahr.core.localization.generated.resources.tab_map
@@ -55,10 +57,15 @@ internal val AppTab.icon: BahrIcons
         }
 
 /**
- * The unread count on [this] tab's item, for both bars. None since M3-M6a: the unread count moved with
- * Alerts to Home's bell. The bars keep their badge support (handoff §1) for a tab that may need one.
+ * The count on [this] tab's item, for both bars: My trips' booked trips still ahead (MV-M15, feature:mytrips'
+ * `UpcomingTrips`, [upcomingTrips]); none on the other tabs (the unread count moved with Alerts to Home's bell, M3-M6a).
+ * Null or 0 draws no badge.
  */
-internal val AppTab.badgeCount: Int? get() = null
+internal fun AppTab.badgeCount(upcomingTrips: Int?): Int? = if (this == AppTab.MyTrips) upcomingTrips else null
+
+/** How a screen reader says [this] tab's count with its name: "My trips, 2 upcoming" (MV-M15). */
+internal val AppTab.badgeSpoken: StringResource
+    get() = if (this == AppTab.MyTrips) Res.string.nav_item_upcoming else Res.string.nav_item_unread
 
 /** For tests and UI automation: the bar's item for [this] tab. */
 internal val AppTab.testTag: String get() = "tab_${name.lowercase()}"

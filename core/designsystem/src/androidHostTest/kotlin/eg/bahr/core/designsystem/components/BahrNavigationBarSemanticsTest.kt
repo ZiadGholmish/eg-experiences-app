@@ -11,6 +11,10 @@ import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.ProvideAppLanguage
+import eg.bahr.core.localization.generated.resources.Res
+import eg.bahr.core.localization.generated.resources.nav_item_unread
+import eg.bahr.core.localization.generated.resources.nav_item_upcoming
+import org.jetbrains.compose.resources.StringResource
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,7 +24,7 @@ import kotlin.test.assertEquals
 /**
  * The Alerts badge for screen readers (M3-M0b, handoff §1): the pill is hidden, and the item says the
  * count once inside its label, "Alerts, 3 unread", with 9+ read as "more than 9". A tab without a count
- * says its name only.
+ * says its name only. My trips says its count in its own words, "My trips, 2 upcoming" (MV-M15).
  */
 @RunWith(RobolectricTestRunner::class)
 class BahrNavigationBarSemanticsTest {
@@ -31,6 +35,8 @@ class BahrNavigationBarSemanticsTest {
         count: Int?,
         language: AppLanguage = AppLanguage.ENGLISH,
         onSelect: (Int) -> Unit = {},
+        label: String = ALERTS,
+        spoken: StringResource = Res.string.nav_item_unread,
     ) = compose.setContent {
         ProvideAppLanguage(language) {
             BahrTheme(locale = if (language == AppLanguage.ARABIC) BahrLocale.Arabic else BahrLocale.English) {
@@ -41,11 +47,12 @@ class BahrNavigationBarSemanticsTest {
                                 listOf(
                                     BahrNavigationBar.Item(HOME, BahrIcons.Home, selected = true, testTag = "home"),
                                     BahrNavigationBar.Item(
-                                        ALERTS,
+                                        label,
                                         BahrIcons.Notifications,
                                         selected = false,
                                         testTag = "alerts",
                                         badgeCount = count,
+                                        badgeSpoken = spoken,
                                     ),
                                 ),
                             onSelect = onSelect,
@@ -93,6 +100,21 @@ class BahrNavigationBarSemanticsTest {
     }
 
     @Test
+    fun `My trips says its trips ahead - MV-M15`() {
+        bar(count = 2, label = MY_TRIPS, spoken = Res.string.nav_item_upcoming)
+
+        compose.onNodeWithContentDescription("My trips, 2 upcoming").assertExists()
+        compose.onAllNodesWithText("2").assertCountEquals(0)
+    }
+
+    @Test
+    fun `My trips in Arabic - and more than nine - MV-M15`() {
+        bar(count = 10, label = MY_TRIPS_AR, spoken = Res.string.nav_item_upcoming, language = AppLanguage.ARABIC)
+
+        compose.onNodeWithContentDescription("$MY_TRIPS_AR، أكتر من 9 جاية").assertExists()
+    }
+
+    @Test
     fun `a tap on the badged item still selects it`() {
         var tapped: Int? = null
         bar(count = 3, onSelect = { tapped = it })
@@ -105,5 +127,7 @@ class BahrNavigationBarSemanticsTest {
     private companion object {
         const val HOME = "Home"
         const val ALERTS = "Alerts"
+        const val MY_TRIPS = "My trips"
+        const val MY_TRIPS_AR = "رحلاتي"
     }
 }

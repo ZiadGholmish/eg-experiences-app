@@ -45,6 +45,9 @@ fun AppTabs(
     tabs: AppTabsState,
     appVersion: String,
     modifier: Modifier = Modifier,
+    // My trips' badge (MV-M15): the booked trips still ahead, null or 0 for none. Read by the caller, so a test needs no
+    // Koin graph for it.
+    upcomingTrips: Int? = null,
     // The tab's content; a test passes stand-in NavHosts to check what the host keeps.
     content: @Composable (tab: AppTab) -> Unit = { tab -> AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion) },
     // What floats over every tab: "Complete your profile" (M3-M0b), after a sign-in without a name or
@@ -94,7 +97,8 @@ fun AppTabs(
                                         icon = tab.icon,
                                         selected = tab == state.selected,
                                         testTag = tab.testTag,
-                                        badgeCount = tab.badgeCount,
+                                        badgeCount = tab.badgeCount(upcomingTrips),
+                                        badgeSpoken = tab.badgeSpoken,
                                     )
                                 },
                             onSelect = { index -> tabs.onTabTapped(AppTab.entries[index]) },
