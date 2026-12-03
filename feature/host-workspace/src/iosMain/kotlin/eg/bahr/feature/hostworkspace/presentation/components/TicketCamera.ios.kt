@@ -188,6 +188,7 @@ internal actual fun TicketCamera(
     modifier: Modifier,
 ) {
     val codes by rememberUpdatedState(onCode)
+    val torchAvailable by rememberUpdatedState(onTorchAvailable)
     val capture = remember { QrCaptureSession { codes(it) } }
     DisposableEffect(capture) {
         capture.start()
@@ -197,7 +198,7 @@ internal actual fun TicketCamera(
         }
     }
     // In the background iOS interrupts the session itself and resumes it on return, so no lifecycle handling here.
-    LaunchedEffect(capture) { onTorchAvailable(capture.hasTorch) }
+    LaunchedEffect(capture) { torchAvailable(capture.hasTorch) }
     LaunchedEffect(capture, torchOn) { capture.torch(torchOn) }
     UIKitView(
         factory = { CameraPreviewView(capture.session) },

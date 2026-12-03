@@ -3,6 +3,7 @@ package eg.bahr.feature.booking.presentation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -130,6 +132,11 @@ internal fun HoldScreen(
     browser: CheckoutBrowser = rememberCheckoutBrowser(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    // The effects below outlive recompositions: they call the latest callbacks, not the ones they started with.
+    val ended by rememberUpdatedState(onEnded)
+    val paid by rememberUpdatedState(onPaid)
+    val signIn by rememberUpdatedState(onSignIn)
+    val alreadyHeldNoticeSeen by rememberUpdatedState(onAlreadyHeldNoticeSeen)
 
     // STARTED, not composition: also covers coming back from the background, and back from a trip a
     // link opened over this screen. Each start re-reads the deadline from the server.
@@ -138,7 +145,7 @@ internal fun HoldScreen(
         onStopOrDispose {
             viewModel.onStop()
             // The "already held" notice is for this return only.
-            onAlreadyHeldNoticeSeen()
+            alreadyHeldNoticeSeen()
         }
     }
 
@@ -147,7 +154,7 @@ internal fun HoldScreen(
     LaunchedEffect(state.phase, state.isEndReported) {
         if (!state.phase.isEnded || state.isEndReported) return@LaunchedEffect
         viewModel.onEndReported()
-        if (state.phase == HoldPhase.Paid) onPaid(state.ref) else onEnded(state.phase == HoldPhase.Expired)
+        if (state.phase == HoldPhase.Paid) paid(state.ref) else ended(state.phase == HoldPhase.Expired)
     }
 
     // The hosted checkout (M3-M1). Cleared only once the browser hands back (onCheckoutClosed), so the key does not
@@ -162,7 +169,7 @@ internal fun HoldScreen(
     LaunchedEffect(state.signInRequested) {
         if (!state.signInRequested) return@LaunchedEffect
         viewModel.onSignInShown()
-        onSignIn()
+        signIn()
     }
 
     // System back and the iOS back gesture ask first too, like the top bar's arrow.
@@ -651,7 +658,7 @@ private fun changeMethodProps(
     )
 
 @Composable
-private fun ChangeMethodBody(state: HoldUiState) {
+private fun ColumnScope.ChangeMethodBody(state: HoldUiState) {
     Text(
         // The last attempt: no other method follows, the seats must be released and held again, and a late completion
         // counts only while they are held (abandonPayment gives up the grace at the cap).
@@ -756,7 +763,7 @@ private fun leavePayingProps(
     )
 
 @Composable
-private fun LeaveBody(state: HoldUiState) {
+private fun ColumnScope.LeaveBody(state: HoldUiState) {
     Text(
         stringResource(if (state.payment.isUnderWay) Res.string.booking_leave_paying_body else Res.string.booking_leave_body),
         style = MaterialTheme.typography.bodyLarge,

@@ -128,7 +128,7 @@ import org.koin.compose.koinInject
  * Home, and this NavHost opens them once splash has handed over to Home.
  */
 @Composable
-fun AppNavHost(
+internal fun AppNavHost(
     tab: AppTab,
     tabs: AppTabsState,
     appVersion: String,

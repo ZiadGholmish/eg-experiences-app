@@ -1,0 +1,58 @@
+#!/bin/sh
+# Bahr mobile-app pre-commit hook (M3-M17). Enabled once per clone with `./gradlew installGitHooks`
+# (git config core.hooksPath .githooks). Runs Spotless (ktlint) and detekt on the modules whose Kotlin is staged,
+# so it stays fast; Android Lint is slower and runs in `./gradlew check` and CI instead.
+#
+# It checks the working tree of those modules, not only the staged lines: stage the whole file, or the check may
+# pass or fail on edits you are not committing. `git commit --no-verify` skips it; `./gradlew check` runs the same
+# checks (and the CI job, once M7 adds it).
+set -eu
+
+# core.quotePath=false: a path with non-ASCII letters comes out as is, not quoted and escaped.
+staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+tasks=""
+everything=false
+# One staged path per line, taken as is: split on newlines only and with globbing off, so a path with a space (or a
+# `*`) is one path. Not `git diff … | while read`: in sh that loop runs in a subshell and its `tasks` would be lost.
+set -f
+IFS='
+'
+for path in $staged; do
+    case "$path" in
+        # The shared detekt config, the version catalog or the build logic: every module's result can change.
+        config/detekt/* | gradle/libs.versions.toml | build-logic/*) everything=true ;;
+        core/*/*.kt | core/*/*.kts | core/*/detekt-baseline.xml | feature/*/*.kt | feature/*/*.kts | feature/*/detekt-baseline.xml)
+            module=$(printf '%s' "$path" | cut -d/ -f1-2 | tr '/' ':')
+            tasks="$tasks :$module:spotlessCheck :$module:detekt"
+            ;;
+        composeApp/*.kt | composeApp/*.kts | composeApp/detekt-baseline.xml | androidApp/*.kt | androidApp/*.kts | architecture-tests/*.kt | architecture-tests/*.kts)
+            module=$(printf '%s' "$path" | cut -d/ -f1)
+            tasks="$tasks :$module:spotlessCheck :$module:detekt"
+            ;;
+        # The root build scripts: the root project formats them (and build-logic's sources).
+        *.kts) tasks="$tasks :spotlessCheck" ;;
+    esac
+done
+# Back to the usual splitting and globbing for the task list below.
+unset IFS
+set +f
+
+if [ "$everything" = true ]; then
+    tasks="spotlessCheck detekt"
+fi
+[ -z "$tasks" ] && exit 0
+
+# One Gradle call, each task once.
+tasks=$(printf '%s\n' $tasks | sort -u | tr '\n' ' ')
+echo "pre-commit: ./gradlew $tasks"
+# --continue: a commit with both a detekt finding and a formatting one shows both at once.
+if ! ./gradlew --quiet --continue $tasks; then
+    echo
+    echo "pre-commit: the commit was stopped by the checks above."
+    echo "  Formatting (spotlessCheck): fix it with ./gradlew spotlessApply"
+    echo "  detekt: each finding is listed above; the reports are in <module>/build/reports/detekt/"
+    echo "  Skip once with git commit --no-verify (./gradlew check runs the same checks)."
+    exit 1
+fi

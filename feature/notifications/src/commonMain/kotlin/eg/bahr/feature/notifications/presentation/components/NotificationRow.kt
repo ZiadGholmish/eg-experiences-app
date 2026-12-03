@@ -179,7 +179,7 @@ internal fun NotificationRow(
 @Composable
 private fun DeleteSwipe(
     onAskDelete: () -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     content: @Composable (Modifier) -> Unit,
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -241,7 +241,7 @@ private fun DeleteSwipe(
 private fun RowContent(
     item: InboxEntry.Item,
     time: String,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     val tint = item.kind.tint()
@@ -307,7 +307,7 @@ private fun RowContent(
 @Composable
 private fun DeleteMark(
     armed: Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     Box(

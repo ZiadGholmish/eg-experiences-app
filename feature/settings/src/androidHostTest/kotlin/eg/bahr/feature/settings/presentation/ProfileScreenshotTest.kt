@@ -373,7 +373,7 @@ class ProfileScreenshotTest {
 
     /** What feature:auth draws in the slot (on iOS: Apple, then Google), from the design system's buttons. */
     @Composable
-    private fun StandInSignInButtons(modifier: Modifier) {
+    private fun StandInSignInButtons(modifier: Modifier = Modifier) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(BahrSpacing.md)) {
             BahrSignInButton(
                 props = BahrSignInButton.Props(BahrSignInButton.Provider.Apple, stringResource(Res.string.auth_continue_apple)),

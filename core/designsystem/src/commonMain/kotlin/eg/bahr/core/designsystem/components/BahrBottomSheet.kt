@@ -130,7 +130,7 @@ fun BahrBottomSheet(
         modifier = modifier,
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
-            BahrBottomSheetContent(props, header, content)
+            BahrBottomSheetContent(props, header = header, content = content)
         }
     }
 }
@@ -142,6 +142,7 @@ fun BahrBottomSheet(
 @Composable
 fun BahrBottomSheetContent(
     props: BahrBottomSheet.Props,
+    modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
@@ -155,7 +156,7 @@ fun BahrBottomSheetContent(
     }
     Column(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .onFocusChanged { contentFocused.value = it.hasFocus }
                 .verticalScroll(rememberScrollState())
@@ -230,7 +231,7 @@ private fun SheetAction(action: BahrBottomSheet.Action) {
 @Composable
 private fun SheetCancel(
     action: BahrBottomSheet.Action,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     BahrSecondaryButton(
         modifier = modifier,

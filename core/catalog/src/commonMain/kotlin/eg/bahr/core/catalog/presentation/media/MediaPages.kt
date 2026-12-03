@@ -101,7 +101,9 @@ internal fun ZoomablePhoto(
     item: ViewerMedia.Photo,
     state: MediaViewerState,
     current: Boolean,
-    flight: Modifier = Modifier,
+    modifier: Modifier = Modifier,
+    // The shared-element flight (MediaViewer): on the photo itself, inside the page's gesture box.
+    flightModifier: Modifier = Modifier,
 ) {
     var viewport by remember { mutableStateOf(Size.Zero) }
     // A retry is a fresh request; the attempt is part of its identity.
@@ -127,7 +129,7 @@ internal fun ZoomablePhoto(
     val alt = item.alt
     Box(
         modifier =
-            Modifier
+            modifier
                 .fillMaxSize()
                 .onSizeChanged { viewport = it.toSize() }
                 // One finger pans only while zoomed; otherwise it is the pager's (sideways) or the dismiss drag's (down).
@@ -153,7 +155,7 @@ internal fun ZoomablePhoto(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .then(flight)
+                    .then(flightModifier)
                     // Read in the draw phase: a pinch redraws the photo without recomposing the page.
                     .graphicsLayer {
                         if (current) {
@@ -202,15 +204,17 @@ internal fun VideoPage(
     item: ViewerMedia.Video,
     current: Boolean,
     shown: Boolean,
-    flight: Modifier = Modifier,
+    modifier: Modifier = Modifier,
+    // The shared-element flight (MediaViewer): on the poster, which is what flies.
+    flightModifier: Modifier = Modifier,
 ) {
     var started by rememberSaveable(item.url) { mutableStateOf(false) }
     LaunchedEffect(current, shown) { if (!current || !shown) started = false }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (started && current && shown) {
             VideoPlayback(item)
         } else {
-            VideoPoster(item, flight)
+            VideoPoster(item, flightModifier)
             PlayButton(item) { started = true }
         }
     }

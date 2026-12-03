@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongParameterList:InstallRegistrar.kt$InstallRegistrar$( private val clientProvider: () -&gt; HttpClient, private val deviceIds: DeviceIdSource, private val renewal: DeviceIdRenewal, secrets: InstallSecretStore?, private val push: PushChannel, private val session: AuthSession, private val language: LanguageTagProvider, private val platform: String = devicePlatform, private val coalesce: Duration = COALESCE, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

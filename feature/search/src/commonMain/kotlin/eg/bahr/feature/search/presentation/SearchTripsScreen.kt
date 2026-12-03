@@ -400,32 +400,39 @@ private fun LazyListScope.recentSearches(
     // One item, so the rows sit at touch height under each other rather than a card gap apart.
     item(key = KEY_RECENTS, contentType = KEY_RECENTS) {
         Column {
-            recents.forEach { recent ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = BahrSpacing.minTouch)
-                            .clickable(role = Role.Button) { onRecent(recent) }
-                            .padding(horizontal = BahrSpacing.gutter, vertical = BahrSpacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
-                ) {
-                    Icon(
-                        BahrIcons.History.outlined(),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(BahrSize.iconMedium),
-                    )
-                    Text(
-                        text = recent,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            recents.forEach { recent -> RecentSearchRow(recent, onClick = { onRecent(recent) }) }
         }
+    }
+}
+
+/** One recent search, at touch height: tapping it runs it again. */
+@Composable
+private fun RecentSearchRow(
+    recent: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = BahrSpacing.minTouch)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = BahrSpacing.gutter, vertical = BahrSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
+    ) {
+        Icon(
+            BahrIcons.History.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(BahrSize.iconMedium),
+        )
+        Text(
+            text = recent,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

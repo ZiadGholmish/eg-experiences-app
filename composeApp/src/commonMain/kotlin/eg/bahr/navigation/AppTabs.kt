@@ -48,11 +48,11 @@ fun AppTabs(
     // My trips' badge (MV-M15): the booked trips still ahead, null or 0 for none. Read by the caller, so a test needs no
     // Koin graph for it.
     upcomingTrips: Int? = null,
-    // The tab's content; a test passes stand-in NavHosts to check what the host keeps.
-    content: @Composable (tab: AppTab) -> Unit = { tab -> AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion) },
     // What floats over every tab: "Complete your profile" (M3-M0b), after a sign-in without a name or
     // phone. A test leaves it out (it needs the Koin graph).
     overlay: @Composable () -> Unit = { CompleteProfileSheetSlot() },
+    // The tab's content; a test passes stand-in NavHosts to check what the host keeps.
+    content: @Composable (tab: AppTab) -> Unit = { tab -> AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion) },
 ) {
     val state by tabs.state.collectAsStateWithLifecycle()
     val holder = rememberSaveableStateHolder()

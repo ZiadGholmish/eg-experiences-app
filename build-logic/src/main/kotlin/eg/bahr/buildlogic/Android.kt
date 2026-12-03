@@ -2,6 +2,7 @@ package eg.bahr.buildlogic
 
 import com.android.build.api.dsl.ApplicationExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
+import com.android.build.api.dsl.Lint
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -31,6 +32,7 @@ internal fun Project.configureKmpAndroidLibrary(android: KotlinMultiplatformAndr
         // conventions that need them (bahr.kmp.screenshots, bahr.kmp.app) are applied after this one. Robolectric
         // needs them: compose-resources ships fonts, strings and drawables as Android assets.
         withHostTest { isIncludeAndroidResources = true }
+        lint { configureBahrLint(this, checkDependencies = false) }
     }
     dependencies.add("coreLibraryDesugaring", libs.library("desugar-jdk-libs"))
 }
@@ -48,8 +50,31 @@ internal fun Project.configureAndroidApplication(android: ApplicationExtension) 
             targetCompatibility = JavaVersion.VERSION_11
             isCoreLibraryDesugaringEnabled = true
         }
+        // The app's lint reads every module it depends on too (checkDependencies): unused resources and the like are
+        // only seen across modules. The libraries' own `lint` tasks still run per module.
+        lint { configureBahrLint(this, checkDependencies = true) }
     }
     dependencies.add("coreLibraryDesugaring", libs.library("desugar-jdk-libs"))
+}
+
+/**
+ * Android Lint (M3-M17), the same everywhere: warnings fail the build like errors, the checks turned off on purpose are
+ * in the root `lint.xml` (each with its reason), and a module's `lint-baseline.xml` is read only when it exists (AGP
+ * would otherwise write one and fail the run).
+ */
+private fun Project.configureBahrLint(
+    lint: Lint,
+    checkDependencies: Boolean,
+) {
+    lint.apply {
+        abortOnError = true
+        warningsAsErrors = true
+        this.checkDependencies = checkDependencies
+        lintConfig = rootProject.file("lint.xml")
+        xmlReport = true
+        htmlReport = true
+        file("lint-baseline.xml").takeIf { it.exists() }?.let { baseline = it }
+    }
 }
 
 /**

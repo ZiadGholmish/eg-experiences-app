@@ -98,6 +98,7 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun MediaViewerHost(
+    modifier: Modifier = Modifier,
     onOpenChange: (Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
@@ -106,7 +107,7 @@ fun MediaViewerHost(
         val session = controller.session
         // Sideways only while the viewer is open; the close puts the app back to portrait at once, under the fade (M6-M5).
         ViewerRotation(allowed = session != null && controller.shown)
-        Box(Modifier.fillMaxSize()) {
+        Box(modifier.fillMaxSize()) {
             // While the viewer is open the page under it is not there for a screen reader: focus stays in the viewer.
             Box(Modifier.fillMaxSize().then(if (session != null) Modifier.clearAndSetSemantics {} else Modifier)) { content() }
             if (session != null) ViewerOverlay(controller, session, onOpenChange)
@@ -220,8 +221,8 @@ internal fun MediaViewer(
             // Only the item in flight is a shared element; every other page is drawn as it is.
             val flight = if (item.key == flightKey) Modifier.bahrSharedElement(mediaSharedKey(item), visible = shown) else Modifier
             when (item) {
-                is ViewerMedia.Photo -> ZoomablePhoto(item, state, current = current, flight = flight)
-                is ViewerMedia.Video -> VideoPage(item, current = current, shown = shown, flight = flight)
+                is ViewerMedia.Photo -> ZoomablePhoto(item, state, current = current, flightModifier = flight)
+                is ViewerMedia.Video -> VideoPage(item, current = current, shown = shown, flightModifier = flight)
             }
         }
         ViewerTopBar(state, onClose)

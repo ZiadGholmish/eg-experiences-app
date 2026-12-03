@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -83,6 +84,11 @@ import org.koin.core.parameter.parametersOf
  * The page is edge-to-edge: the hero runs under the status bar and carries its own inset for the
  * back button; the sticky bar takes the navigation-bar inset.
  */
+@Suppress(
+    // MultipleEmitters counts the push pre-prompt next to the page, but the prompt is a bottom sheet in its own window: the
+    // page is still the screen's one layout.
+    "MultipleEmitters",
+)
 @Composable
 internal fun TripDetailScreen(
     slug: String,
@@ -197,10 +203,12 @@ private fun TripPage(
     // away again. The dates may land seconds after the page opened: once the reader has scrolled, the page is theirs and
     // is not moved under them.
     val reveal = state.revealDates && trip != null
+    // Called after the scroll, which suspends: the latest callback, not the one the effect started with.
+    val datesRevealed by rememberUpdatedState(onDatesRevealed)
     LaunchedEffect(reveal) {
         if (reveal) {
             if (!touched.value) listState.scrollTo(sections, TripSection.Availability)
-            onDatesRevealed()
+            datesRevealed()
         }
     }
 

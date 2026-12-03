@@ -87,7 +87,7 @@ class NotificationsBackTest {
         show(
             NotificationsActions(
                 onBack = {},
-                onSetRead = { it, read -> calls += "read ${it.id} $read" },
+                onSetRead = { entry, read -> calls += "read ${entry.id} $read" },
                 onAskDelete = { calls += "ask delete ${it.id}" },
             ),
         )

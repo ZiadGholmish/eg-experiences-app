@@ -218,7 +218,7 @@ private inline fun <reified T : Any> NavController.hasEntry(): Boolean =
     try {
         getBackStackEntry<T>()
         true
-    } catch (absent: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         // getBackStackEntry answers "not on the stack" only by throwing.
         false
     }

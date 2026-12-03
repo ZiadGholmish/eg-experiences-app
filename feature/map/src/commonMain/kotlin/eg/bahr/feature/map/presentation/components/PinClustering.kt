@@ -71,17 +71,14 @@ internal fun groupPins(
         grouped[seed] = true
         if (seed in alone) {
             groups += single(points, seed)
-            continue
+        } else {
+            val near =
+                order
+                    .filter { other -> !grouped[other] && other !in alone }
+                    .filter { other -> abs(xs[other] - xs[seed]) < boxWidth && abs(ys[other] - ys[seed]) < boxHeight }
+            near.forEach { grouped[it] = true }
+            groups += group(points, (near + seed).sorted(), xs, ys, world)
         }
-        val members = mutableListOf(seed)
-        for (other in order) {
-            if (grouped[other] || other in alone) continue
-            if (abs(xs[other] - xs[seed]) < boxWidth && abs(ys[other] - ys[seed]) < boxHeight) {
-                grouped[other] = true
-                members += other
-            }
-        }
-        groups += group(points, members.sorted(), xs, ys, world)
     }
     return groups
 }

@@ -300,7 +300,7 @@ internal fun TripFactsSkeleton(modifier: Modifier = Modifier) {
 @Composable
 private fun FactsGrid(
     facts: List<Fact?>,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.testTag(TRIP_FACTS_TAG), verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
         facts.chunked(2).forEach { row ->

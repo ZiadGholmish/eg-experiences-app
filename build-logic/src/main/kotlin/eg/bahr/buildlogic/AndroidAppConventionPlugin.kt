@@ -24,6 +24,10 @@ class AndroidAppConventionPlugin : Plugin<Project> {
                 configureAndroidApplication(this)
                 buildFeatures.buildConfig = true
                 packaging.resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+                // The app switches its language itself (Arabic on an English phone and back): an app bundle split by
+                // language would install only the phone's languages, and the other one's Android resources would be
+                // missing after a switch (Android Lint's AppBundleLocaleChanges, M3-M17). No effect on an APK.
+                bundle.language.enableSplit = false
                 buildTypes.getByName("release") {
                     isMinifyEnabled = false
                     // Debug keystore so a release build is installable before there is a
@@ -39,6 +43,7 @@ class AndroidAppConventionPlugin : Plugin<Project> {
             }
 
             configureSpotless()
+            configureDetekt()
             registerStringResourceCheck()
         }
 }

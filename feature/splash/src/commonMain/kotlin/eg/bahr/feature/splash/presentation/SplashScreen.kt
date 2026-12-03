@@ -8,6 +8,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import eg.bahr.core.localization.generated.resources.Res
@@ -25,9 +27,10 @@ internal fun SplashScreen(
     onReady: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val ready by rememberUpdatedState(onReady)
     LaunchedEffect(Unit) {
-        delay(MinimumVisibleMillis)
-        onReady()
+        delay(MINIMUM_VISIBLE_MILLIS)
+        ready()
     }
 
     Column(
@@ -44,4 +47,4 @@ internal fun SplashScreen(
 }
 
 /** Short enough not to be felt, long enough to avoid a one-frame flash. */
-private const val MinimumVisibleMillis = 450L
+private const val MINIMUM_VISIBLE_MILLIS = 450L

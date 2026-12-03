@@ -78,26 +78,34 @@ private fun darkModules(
     cell: Float,
 ): Path =
     Path().apply {
-        for (y in 0 until matrix.height) {
-            var x = 0
-            while (x < matrix.width) {
-                if (!matrix[x, y]) {
-                    x++
-                    continue
-                }
-                val start = x
-                while (x < matrix.width && matrix[x, y]) x++
-                addRect(
-                    Rect(
-                        left = origin.x + start * cell,
-                        top = origin.y + y * cell,
-                        right = origin.x + x * cell,
-                        bottom = origin.y + (y + 1) * cell,
-                    ),
-                )
-            }
-        }
+        for (y in 0 until matrix.height) addDarkRuns(matrix, y, origin, cell)
     }
+
+/** Row [y]'s runs of dark modules, one rectangle each. */
+private fun Path.addDarkRuns(
+    matrix: Matrix2D,
+    y: Int,
+    origin: Offset,
+    cell: Float,
+) {
+    var x = 0
+    while (x < matrix.width) {
+        if (!matrix[x, y]) {
+            x++
+            continue
+        }
+        val start = x
+        while (x < matrix.width && matrix[x, y]) x++
+        addRect(
+            Rect(
+                left = origin.x + start * cell,
+                top = origin.y + y * cell,
+                right = origin.x + x * cell,
+                bottom = origin.y + (y + 1) * cell,
+            ),
+        )
+    }
+}
 
 /** The light margin a reader needs round a QR code (ISO/IEC 18004: four modules). */
 private const val QUIET_ZONE_MODULES = 4

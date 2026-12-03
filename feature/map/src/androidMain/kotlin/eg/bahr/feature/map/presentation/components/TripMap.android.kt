@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.graphics.scale
 import co.touchlab.kermit.Logger
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.GoogleMapOptions
@@ -240,7 +241,7 @@ private fun Bitmap.scaled(scale: Float): Bitmap {
     if (scale == 1f) return this
     val w = (width * scale).roundToInt().coerceAtLeast(1)
     val h = (height * scale).roundToInt().coerceAtLeast(1)
-    return Bitmap.createScaledBitmap(this, w, h, true)
+    return scale(w, h, filter = true)
 }
 
 /** Padding in whole pixels, physical sides (the map has no reading direction). */

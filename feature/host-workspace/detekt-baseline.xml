@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ContentSlotReused:HostModeScreen.kt$earnings</ID>
+    <ID>CyclomaticComplexMethod:HostEarningsPane.kt$@Composable private fun LineCard( line: HostStatementLineDto, arabic: Boolean, )</ID>
+    <ID>CyclomaticComplexMethod:ManifestParts.kt$@Composable internal fun SeatBar( booked: Int, held: Int, capacity: Int, description: String?, modifier: Modifier = Modifier, compact: Boolean = false, muted: Boolean = false, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

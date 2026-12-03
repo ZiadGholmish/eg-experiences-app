@@ -256,11 +256,17 @@ internal fun mercatorX(lng: Double): Double = (lng + HALF_TURN) / FULL_TURN
 /** A latitude as a share of the world's height, 0 at the top (Web Mercator). */
 internal fun mercatorY(lat: Double): Double {
     val radians = lat * PI / HALF_TURN
-    return .5 - ln(tan(PI / 4 + radians / 2)) / (2 * PI)
+    return EQUATOR_Y - ln(tan(QUARTER_PI + radians / 2)) / (2 * PI)
 }
 
 /** The latitude at a share of the world's height: the inverse of [mercatorY]. */
-internal fun latitudeAt(y: Double): Double = (2 * atan(exp((.5 - y) * 2 * PI)) - PI / 2) * HALF_TURN / PI
+internal fun latitudeAt(y: Double): Double = (2 * atan(exp((EQUATOR_Y - y) * 2 * PI)) - PI / 2) * HALF_TURN / PI
+
+/** Web Mercator puts the equator halfway down the world. */
+private const val EQUATOR_Y = .5
+
+/** The π/4 of Mercator's `ln(tan(π/4 + φ/2))`. */
+private const val QUARTER_PI = PI / 4
 
 /** Google's world at zoom 0: one 256 dp (Android) or 256 pt (iOS) tile. */
 internal const val WORLD_SIZE_AT_ZOOM_0 = 256.0

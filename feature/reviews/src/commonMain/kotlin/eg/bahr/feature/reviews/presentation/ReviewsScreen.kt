@@ -125,7 +125,15 @@ internal fun ReviewsScreen(
                     modifier = Modifier.testTag(REVIEWS_NOT_AVAILABLE_TAG),
                 )
             } else {
-                ReviewsList(state, reviews, viewModel, onTravellerClick)
+                ReviewsList(
+                    state,
+                    reviews,
+                    onSelectTrip = viewModel::selectTrip,
+                    onSelectSort = viewModel::selectSort,
+                    onSelectStars = viewModel::selectStars,
+                    onRetry = viewModel::retry,
+                    onTravellerClick = onTravellerClick,
+                )
             }
         }
     }
@@ -135,7 +143,10 @@ internal fun ReviewsScreen(
 private fun ReviewsList(
     state: ReviewsUiState,
     reviews: LazyPagingItems<ReviewDto>,
-    viewModel: ReviewsViewModel,
+    onSelectTrip: (slug: String?) -> Unit,
+    onSelectSort: (ReviewSort) -> Unit,
+    onSelectStars: (Int) -> Unit,
+    onRetry: () -> Unit,
     onTravellerClick: ((publicId: String?) -> Unit)?,
 ) {
     val listState = rememberLazyListState()
@@ -161,11 +172,11 @@ private fun ReviewsList(
         if (rating != null) {
             item(key = KEY_RATING, contentType = KEY_RATING) { RatingHeader(rating, padded) }
             if (state.tripFilter.isNotEmpty()) {
-                item(key = KEY_TRIP_FILTER, contentType = KEY_TRIP_FILTER) { TripFilter(state, viewModel::selectTrip) }
+                item(key = KEY_TRIP_FILTER, contentType = KEY_TRIP_FILTER) { TripFilter(state, onSelectTrip) }
             }
             item(key = KEY_CHIPS, contentType = KEY_CHIPS) {
                 RefreshBarBelow(visible = refreshing, gap = LIST_GAP) {
-                    ReviewChips(state, rating, viewModel::selectSort, viewModel::selectStars)
+                    ReviewChips(state, rating, onSelectSort, onSelectStars)
                 }
             }
         }
@@ -174,7 +185,7 @@ private fun ReviewsList(
             status = status,
             motion = motion,
             emptyMessage = if (state.isFiltered) Res.string.reviews_filter_empty else Res.string.host_no_reviews,
-            onRetry = viewModel::retry,
+            onRetry = onRetry,
             onAppendRetry = appendRetry,
             onTravellerClick = onTravellerClick,
         )

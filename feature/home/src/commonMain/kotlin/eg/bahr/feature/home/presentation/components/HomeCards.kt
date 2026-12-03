@@ -92,14 +92,23 @@ internal fun HomeCard(
 
         is HomeCards.Hosts -> {
             val host = cards.items[index]
-            HostCard(host, compact, modifier) { context.onAction(HomeAction.OpenHost(host.slug, host.name, host.avatar?.url)) }
+            HostCard(
+                host,
+                compact,
+                onClick = { context.onAction(HomeAction.OpenHost(host.slug, host.name, host.avatar?.url)) },
+                modifier = modifier,
+            )
         }
 
         is HomeCards.Departures -> {
             val departure = cards.items[index]
-            DepartureCard(departure, context.perPersonLabel, compact, modifier) {
-                context.onAction(HomeAction.OpenTrip(departure.trip.slug, departure.date.toString()))
-            }
+            DepartureCard(
+                departure,
+                context.perPersonLabel,
+                compact,
+                onClick = { context.onAction(HomeAction.OpenTrip(departure.trip.slug, departure.date.toString())) },
+                modifier = modifier,
+            )
         }
 
         is HomeCards.Reviews -> {
@@ -107,9 +116,10 @@ internal fun HomeCard(
             HomeReviewCard(
                 review = review,
                 compact = compact,
-                modifier = modifier,
                 onAuthorClick = { publicId -> context.onAction(HomeAction.OpenTraveller(publicId)) },
-            ) { context.onAction(HomeAction.OpenTrip(review.trip.slug)) }
+                onClick = { context.onAction(HomeAction.OpenTrip(review.trip.slug)) },
+                modifier = modifier,
+            )
         }
     }
 }
@@ -122,8 +132,8 @@ internal fun HomeCard(
 private fun HostCard(
     host: HomeHostDto,
     compact: Boolean,
-    modifier: Modifier,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tripsRun = host.tripsRun.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.trip_host_trips_run, it, it) }
     BahrCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
@@ -224,8 +234,8 @@ private fun DepartureCard(
     departure: HomeDepartureDto,
     perPersonLabel: String,
     compact: Boolean,
-    modifier: Modifier,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     BahrCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         // The size is reserved before anything loads, so the text under it never moves.
@@ -345,9 +355,9 @@ private fun BusIcon() {
 private fun HomeReviewCard(
     review: HomeReviewDto,
     compact: Boolean,
-    modifier: Modifier,
     onAuthorClick: (publicId: String?) -> Unit,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     BahrCard(modifier = modifier.fillMaxWidth(), onClick = onClick) {
         Column(modifier = Modifier.padding(BahrSpacing.lg), verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {

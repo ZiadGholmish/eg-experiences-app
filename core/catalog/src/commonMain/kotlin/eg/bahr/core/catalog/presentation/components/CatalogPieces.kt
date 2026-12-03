@@ -104,8 +104,11 @@ fun knownSymbolIcon(name: String?): BahrIcons? =
  * page's hero (feature:trip-details) and Home's banners (feature:home).
  */
 @Composable
-fun Photo(image: ImageDto) {
-    Box(Modifier.fillMaxSize()) {
+fun Photo(
+    image: ImageDto,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxSize()) {
         image.lqip?.let {
             AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }

@@ -35,6 +35,7 @@ class KmpAppConventionPlugin : Plugin<Project> {
             configureRobolectricHostTests()
 
             configureSpotless()
+            configureDetekt()
             registerStringResourceCheck()
         }
 }

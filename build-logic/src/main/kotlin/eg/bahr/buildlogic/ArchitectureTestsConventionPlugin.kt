@@ -33,6 +33,7 @@ class ArchitectureTestsConventionPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.jvm")
             configureSpotless()
+            configureDetekt()
 
             dependencies {
                 "testImplementation"(libs.library("konsist"))

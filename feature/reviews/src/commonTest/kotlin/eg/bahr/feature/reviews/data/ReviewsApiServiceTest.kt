@@ -149,7 +149,15 @@ class ReviewsApiServiceTest {
 
         /** The local API's answer (M4-B8 seed) to `GET /reviews?trip=burullus-dawn&size=3`, in English. */
         const val TRIP_PAGE =
-            """{"success":true,"data":{"items":[{"author":"Tarek N.","dateISO":"2026-10-03","body":"The boat and the birds were wonderful, but the bus was half an hour late in the morning.","partyLabel":"With my wife","tone":"primary","rating":4},{"author":"Heba R.","dateISO":"2026-09-28","tone":"success","rating":5},{"author":"Nada H.","dateISO":"2026-09-21","body":"At 09:00 the lake is completely flat and silent, and Ashraf cuts the motor so you hear the birds.","partyLabel":"Went with 3 friends","tone":"quaternary","rating":5}],"page":0,"size":3,"totalItems":5,"totalPages":2,"rating":{"average":4.8,"count":5,"distribution":[{"stars":5,"count":4},{"stars":4,"count":1},{"stars":3,"count":0},{"stars":2,"count":0},{"stars":1,"count":0}]}}}"""
+            """{"success":true,"data":{"items":[{"author":"Tarek N.","dateISO":"2026-10-03",""" +
+                """"body":"The boat and the birds were wonderful, but the bus was half an hour late in the morning.",""" +
+                """"partyLabel":"With my wife","tone":"primary","rating":4},{"author":"Heba R.","dateISO":"2026-09-28",""" +
+                """"tone":"success","rating":5},{"author":"Nada H.","dateISO":"2026-09-21",""" +
+                """"body":"At 09:00 the lake is completely flat and silent,""" +
+                """ and Ashraf cuts the motor so you hear the birds.","partyLabel":"Went with 3 friends",""" +
+                """"tone":"quaternary","rating":5}],"page":0,"size":3,"totalItems":5,"totalPages":2,""" +
+                """"rating":{"average":4.8,"count":5,"distribution":[{"stars":5,"count":4},{"stars":4,"count":1},""" +
+                """{"stars":3,"count":0},{"stars":2,"count":0},{"stars":1,"count":0}]}}}"""
 
         const val NOT_FOUND = """{"success":false,"error":{"code":"NOT_FOUND","message":"Trip nope not found"}}"""
     }

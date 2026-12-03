@@ -303,7 +303,8 @@ class HostWorkspaceApiServiceTest {
                 """"bookings":[{"id":"b1","ref":"BAHR-7K2M9QXA","name":"Mona Adel","phone":"+201001234567","partySize":2,"paid":true,""" +
                 """"source":"APP","bookedAt":"2026-11-10T18:42:07+02:00"},{"id":"b2","ref":"BAHR-3H8N2RTB","name":"—","phone":null,""" +
                 """"partySize":1,"paid":false,"source":"MANUAL","bookedAt":"2026-11-09T10:00:00+02:00"}],""" +
-                """"broadcast":{"lastSentAt":"2026-11-20T18:00:00+02:00","recipients":9,"nextAllowedAt":"2026-11-20T18:30:00+02:00"}},"error":null}"""
+                """"broadcast":{"lastSentAt":"2026-11-20T18:00:00+02:00","recipients":9,""" +
+                """"nextAllowedAt":"2026-11-20T18:30:00+02:00"}},"error":null}"""
 
         // openapi `HostEarningsFigures` / `HostBalanceNow` / `HostCommissionTerms` examples, in a `HostStatement`.
         const val FIGURES =

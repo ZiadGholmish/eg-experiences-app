@@ -186,6 +186,7 @@ class CancelBookingApiTest {
             """.trimIndent()
 
         const val REFUSED =
-            """{"success":false,"data":null,"error":{"code":"CONFLICT","reason":"BOOKING_NOT_CANCELLABLE","message":"This booking can't be cancelled."}}"""
+            """{"success":false,"data":null,"error":{"code":"CONFLICT","reason":"BOOKING_NOT_CANCELLABLE",""" +
+                """"message":"This booking can't be cancelled."}}"""
     }
 }

@@ -259,7 +259,8 @@ class TicketCodeTest {
 
         /** openapi `ApiError` with the contract's reason for a booking without a code. */
         const val NOT_AVAILABLE =
-            """{"success":false,"data":null,"error":{"code":"CONFLICT","reason":"TICKET_NOT_AVAILABLE","message":"This booking has no boarding code."}}"""
+            """{"success":false,"data":null,"error":{"code":"CONFLICT","reason":"TICKET_NOT_AVAILABLE",""" +
+                """"message":"This booking has no boarding code."}}"""
 
         const val NOT_FOUND = """{"success":false,"data":null,"error":{"code":"NOT_FOUND","message":"Booking not found"}}"""
     }

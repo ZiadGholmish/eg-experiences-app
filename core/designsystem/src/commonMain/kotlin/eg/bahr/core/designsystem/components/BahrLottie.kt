@@ -139,7 +139,7 @@ fun BahrLottie(
  */
 @Composable
 internal fun BahrLottie(
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     props: BahrLottie.Props,
     fixedProgress: Float?,
     fallback: (@Composable () -> Unit)? = null,

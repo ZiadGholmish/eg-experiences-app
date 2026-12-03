@@ -187,8 +187,8 @@ class TripListScreenshotTest {
     }
 
     @Composable
-    private fun HeaderStandIn(gap: Modifier) {
-        BahrCard(modifier = gap.fillMaxWidth()) {
+    private fun HeaderStandIn(modifier: Modifier = Modifier) {
+        BahrCard(modifier = modifier.fillMaxWidth()) {
             Text("Header slot", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(BahrSpacing.lg))
         }
     }

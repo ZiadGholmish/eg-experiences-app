@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:BookingFormParts.kt$@Composable private fun DateRow( departure: BookingDepartureDto, selected: Boolean, onSelect: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:HoldScreen.kt$@Composable internal fun HoldScreen( hold: HoldRoute, onEnded: (holdExpired: Boolean) -&gt; Unit, modifier: Modifier = Modifier, onPaid: (ref: String) -&gt; Unit = {}, onSignIn: () -&gt; Unit = {}, alreadyHeldNotice: Boolean = false, onAlreadyHeldNoticeSeen: () -&gt; Unit = {}, reminderPrompt: (@Composable (onDone: () -&gt; Unit) -&gt; Unit)? = null, onReminderPromptDone: () -&gt; Unit = {}, viewModel: HoldViewModel = koinViewModel { parametersOf(hold) }, browser: CheckoutBrowser = rememberCheckoutBrowser(), )</ID>
+  </CurrentIssues>
+</SmellBaseline>

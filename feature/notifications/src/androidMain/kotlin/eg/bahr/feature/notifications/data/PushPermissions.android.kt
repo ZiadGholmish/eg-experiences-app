@@ -1,6 +1,7 @@
 package eg.bahr.feature.notifications.data
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -67,10 +68,11 @@ private class AndroidPushPermissions(
 
     override fun openSettings() {
         val intent =
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                .takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.O }
-                ?: Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+            }
         if (context.findActivity() == null) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     }
@@ -83,7 +85,8 @@ private class AndroidPushPermissions(
         }
 
     private companion object {
-        // The constant is API 33; the string is what older SDKs would see, and they never ask.
+        // The constant is API 33; the string is what older SDKs would see, and they never ask (InlinedApi).
+        @SuppressLint("InlinedApi")
         const val NOTIFICATIONS = Manifest.permission.POST_NOTIFICATIONS
     }
 }

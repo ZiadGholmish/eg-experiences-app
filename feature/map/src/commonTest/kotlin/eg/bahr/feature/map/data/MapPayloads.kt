@@ -337,6 +337,6 @@ internal object MapPayloads {
         "lat":31.503,"lng":30.804,"tone":"primary","rating":4.8}],"departurePoints":[],"legend":[]}}
         """.trimIndent()
 
-    val NOT_FOUND =
+    const val NOT_FOUND =
         """{"success":false,"error":{"code":"NOT_FOUND","message":"No such thing"}}"""
 }

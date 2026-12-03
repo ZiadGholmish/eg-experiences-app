@@ -1,0 +1,137 @@
+# detekt for the app (M3-M17): overrides on top of detekt's default rules (buildUponDefaultConfig = true), as in
+# bahr-be's config/detekt/detekt.yml. Keep this short and justify each entry. Each one matches a style the app keeps on
+# purpose (AGENTS.md, the ktlint overrides in build-logic's Spotless.kt, detekt's own Compose guidance at
+# detekt.dev/docs/introduction/compose), never a finding that was only inconvenient. Findings that are real get fixed.
+config:
+  validation: true
+  # The Compose rule set's keys (compose-rules) are not in detekt's own schema.
+  excludes: 'Compose'
+
+# AGP 9's KMP Android target names its host (unit) tests `androidHostTest`, which detekt 1.23's default test excludes
+# (`androidUnitTest`, …) predate. Every rule detekt turns off for tests gets the same list plus `androidHostTest`.
+complexity:
+  CyclomaticComplexMethod:
+    # A `when` that maps one value to another (an error code to its string, a state to its colour) is how the app
+    # branches on codes (AGENTS.md rule 5); each simple entry counts once, as one lookup, not as a path of its own.
+    ignoreSimpleWhenEntries: true
+  LargeClass:
+    # Tests too: a screenshot test class is one scene per golden, a payload fixture one JSON per case.
+    excludes: &tests ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidHostTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**']
+  LongMethod:
+    # Tests too, for the same reason as LargeClass: a screenshot scene or a payload fixture is data, read top to bottom.
+    excludes: *tests
+    # A composable is one declarative tree: its length is the layout's, and splitting it only to count lines scatters
+    # one screen part over several functions. Plain functions keep the default 60 lines.
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    # detekt's Compose guidance ("set functionThreshold to a higher value", "ignoreDefaultParameters"): parameters
+    # with defaults (the optional knobs of a component or a test fixture) are not what makes a call hard to read, and
+    # a composable takes its state and event lambdas as parameters (Compose's state hoisting) rather than an object to
+    # unpack. So do the non-composable halves of Compose UI the app is built from: a lazy list's
+    # `LazyListScope.section(...)` and a feature's `NavGraphBuilder.xScreen(callbacks)` (bahr-modularization skill),
+    # whose callbacks grow with the screen. 8 instead of 6 for those; constructors keep the default 7.
+    functionThreshold: 8
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  TooManyFunctions:
+    # Off. In this layout a type's functions are its contract, one per item: an ApiService has one per endpoint, a
+    # repository interface one per use, the Room DAO one per query, a view model one per user intent (passed to the
+    # screen as `vm::intent`), BahrFormat one per format, a feature's navigation file a route, `xScreen` and
+    # `navigateToX` per screen. Each new endpoint or intent would trip it again, so a baseline cannot hold it. Size
+    # stays checked by LargeClass, LongMethod and CyclomaticComplexMethod. (bahr-be keeps it on and suppresses it at
+    # 40 places, which is the same verdict.)
+    active: false
+
+exceptions:
+  InstanceOfCheckForException:
+    excludes: *tests
+  ThrowingExceptionsWithoutMessageOrCause:
+    excludes: *tests
+  TooGenericExceptionCaught:
+    excludes: *tests
+    # `Exception` is left out on purpose. The app catches it only at a storage or platform boundary in common code
+    # (DataStore, Room, the Keychain, compose resources), always right after rethrowing CancellationException (AGENTS.md,
+    # `callApi`'s rule): common code has no shared type for those failures (IOException on Android, other platform
+    # exceptions on iOS). Catching Throwable, Error or RuntimeException is still reported.
+    exceptionNames:
+      - 'ArrayIndexOutOfBoundsException'
+      - 'Error'
+      - 'IllegalMonitorStateException'
+      - 'IndexOutOfBoundsException'
+      - 'NullPointerException'
+      - 'RuntimeException'
+      - 'Throwable'
+
+naming:
+  FunctionNaming:
+    excludes: *tests
+    # @Composable functions are PascalCase (Compose's convention): the same exemption as ktlint's
+    # `ktlint_function_naming_ignore_when_annotated_with = Composable,Preview` (build-logic Spotless.kt).
+    ignoreAnnotated: ['Composable', 'Preview']
+  MatchingDeclarationName:
+    # The feature layout names files after what they expose, not after their one class: `XNavigation.kt` holds the
+    # `@Serializable` route and the `NavGraphBuilder.xScreen` / `NavController.navigateToX` extensions, `XScreen.kt` the
+    # screen and its actions holder (bahr-modularization skill). detekt counts only the class and asks for `XRoute.kt`.
+    active: false
+
+performance:
+  ForEachOnRange:
+    excludes: *tests
+  SpreadOperator:
+    excludes: *tests
+
+potential-bugs:
+  LateinitUsage:
+    excludes: *tests
+  UnsafeCallOnNullableType:
+    excludes: *tests
+
+style:
+  DestructuringDeclarationWithTooManyEntries:
+    # Four: a URL's scheme, authority, path and query from one regex (DeepLinkParser), or a test table's four columns.
+    # Each is a fixed shape whose parts the destructuring names; five or more is still reported.
+    maxDestructuringEntries: 4
+  MagicNumber:
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidHostTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/*.kts']
+    # detekt's Compose guidance: a named property is the named constant the rule asks for. Design tokens
+    # (`val Teal40 = Color(0xFF0E7C86)`, BahrMotion's curves) cannot be `const`, and they mirror tokens.json value
+    # for value.
+    ignorePropertyDeclaration: true
+  MaxLineLength:
+    # The formatter's limit: Spotless runs ktlint with `ktlint_code_style = ktlint_official`, whose max_line_length is
+    # 140. At detekt's 120 the two tools would disagree on lines ktlint already accepts; ktlint leaves comments alone.
+    maxLineLength: 140
+    excludeCommentStatements: true
+  ReturnCount:
+    # Early returns are the app's style for every "nothing to do" exit (`?: return`, `if (…) return`), not only at the
+    # top of a function where detekt's guard-clause exemption looks. Four still reports a function with five exits.
+    max: 4
+    excludeGuardClauses: true
+
+Compose:
+  ComposableParamOrder:
+    # The design system's component shape is `X(modifier: Modifier = Modifier, props: X.Props)` (docs/design-language.md): the
+    # modifier first, before the required props, so every component call reads the same. This rule wants it after.
+    active: false
+  ParameterNaming:
+    # The app names a callback after what it reports: a request is present tense (`onPay`, `onRetry`), an outcome the
+    # screen hands up is past (`onPaid`: the payment went through, `onHeld`: the seats are held, `onEnded`). Renamed
+    # to present tense, an outcome would read as the request (`onPay`). The rule only looks at the suffix (it also
+    # reports `onMarkPaid`, a request).
+    active: false
+  CompositionLocalAllowlist:
+    # The theme's own locals (BahrTheme's colours, type, shapes, motion, locale, shimmer clock), the navigation shell's
+    # (back swipe, shared elements, the media viewer) and the iOS app-locale override, each provided once for every
+    # screen. A new one is added here, in review.
+    allowedCompositionLocals:
+      - LocalBahrColors
+      - LocalBahrType
+      - LocalBahrShapes
+      - LocalBahrLocale
+      - LocalBahrReducedMotion
+      - LocalBahrShimmerClock
+      - LocalBackSwipe
+      - LocalSharedTransitionScope
+      - LocalNavVisibilityScope
+      - LocalMediaViewer
+      - LocalAppLocaleTag

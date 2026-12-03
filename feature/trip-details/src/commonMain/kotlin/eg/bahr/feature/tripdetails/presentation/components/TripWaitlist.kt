@@ -344,7 +344,7 @@ private fun OutcomeRow(
     text: String,
     icon: BahrIcons,
     tint: Color,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier =

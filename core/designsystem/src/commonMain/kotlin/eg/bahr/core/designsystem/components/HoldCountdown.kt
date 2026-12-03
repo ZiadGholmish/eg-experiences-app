@@ -358,7 +358,7 @@ private fun TimeLine(
     time: String,
     style: TextStyle,
     color: Color,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Text(text = time, style = style, color = color, softWrap = false, maxLines = 1, modifier = modifier)
 }

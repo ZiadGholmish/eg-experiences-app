@@ -207,38 +207,47 @@ class TripLikeStore(
         slot: Pending,
     ) {
         val started = generation
-        while (true) {
-            val wanted = _likes.value.entry(slug)?.liked ?: return
-            if (wanted == slot.confirmed.liked) {
-                // Tapped back to where the server is: nothing to send; its count stands.
+        while (sendRound(slug, slot, started)) {
+            // The heart moved while the last change was in flight, and no tap is waiting out its debounce: settle if
+            // it still says what the server now has, else send the change.
+        }
+    }
+
+    /** One round of [send]: true when another round is needed. */
+    private suspend fun sendRound(
+        slug: String,
+        slot: Pending,
+        started: Int,
+    ): Boolean {
+        val wanted = _likes.value.entry(slug)?.liked ?: return false
+        if (wanted == slot.confirmed.liked) {
+            // Tapped back to where the server is: nothing to send; its count stands.
+            settle(slug, slot.confirmed)
+            return false
+        }
+        slot.inFlight = true
+        val result = remote.setLiked(slug, wanted)
+        slot.inFlight = false
+        if (generation != started) {
+            // Signed out meanwhile: the heart is already the guest's. A 401 is what signed out (bahrAuth dropped the
+            // tokens: the account was deleted, or its sign-in ran out), so it is still said ("you've been signed out").
+            if (result is AppResult.Failure) errors.show(result.error)
+            return false
+        }
+        return when (result) {
+            is AppResult.Success -> {
+                slot.confirmed = LikeState(result.data.likedByMe, result.data.likeCount.coerceAtLeast(0))
+                // Another tap is waiting out its debounce: it sends (or settles) when that ends.
+                slot.debounce == null
+            }
+            is AppResult.Failure -> {
+                slot.debounce?.cancel()
                 settle(slug, slot.confirmed)
-                return
-            }
-            slot.inFlight = true
-            val result = remote.setLiked(slug, wanted)
-            slot.inFlight = false
-            if (generation != started) {
-                // Signed out meanwhile: the heart is already the guest's. A 401 is what signed out (bahrAuth dropped the
-                // tokens: the account was deleted, or its sign-in ran out), so it is still said ("you've been signed out").
-                if (result is AppResult.Failure) errors.show(result.error)
-                return
-            }
-            when (result) {
-                is AppResult.Success -> {
-                    slot.confirmed = LikeState(result.data.likedByMe, result.data.likeCount.coerceAtLeast(0))
-                    // Another tap is waiting out its debounce: it sends (or settles) when that ends.
-                    if (slot.debounce != null) return
-                    // Otherwise loop: settle if the heart still says what the server now has, else send the change.
-                }
-                is AppResult.Failure -> {
-                    slot.debounce?.cancel()
-                    settle(slug, slot.confirmed)
-                    // Branches on nothing: RATE_LIMITED ("too many tries"), UNAUTHORIZED ("you've been signed out") and a lost
-                    // connection have their own lines; anything else (NOT_FOUND: the trip is no longer published) the
-                    // generic one, as every unmapped code (core:localization's messageRes).
-                    errors.show(result.error)
-                    return
-                }
+                // Branches on nothing: RATE_LIMITED ("too many tries"), UNAUTHORIZED ("you've been signed out") and a lost
+                // connection have their own lines; anything else (NOT_FOUND: the trip is no longer published) the
+                // generic one, as every unmapped code (core:localization's messageRes).
+                errors.show(result.error)
+                false
             }
         }
     }

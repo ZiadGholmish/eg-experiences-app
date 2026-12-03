@@ -68,36 +68,71 @@ internal fun bahrTypography(
     arabic: Boolean,
 ) = Typography(
     // typescale.display
-    displaySmall = style(family, 40f, FontWeight.ExtraBold, 1.05f, TRACKING_TIGHT, arabic, bumpWeight = true),
+    displaySmall =
+        style(
+            family,
+            size = 40f,
+            weight = FontWeight.ExtraBold,
+            lineHeight = 1.05f,
+            tracking = TRACKING_TIGHT,
+            arabic = arabic,
+            bumpWeight = true,
+        ),
     // typescale.headline
-    headlineMedium = style(family, 26f, FontWeight.ExtraBold, 1.15f, TRACKING_TIGHT, arabic, bumpWeight = true),
+    headlineMedium =
+        style(
+            family,
+            size = 26f,
+            weight = FontWeight.ExtraBold,
+            lineHeight = 1.15f,
+            tracking = TRACKING_TIGHT,
+            arabic = arabic,
+            bumpWeight = true,
+        ),
     // typescale.titleLarge (no tracking in tokens.json)
-    titleLarge = style(family, 21f, FontWeight.Bold, 1.2f, arabic = arabic, bumpWeight = true),
+    titleLarge = style(family, size = 21f, weight = FontWeight.Bold, lineHeight = 1.2f, arabic = arabic, bumpWeight = true),
     // typescale.title (no tracking in tokens.json)
-    titleMedium = style(family, 17f, FontWeight.Bold, 1.3f, arabic = arabic),
+    titleMedium = style(family, size = 17f, weight = FontWeight.Bold, lineHeight = 1.3f, arabic = arabic),
     // typescale.body
-    bodyLarge = style(family, 14f, FontWeight.Normal, 1.65f, arabic = arabic),
+    bodyLarge = style(family, size = 14f, weight = FontWeight.Normal, lineHeight = 1.65f, arabic = arabic),
     // typescale.bodySmall
-    bodyMedium = style(family, 13f, FontWeight.Normal, 1.6f, arabic = arabic),
+    bodyMedium = style(family, size = 13f, weight = FontWeight.Normal, lineHeight = 1.6f, arabic = arabic),
     // typescale.label
-    labelLarge = style(family, 12f, FontWeight.Bold, 1.3f, arabic = arabic),
+    labelLarge = style(family, size = 12f, weight = FontWeight.Bold, lineHeight = 1.3f, arabic = arabic),
     // typescale.labelSmall
-    labelMedium = style(family, 11f, FontWeight.SemiBold, 1.3f, arabic = arabic),
+    labelMedium = style(family, size = 11f, weight = FontWeight.SemiBold, lineHeight = 1.3f, arabic = arabic),
     // Not a token: Material's text fields animate their label between bodyLarge and bodySmall. Left at
     // Material's default, bodySmall's letter-spacing is in sp while ours is in em, and that animation
     // throws ("Cannot perform operation for Em and Sp") the moment a labelled field gets text or
     // focus. Sized as Material's floating label (12sp), on the Bahr family and rules.
-    bodySmall = style(family, 12f, FontWeight.Normal, 1.4f, arabic = arabic),
+    bodySmall = style(family, size = 12f, weight = FontWeight.Normal, lineHeight = 1.4f, arabic = arabic),
 )
 
 internal fun bahrExtendedType(
     family: FontFamily,
     arabic: Boolean,
 ) = BahrExtendedType(
-    display = style(family, 40f, FontWeight.ExtraBold, 1.05f, TRACKING_TIGHT, arabic, bumpWeight = true),
-    overline = style(family, 10.5f, FontWeight.SemiBold, 1.3f, TRACKING_OVERLINE, arabic),
-    price = style(family, 17f, FontWeight.ExtraBold, 1.1f, arabic = arabic),
-    wordmark = style(family, 19f, FontWeight.ExtraBold, 1.1f, TRACKING_TIGHT, arabic),
+    display =
+        style(
+            family,
+            size = 40f,
+            weight = FontWeight.ExtraBold,
+            lineHeight = 1.05f,
+            tracking = TRACKING_TIGHT,
+            arabic = arabic,
+            bumpWeight = true,
+        ),
+    overline =
+        style(
+            family,
+            size = 10.5f,
+            weight = FontWeight.SemiBold,
+            lineHeight = 1.3f,
+            tracking = TRACKING_OVERLINE,
+            arabic = arabic,
+        ),
+    price = style(family, size = 17f, weight = FontWeight.ExtraBold, lineHeight = 1.1f, arabic = arabic),
+    wordmark = style(family, size = 19f, weight = FontWeight.ExtraBold, lineHeight = 1.1f, tracking = TRACKING_TIGHT, arabic = arabic),
 )
 
 /** Use instead of `.uppercase()` so Arabic stays caseless. */

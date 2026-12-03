@@ -145,7 +145,7 @@ class HostListApiServiceTest {
             },"error":null}
             """.trimIndent()
 
-        val VALIDATION_FAILED =
+        const val VALIDATION_FAILED =
             """{"success":false,"data":null,"error":{"code":"VALIDATION_FAILED","message":"Unknown governorate"}}"""
     }
 }

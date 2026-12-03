@@ -181,7 +181,7 @@ internal fun rememberHostTab(suspended: Boolean): MutableState<HostTab> {
 @Composable
 private fun EarningsTab(
     suspended: Boolean,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     viewModel: HostEarningsViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

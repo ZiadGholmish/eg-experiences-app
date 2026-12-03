@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>LongParameterList:AndroidEntry.kt$( baseUrl: String, isDebug: Boolean, appLinkHost: String, appLinkAllowsHttp: Boolean, googleServerClientId: String, allowFakeSignIn: Boolean, pushChannelId: String, pushChannelName: String, pushSmallIcon: Int, holdReminderReceiver: Class&lt;out BroadcastReceiver&gt;, paymentReturnUrl: String, )</ID>
+    <ID>LongParameterList:MainViewController.kt$( baseUrl: String, isDebug: Boolean, appLinkHost: String, mapViews: TripMapNativeViews?, nativeSignIn: NativeSignIn?, allowFakeSignIn: Boolean, tabBar: AppTabBar, selectedTab: AppTab, pushAvailable: Boolean, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

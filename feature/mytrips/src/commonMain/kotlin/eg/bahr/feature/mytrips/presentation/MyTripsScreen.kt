@@ -225,7 +225,7 @@ private fun Title(modifier: Modifier = Modifier) {
  * route's end take ([BahrLottie.Ground.Background]).
  */
 @Composable
-private fun NoTrips(modifier: Modifier) {
+private fun NoTrips(modifier: Modifier = Modifier) {
     Column(modifier) {
         Title()
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -324,6 +324,9 @@ private fun LazyListScope.upcomingRows(
             booking,
             onClick = { actions.onBookingClick(booking.ref) },
             onRateTrip = { actions.onRateTrip(booking.ref, booking.trip?.title) },
+            // A day trip that ended today is still Upcoming and may already be rated: offline, its "Rate your trip" waits
+            // for a connection as on Past (MO-M3; M3-M17 review #4).
+            rateEnabled = online,
         )
     }
 }

@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:TripOverview.kt$@Composable internal fun TripFacts( source: TripFactsSource, modifier: Modifier = Modifier, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

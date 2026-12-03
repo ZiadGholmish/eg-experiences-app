@@ -286,7 +286,7 @@ private fun Ticket(
     entry: TicketEntry,
     actions: TicketCallbacks,
     calendar: CalendarInserter,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     cancel: TicketCancel = TicketCancel(),
     kept: TicketKept = TicketKept(),
 ) {
@@ -475,7 +475,7 @@ private fun OfflineTicket(
     entry: TicketEntry,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     offline: Boolean = false,
 ) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -1037,7 +1037,7 @@ private val TicketEntry.title: StringResource
 private fun TicketSkeleton(
     entry: TicketEntry,
     onBack: () -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(BahrSpacing.gutter)) {
         Column(

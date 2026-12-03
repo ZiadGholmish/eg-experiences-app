@@ -28,6 +28,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -204,8 +205,8 @@ fun rememberListMotion(
 
     // The query whose cards are on screen, and its chip's position.
     var shownKey by remember { mutableStateOf(switchKey) }
-    var shownOrder by remember { mutableStateOf(order) }
-    var direction by remember { mutableStateOf(0) }
+    var shownOrder by remember { mutableIntStateOf(order) }
+    var direction by remember { mutableIntStateOf(0) }
     // The query whose first page was last seen loading. Right after a chip tap the presenter still
     // reports the old cards as loaded for a frame; only cards that follow the new query's own
     // loading are its result, so only those slide in.
@@ -530,9 +531,10 @@ fun FacetFilterChips(
     chips: List<FacetDto>,
     isSelected: (FacetDto) -> Boolean,
     onSelect: (key: String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     FlowRow(
-        modifier = Modifier.padding(horizontal = BahrSpacing.gutter),
+        modifier = modifier.padding(horizontal = BahrSpacing.gutter),
         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
     ) {
@@ -564,9 +566,10 @@ fun selectedOrder(
 fun RefreshBarBelow(
     visible: Boolean,
     gap: Dp,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    Box {
+    Box(modifier) {
         content()
         RefreshBar(
             visible = visible,

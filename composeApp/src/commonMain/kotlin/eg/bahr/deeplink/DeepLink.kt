@@ -53,14 +53,20 @@ internal class DeepLinkParser(
         val (scheme, authority, path, query) = match.destructured
         if (!isAllowedScheme(scheme.lowercase()) || !isOurHost(authority)) return DeepLink.Unknown
 
-        CollectionPath.matchEntire(path)?.groupValues?.get(1)?.let { slug ->
-            return if (slug.length <= COLLECTION_SLUG_MAX_LENGTH && Slug.matches(slug)) DeepLink.Collection(slug) else DeepLink.Unknown
+        // `/c/` and `/t/` never both match: a collection link is never read as a trip's.
+        val collection = CollectionPath.matchEntire(path)?.groupValues?.get(1)
+        val trip = TripPath.matchEntire(path)?.groupValues?.get(1)
+        return when {
+            collection != null -> if (isSlug(collection, COLLECTION_SLUG_MAX_LENGTH)) DeepLink.Collection(collection) else DeepLink.Unknown
+            trip != null && isSlug(trip, SLUG_MAX_LENGTH) -> DeepLink.Trip(slug = trip, language = languageOf(query), date = dateOf(query))
+            else -> DeepLink.Unknown
         }
-        val slug = TripPath.matchEntire(path)?.groupValues?.get(1) ?: return DeepLink.Unknown
-        if (slug.length > SLUG_MAX_LENGTH || !Slug.matches(slug)) return DeepLink.Unknown
-
-        return DeepLink.Trip(slug = slug, language = languageOf(query), date = dateOf(query))
     }
+
+    private fun isSlug(
+        candidate: String,
+        maxLength: Int,
+    ): Boolean = candidate.length <= maxLength && Slug.matches(candidate)
 
     private fun isAllowedScheme(scheme: String): Boolean = scheme == "https" || (allowsHttp && scheme == "http")
 

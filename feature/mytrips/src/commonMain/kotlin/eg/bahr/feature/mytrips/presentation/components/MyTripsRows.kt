@@ -93,7 +93,7 @@ internal fun BookingRow(
     TripRow(
         image = booking.trip?.cardImage,
         title = booking.trip?.title,
-        when_ = whenLine(booking.date, booking.departure?.timeLocal),
+        whenText = whenLine(booking.date, booking.departure?.timeLocal),
         party = booking.partySize,
         badge = label?.let { BahrBadge.Props(text = stringResource(it), tone = tone) },
         onClick = onClick,
@@ -126,7 +126,7 @@ internal fun WaitlistRow(
     TripRow(
         image = entry.trip?.cardImage,
         title = entry.trip?.title,
-        when_ = whenLine(entry.date, entry.departTime),
+        whenText = whenLine(entry.date, entry.departTime),
         party = entry.partySize,
         badge = badge,
         onClick = onClick,
@@ -142,7 +142,7 @@ internal fun DeviceJoinRow(
     TripRow(
         image = null,
         title = join.title,
-        when_ = BahrFormat.date(join.date),
+        whenText = BahrFormat.date(join.date),
         party = join.partySize,
         badge = null,
         onClick = onClick,
@@ -153,7 +153,7 @@ internal fun DeviceJoinRow(
 private fun TripRow(
     image: ImageDto?,
     title: String?,
-    when_: String?,
+    whenText: String?,
     party: Int,
     badge: BahrBadge.Props?,
     onClick: () -> Unit,
@@ -188,7 +188,7 @@ private fun TripRow(
             )
             val partyText = pluralStringResource(Res.plurals.mytrips_party_count, party, party)
             Text(
-                text = when_?.let { stringResource(Res.string.format_pair, it, partyText) } ?: partyText,
+                text = whenText?.let { stringResource(Res.string.format_pair, it, partyText) } ?: partyText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
-import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -18,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.exifinterface.media.ExifInterface
 import eg.bahr.feature.reviews.model.ReviewLimits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,8 +104,8 @@ private fun decodeScaledLegacy(
     val matrix = Matrix()
     when (orientation) {
         ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(QUARTER_TURN)
-        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(2 * QUARTER_TURN)
-        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(3 * QUARTER_TURN)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(HALF_TURN)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(THREE_QUARTER_TURN)
         ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
         ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
     }
@@ -124,3 +124,5 @@ private fun scaleFor(
 ): Float = PhotoCompression.MAX_EDGE.toFloat() / max(width, height)
 
 private const val QUARTER_TURN = 90f
+private const val HALF_TURN = 2 * QUARTER_TURN
+private const val THREE_QUARTER_TURN = 3 * QUARTER_TURN

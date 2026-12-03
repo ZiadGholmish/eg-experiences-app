@@ -9,6 +9,7 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
@@ -72,6 +73,11 @@ private class CredentialManagerSignIn(
             }
         } catch (_: GetCredentialCancellationException) {
             ProviderResult.Cancelled
+        } catch (e: NoCredentialException) {
+            // No Google account on the phone (or none that may sign in here). Handled on its own for Android Lint's
+            // CredentialManagerMisuse; the result is the same as any other failure below. A message of its own ("add a
+            // Google account to this phone") would be a follow-up.
+            ProviderResult.Failed(e.type)
         } catch (e: GetCredentialException) {
             ProviderResult.Failed(e.type)
         } catch (e: GoogleIdTokenParsingException) {

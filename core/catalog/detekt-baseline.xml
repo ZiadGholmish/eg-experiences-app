@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:TripCard.kt$@Composable private fun PhotoCorners( heart: (@Composable () -&gt; Unit)?, heartReserve: Dp?, modifier: Modifier = Modifier, badges: @Composable () -&gt; Unit, )</ID>
+    <ID>LongParameterList:PagedTripList.kt$( trips: LazyPagingItems&lt;TripCardDto&gt;, status: PagedListStatus, motion: ListMotion?, perPersonLabel: String, waitlistTags: WaitlistTags, emptyMessage: @Composable () -&gt; String, emptyArt: (@Composable () -&gt; Unit)? = null, onRetry: () -&gt; Unit, onAppendRetry: () -&gt; Unit, onTripClick: (slug: String) -&gt; Unit, likes: TripLikes? = null, onLike: (TripCardDto) -&gt; Unit = {}, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

@@ -2,10 +2,18 @@ package eg.bahr.buildlogic
 
 import com.diffplug.gradle.spotless.SpotlessExtension
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.register
+import org.gradle.process.ExecOperations
+import org.gradle.work.DisableCachingByDefault
+import javax.inject.Inject
 
 /**
  * `bahr.root`, applied once to the root project:
@@ -13,7 +21,7 @@ import org.gradle.kotlin.dsl.configure
  *  - the merged Kover report and gate (`koverHtmlReportMobile` / `koverXmlReportMobile` /
  *    `koverVerifyMobile`), part of `check`;
  *  - build-logic's own unit tests, part of `check` (MV-M10);
- *  - `installGitHooks`.
+ *  - `installGitHooks` (the versioned `.githooks/`).
  */
 class RootConventionPlugin : Plugin<Project> {
     override fun apply(target: Project): Unit =
@@ -87,23 +95,41 @@ private fun Project.configureMergedCoverage() {
     tasks.named("check") { dependsOn("koverVerifyMobile") }
 }
 
-/** Run once after cloning. The hook runs spotlessCheck on commit and points at spotlessApply. */
+/**
+ * Run once per clone (M3-M17): points git at the versioned hooks in `.githooks/` (`git config core.hooksPath .githooks`),
+ * so a change to the hook reaches everyone with the next pull, and it works in a worktree too (where `.git` is a file,
+ * not a directory to copy a hook into). The pre-commit hook runs `spotlessCheck` + `detekt` on the staged modules.
+ */
 private fun Project.registerInstallGitHooks() {
-    tasks.register("installGitHooks") {
+    tasks.register<InstallGitHooksTask>("installGitHooks") {
         group = "git hooks"
-        description = "Copy scripts/git-hooks/pre-commit into .git/hooks/."
-        val source = file("scripts/git-hooks/pre-commit")
-        val destination = file(".git/hooks/pre-commit")
-        inputs.file(source)
-        outputs.file(destination)
-        doLast {
-            if (!source.exists()) {
-                throw GradleException("Missing $source — check it into the repo first.")
-            }
-            destination.parentFile.mkdirs()
-            source.copyTo(destination, overwrite = true)
-            destination.setExecutable(true)
-            println("Installed pre-commit hook at $destination")
+        description = "Use the versioned hooks in .githooks/ (git config core.hooksPath .githooks)."
+        hooksDir.set(layout.projectDirectory.dir(HOOKS_DIR))
+        workingDir.set(layout.projectDirectory)
+    }
+}
+
+private const val HOOKS_DIR = ".githooks"
+
+@DisableCachingByDefault(because = "Changes the repository's git config, not a build output")
+abstract class InstallGitHooksTask : DefaultTask() {
+    @get:Internal
+    abstract val hooksDir: DirectoryProperty
+
+    @get:Internal
+    abstract val workingDir: DirectoryProperty
+
+    @get:Inject
+    abstract val exec: ExecOperations
+
+    @TaskAction
+    fun install() {
+        val hooks = hooksDir.get().asFile
+        if (!hooks.resolve("pre-commit").exists()) throw GradleException("Missing $hooks/pre-commit: check it into the repo first.")
+        exec.exec {
+            workingDir(this@InstallGitHooksTask.workingDir.get().asFile)
+            commandLine("git", "config", "core.hooksPath", HOOKS_DIR)
         }
+        logger.lifecycle("Git hooks: core.hooksPath is now $HOOKS_DIR ($hooks)")
     }
 }

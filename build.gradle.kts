@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.kotlinSerialization) apply false
     alias(libs.plugins.roborazzi) apply false
     alias(libs.plugins.spotless) apply false
+    alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kover) apply false
     alias(libs.plugins.googleServices) apply false
     // core:database only (MO-M1): Room 3's schema export and its KSP processor.

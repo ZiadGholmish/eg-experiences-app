@@ -114,7 +114,10 @@ class WriteReviewApiServiceTest {
 
         /** openapi `MyReviewEnvelope` (201), in the `MyReview` schema's shape. */
         const val CREATED =
-            """{"success":true,"data":{"id":"3f0c2a1e-8a4b-4d6e-9a51-2b7c0e4d9f10","status":"pending","rating":5,"text":"Lovely","photos":[{"url":"https://cdn.bahr.eg/reviews/a.jpg","width":1600,"height":1200}],"dateISO":"2026-10-20","submittedAt":"2026-10-20T18:04:00Z","canEdit":false,"trip":{"slug":"burullus-dawn","title":"Burullus at dawn"}},"error":null}"""
+            """{"success":true,"data":{"id":"3f0c2a1e-8a4b-4d6e-9a51-2b7c0e4d9f10","status":"pending","rating":5,""" +
+                """"text":"Lovely","photos":[{"url":"https://cdn.bahr.eg/reviews/a.jpg","width":1600,"height":1200}],""" +
+                """"dateISO":"2026-10-20","submittedAt":"2026-10-20T18:04:00Z","canEdit":false,""" +
+                """"trip":{"slug":"burullus-dawn","title":"Burullus at dawn"}},"error":null}"""
 
         const val CONFLICT = """{"success":false,"error":{"code":"CONFLICT","message":"Booking BHR-7Q2K already has a review"}}"""
     }

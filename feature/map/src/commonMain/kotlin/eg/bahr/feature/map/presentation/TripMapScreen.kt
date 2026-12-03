@@ -139,7 +139,18 @@ internal fun TripMapScreen(
 
                 state.isEmpty -> BahrEmptyView(message = stringResource(Res.string.map_empty))
 
-                else -> MapPanel(state, viewModel, onTripClick, map)
+                else -> {
+                    val events =
+                        remember(viewModel) {
+                            TripMapEvents(
+                                onPinClick = viewModel::selectPin,
+                                onMapClick = viewModel::clearSelection,
+                                onClusterClick = viewModel::zoomToCluster,
+                                onCameraIdle = viewModel::onCameraIdle,
+                            )
+                        }
+                    MapPanel(state, events, onTripClick, map)
+                }
             }
         }
     }
@@ -155,7 +166,7 @@ internal fun TripMapScreen(
 @Composable
 private fun MapPanel(
     state: TripMapUiState,
-    viewModel: TripMapViewModel,
+    events: TripMapEvents,
     onTripClick: (String) -> Unit,
     map: MapContent,
 ) {
@@ -179,22 +190,13 @@ private fun MapPanel(
             }
         }
     val scene = built.copy(reveal = reveal)
-    val events =
-        remember(viewModel) {
-            TripMapEvents(
-                onPinClick = viewModel::selectPin,
-                onMapClick = viewModel::clearSelection,
-                onClusterClick = viewModel::zoomToCluster,
-                onCameraIdle = viewModel::onCameraIdle,
-            )
-        }
     Box(Modifier.fillMaxSize().background(mapGround())) {
         if (bottomChrome > 0) {
             map(scene, events, padding, Modifier.fillMaxSize())
         }
         MapOverlay(
             state = state,
-            onCloseCard = viewModel::clearSelection,
+            onCloseCard = events.onMapClick,
             onTripClick = onTripClick,
             onBottomSize = { height, slug -> bottoms[slug ?: LEGEND_KEY] = height },
         )

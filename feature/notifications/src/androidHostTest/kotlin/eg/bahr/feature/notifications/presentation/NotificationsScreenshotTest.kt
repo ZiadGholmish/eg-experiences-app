@@ -180,7 +180,8 @@ class NotificationsScreenshotTest {
         }
         // The empty state's bell is read off the main thread: idle alone would shoot its empty box.
         // M6-M4: and the offline state's traveller.
-        if (session != SessionState.Unknown && entries.isEmpty() && (loadStates == loaded || loadStates == offline)) {
+        val showsArt = entries.isEmpty() && (loadStates == loaded || loadStates == offline)
+        if (session != SessionState.Unknown && showsArt) {
             compose.waitUntil(
                 LOTTIE_LOAD_TIMEOUT_MS,
             ) { compose.onAllNodesWithTag(BAHR_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }

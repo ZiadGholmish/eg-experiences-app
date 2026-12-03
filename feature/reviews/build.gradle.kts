@@ -18,6 +18,8 @@ kotlin {
         androidMain.dependencies {
             // The system Photo Picker (rememberLauncherForActivityResult + PickVisualMedia) for the review's photos (M3-M4).
             implementation(libs.androidx.activity.compose)
+            // The picked photo's EXIF orientation, AndroidX's reader rather than the platform's (M3-M17, Android Lint).
+            implementation(libs.androidx.exifinterface)
         }
         commonTest.dependencies {
             // The ApiService tests run the real client (core:network's apiHttpClient) on a MockEngine.

@@ -54,7 +54,7 @@ internal expect fun rememberVideoPlayer(url: String): VideoPlayer
 @Composable
 internal expect fun VideoSurface(
     player: VideoPlayer,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 )
 
 /**

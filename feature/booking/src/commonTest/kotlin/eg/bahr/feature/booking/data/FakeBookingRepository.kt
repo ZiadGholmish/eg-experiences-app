@@ -320,7 +320,8 @@ internal object BookingFixtures {
 
     /** openapi `getBookingTicket`'s 200 example (M5-B6): a 147-character signed code. */
     const val QR_PAYLOAD =
-        "AQEBmafCWx58PZ8AGis8TV5vAZmnwlsefD2fAAAAAADQAQAAAAFrAMLgawIUYEQUjDt0gtw18VtKx3xr1kvZJNuOvhCt4xY1pyfySN5sOxaWPxbUkmMbAUmwZlQiHeXhL0jlbpQivNhRY4uvvQg"
+        "AQEBmafCWx58PZ8AGis8TV5vAZmnwlsefD2fAAAAAADQAQAAAAFrAMLgawIUYEQUjDt0gtw18VtKx3xr1kvZJNuOvhCt4xY1pyfySN5sOxaWPx" +
+            "bUkmMbAUmwZlQiHeXhL0jlbpQivNhRY4uvvQg"
 
     /** Noon in Cairo on [ticketCode]'s day: inside its window (MO-M2). */
     val INSIDE_TICKET_DAY: Instant = Instant.parse("2026-11-21T10:00:00Z")

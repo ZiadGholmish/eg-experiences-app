@@ -4,10 +4,10 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import co.touchlab.kermit.Logger
 
 @Composable
@@ -32,7 +32,7 @@ private class IntentDirectionsOpener(
     private fun start(uri: String): Boolean =
         try {
             context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse(uri)).apply {
+                Intent(Intent.ACTION_VIEW, uri.toUri()).apply {
                     // Outside an Activity (never expected from a screen) a new task is the only way to start one.
                     if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 },

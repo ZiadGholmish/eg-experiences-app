@@ -80,7 +80,7 @@ internal fun TripHero(
     like: LikeState? = null,
     onLike: () -> Unit = {},
 ) {
-    Box(modifier = modifier.fillMaxWidth().aspectRatio(HeroAspectRatio).testTag(TRIP_HERO_TAG)) {
+    Box(modifier = modifier.fillMaxWidth().aspectRatio(HERO_ASPECT_RATIO).testTag(TRIP_HERO_TAG)) {
         if (items.isEmpty() && loading) {
             BahrSkeletonBlock(Modifier.fillMaxSize())
         } else {
@@ -213,7 +213,7 @@ private fun BackButton(
 }
 
 /** The handoff's hero is a 390x330 crop. */
-private const val HeroAspectRatio = 390f / 330f
+private const val HERO_ASPECT_RATIO = 390f / 330f
 
 /** How far the hero heart's 48dp touch target reaches above and below its 44dp pill. */
 private val HeartTargetSlop = (BahrSize.touchTarget - BahrSpacing.minTouch) / 2

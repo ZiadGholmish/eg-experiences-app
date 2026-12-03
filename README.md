@@ -22,6 +22,7 @@ the plan is `../docs/PLAN.md`.
 | Storage | DataStore Preferences |
 | Images | Coil 3 |
 | Format | Spotless + ktlint |
+| Static checks | detekt 1.23 + Compose rules, Android Lint (see Testing → Static checks) |
 
 ## Project structure
 
@@ -58,7 +59,7 @@ Prerequisites: JDK 17+ (Gradle 9 runs on 17+), an Android Studio that supports A
 
 ```bash
 cp local.properties.example local.properties   # then set sdk.dir
-./gradlew installGitHooks                      # pre-commit runs spotlessCheck
+./gradlew installGitHooks                      # once: pre-commit runs spotlessCheck + detekt on staged modules
 ./gradlew build
 ```
 
@@ -360,7 +361,8 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
 | All unit tests, Android JVM + iOS simulator | `./gradlew allTests` |
 | Screenshot check against the committed goldens | `./gradlew verifyRoborazziAndroidHostTest` |
 | Re-record goldens after an intended UI change | `./gradlew recordRoborazziAndroidHostTest` (then review the PNG diff before staging) |
-| Android app against a local backend | `./gradlew :androidApp:assembleLocalDebug`; lint: `./gradlew :androidApp:lintLocalDebug` |
+| Android app against a local backend | `./gradlew :androidApp:assembleLocalDebug` |
+| Static checks (detekt, Android Lint, Spotless) | `./gradlew spotlessCheck detekt lint` (all part of `check`); see Static checks below |
 | Coverage, `core:*` + view models | `./gradlew koverHtmlReportMobile` → `build/reports/kover/htmlMobile/index.html` |
 | Coverage gate | `./gradlew koverVerifyMobile` (also part of `check`) |
 | String-resource lint (`\'`, bare `%s`/`%d`) | `./gradlew checkStringResources` (every module; also part of `check`) |
@@ -378,6 +380,41 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
   the real Manrope / IBM Plex Sans Arabic faces load. Plain `testAndroidHostTest`
   (part of `build`) renders them without comparing; only `verify…` fails on a
   pixel difference.
+- **Static checks (M3-M17):**
+  - **detekt** runs on every module and every source set (`commonMain`, `androidMain`, `iosMain` and the
+    tests), from the `bahr.kmp.library` / `bahr.kmp.app` / `bahr.android.app` conventions (build-logic
+    `Detekt.kt`), with mrmans0n's Compose rules. One config, `config/detekt/detekt.yml`, on top of detekt's
+    defaults like bahr-be's; every override there says why. `./gradlew detekt` (or `:module:detekt`);
+    reports in `<module>/build/reports/detekt/`. A module's `detekt-baseline.xml`, when there is one, lists
+    findings that are known and deferred; each is explained in the table below.
+  - **Android Lint** on the Android side of every module (`lint`), and on the app with its dependencies
+    (`:androidApp:lintLocalDebug`, `checkDependencies`, so unused resources are seen across modules).
+    Warnings are errors; `lint.xml` turns off only the checks that disagree with a deliberate choice
+    (each with its reason). Reports in `<module>/build/reports/lint-results*.html`. In-code suppressions, each with
+    its reason next to it: `@SuppressLint`/`@Suppress` on `PushPermissions.NOTIFICATIONS` (InlinedApi),
+    `holdRemindersInUse` and `ContinueBookingViewModel.lifecycle` (StaticFieldLeak), `bahrAnimateItem`
+    (ModifierFactoryExtensionFunction), and `tools:ignore="UnusedAttribute"` on the manifest's `<application>`
+    (`enableOnBackInvokedCallback`, read from API 33 only).
+  - **detekt baseline** (M3-M17): 17 findings known and deferred, in the modules' `detekt-baseline.xml`. Each is
+    real but its fix is a refactor of its own (with screenshot risk, or Swift changes this step could not build
+    and run), not a static-check fix. Remove an entry when its code is reworked; never add one without a line here.
+
+    | Rule | Where | Why it waits |
+    |---|---|---|
+    | CyclomaticComplexMethod (9) | `BahrFormField`, `PhotoCorners` (TripCard), `TripListScreen`, `HoldScreen`, `DateRow` (BookingFormParts), `LineCard` (HostEarningsPane), `SeatBar` (ManifestParts), `TripMap` (iOS), `TripFacts` (TripOverview) | Deferred: each composable branches on its screen's state; splitting it is a refactor of its own, with a review of its goldens |
+    | ContentSlotReused (2) | `TripListScreen` (`header`), `HostModeScreen` (`earnings`) | The fix (`movableContentOf`) keeps the slot's state across the loading/loaded switch: a behaviour change |
+    | LongParameterList (2) | `startApp` (Android `AndroidEntry.kt`, iOS `MainViewController.kt`) | The platform entry points `:androidApp` and Swift call; a config object means changing both shells, iOS untestable here |
+    | LongParameterList (2) | `TripMapNativeStart`, `TripMapNativeMarker` (feature:map iosMain, `TripMapNativeViews.kt`) | Plain values Swift builds (the Google Maps SDK bridge); same as above |
+    | LongParameterList (1) | `InstallRegistrar` constructor | Koin constructor injection of its collaborators; grouping them is a DI change |
+    | LongParameterList (1) | `listBody` (PagedTripList) | The shared paged list's state and callbacks; a holder type is a core:catalog API change for every list |
+  - **Pre-commit hook** (`.githooks/pre-commit`): `./gradlew installGitHooks` once per clone sets
+    `git config core.hooksPath .githooks`. On commit it runs `spotlessCheck` + `detekt` on the modules whose
+    Kotlin is staged (the whole app when `config/detekt/`, the version catalog or `build-logic/` changes), and
+    stops the commit with the findings. Lint is too slow for a commit: it runs in `check` and CI.
+    `git commit --no-verify` skips the hook; `./gradlew check` runs the same checks (and the CI job, once M7 adds
+    it). The hook checks those modules' working tree, so stage whole files. `core.hooksPath` is set in the
+    repository's shared git config, so it applies to every worktree: a worktree on a branch from before M3-M17
+    (no `.githooks/`) runs no pre-commit hook at all.
 - **Transient errors** (the screen stays usable): inject `AppErrorController`
   into the view model and call `show(error)`; the app root's `BahrErrorHost`
   shows it as a localized snackbar. A message leaves the queue only when its

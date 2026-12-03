@@ -39,7 +39,7 @@ class TripMediaApiServiceTest {
     @Test
     fun `decodes photos and a video in the server's order`() =
         runTest {
-            val trip = trip(withMedia)
+            val trip = trip(WITH_MEDIA)
 
             val media = trip.media.orEmpty()
             assertEquals(listOf("photo", "video", "panorama", "photo"), media.map { it.kind })
@@ -56,7 +56,7 @@ class TripMediaApiServiceTest {
     @Test
     fun `the slider and the viewer get the media in order and without a kind they do not know`() =
         runTest {
-            val items = trip(withMedia).galleryMedia()
+            val items = trip(WITH_MEDIA).galleryMedia()
 
             assertEquals(3, items.size)
             assertIs<ViewerMedia.Photo>(items[0])
@@ -70,7 +70,7 @@ class TripMediaApiServiceTest {
     @Test
     fun `a server before M5-B4 sends no media and the photo gallery is used`() =
         runTest {
-            val trip = trip(galleryOnly)
+            val trip = trip(GALLERY_ONLY)
 
             assertNull(trip.media)
             val items = trip.galleryMedia()
@@ -92,7 +92,7 @@ class TripMediaApiServiceTest {
             "durationLabel":"17h","price":{"amount":450,"currency":"EGP"},
             "heroImage":{"url":"http://localhost:9000/bahr-assets/seed/card-dawn.png","width":600,"height":600}"""
 
-        val withMedia =
+        const val WITH_MEDIA =
             HEAD +
                 """,
             "gallery":[{"url":"http://localhost:9000/bahr-assets/seed/joy-boats.png","width":900,"height":560}],
@@ -108,7 +108,7 @@ class TripMediaApiServiceTest {
               {"kind":"photo","url":"http://localhost:9000/bahr-assets/seed/joy-market.png","width":900,"height":560}
             ]}}"""
 
-        val galleryOnly =
+        const val GALLERY_ONLY =
             HEAD +
                 """,
             "gallery":[{"url":"http://localhost:9000/bahr-assets/seed/joy-birds.png","width":900,"height":560}]}}"""

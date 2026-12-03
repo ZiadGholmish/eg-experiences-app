@@ -92,7 +92,7 @@ class ProvideAppLanguageTest {
         compose.onNodeWithText("الرحلات").assertExists()
         assertEquals("ar", Locale.getDefault().language)
         assertEquals("latn", Locale.getDefault().getUnicodeLocaleType("nu"))
-        assertEquals("1234 12.5", String.format("%d %.1f", 1234, 12.5))
+        assertEquals("1234 12.5", String.format(Locale.getDefault(), "%d %.1f", 1234, 12.5))
     }
 
     @Test
@@ -105,6 +105,6 @@ class ProvideAppLanguageTest {
 
         compose.onNodeWithText("Trips").assertExists()
         assertEquals("en", Locale.getDefault().language)
-        assertEquals("1234 12.5", String.format("%d %.1f", 1234, 12.5))
+        assertEquals("1234 12.5", String.format(Locale.getDefault(), "%d %.1f", 1234, 12.5))
     }
 }

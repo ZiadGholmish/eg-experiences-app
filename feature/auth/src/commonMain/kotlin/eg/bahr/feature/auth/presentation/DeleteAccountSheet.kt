@@ -50,6 +50,10 @@ import org.koin.compose.viewmodel.koinViewModel
  * `DeleteAccountSheetSlot`, so the Apple re-authentication stays in this feature. [onDismiss] when kept,
  * swiped away, or once the account is deleted (the session is then signed out and Profile follows it).
  */
+@Suppress(
+    // ViewModelForwarding reads `SideEffect(viewModel)` below as handing the view model on; it is only the effect's key.
+    "ViewModelForwarding",
+)
 @Composable
 internal fun DeleteAccountSheet(
     onDismiss: () -> Unit,

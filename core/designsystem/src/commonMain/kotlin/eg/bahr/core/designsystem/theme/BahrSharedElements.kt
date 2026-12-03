@@ -54,7 +54,8 @@ fun BahrSharedTransitions(
 fun Modifier.bahrSharedBounds(key: String?): Modifier {
     val transitions = LocalSharedTransitionScope.current
     val destination = LocalNavVisibilityScope.current
-    if (key == null || transitions == null || destination == null || BahrTheme.reducedMotion) return this
+    if (key == null || transitions == null) return this
+    if (destination == null || BahrTheme.reducedMotion) return this
     return with(transitions) {
         this@bahrSharedBounds.sharedBounds(
             sharedContentState = rememberSharedContentState(key),

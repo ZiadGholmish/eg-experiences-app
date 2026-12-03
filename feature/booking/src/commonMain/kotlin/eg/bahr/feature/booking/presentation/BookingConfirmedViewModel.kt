@@ -9,6 +9,7 @@ import eg.bahr.core.localization.unreachable
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.feature.booking.data.BookingRepository
+import eg.bahr.feature.booking.data.KeptBooking
 import eg.bahr.feature.booking.data.NO_TICKET_CODES
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
 import eg.bahr.feature.booking.model.BookingDto
@@ -215,18 +216,7 @@ internal class BookingConfirmedViewModel(
                 val kept = if (_uiState.value.booking == null) repository.keptBooking(ref) else null
                 // Shown first on the details only: right after paying, the kept booking is the hold before the payment,
                 // and the confirmation must not open on "not paid" (it stands in only if the server cannot be had).
-                kept?.takeIf { offersCancel }?.let { stored ->
-                    val placeholder = if (stored.booking.ticketState == TicketState.Confirmed) BoardingCode.Loading else BoardingCode.None
-                    _uiState.update {
-                        // Offline (MO-M3) the kept booking says how old it is at once, not after the read fails.
-                        it.copy(
-                            isLoading = false,
-                            booking = stored.booking,
-                            boarding = placeholder,
-                            keptSince = if (it.offline) stored.updatedAt else it.keptSince,
-                        )
-                    }
-                }
+                kept?.takeIf { offersCancel }?.let(::showKept)
                 coroutineScope {
                     // Asked alongside the booking, not after it: at the bus, on a weak signal, every round trip shows.
                     val ticket = async { repository.ticket(ref) }
@@ -241,40 +231,55 @@ internal class BookingConfirmedViewModel(
 
                         is AppResult.Failure -> {
                             ticket.cancel()
-                            val shown = _uiState.value.booking ?: kept?.booking
-                            // Only when the server cannot be reached (no signal, too weak to answer), as My trips: a server
-                            // error, or the server not knowing the booking, is said as such, never covered by the kept copy
-                            // (right after paying that copy would be the unpaid hold).
-                            if (shown != null && result.error.unreachable) {
-                                // The kept booking stays, never passed off as live; its code as the ticket keeps one.
-                                val boarding =
-                                    if (shown.ticketState ==
-                                        TicketState.Confirmed
-                                    ) {
-                                        fallback(result.error, shown = null)
-                                    } else {
-                                        BoardingCode.None
-                                    }
-                                val since = repository.keptBooking(ref)?.updatedAt ?: kept?.updatedAt
-                                _uiState.update { it.copy(isLoading = false, booking = shown, boarding = boarding, keptSince = since) }
-                                return@coroutineScope
-                            }
-                            // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
-                            val saved = if (result.error.unreachable) repository.savedTicket(ref) else null
-                            val boarding = saved?.let { shownAt(it, saved = true) } as? BoardingCode.Shown ?: BoardingCode.None
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    booking = null,
-                                    error = result.error,
-                                    boarding = boarding,
-                                    keptSince = null,
-                                )
-                            }
+                            onLoadFailure(result.error, kept)
                         }
                     }
                 }
             }
+    }
+
+    /** [load]'s first frame on the details: the kept booking, its code still a placeholder, while the server is asked. */
+    private fun showKept(stored: KeptBooking) {
+        val placeholder = if (stored.booking.ticketState == TicketState.Confirmed) BoardingCode.Loading else BoardingCode.None
+        _uiState.update {
+            // Offline (MO-M3) the kept booking says how old it is at once, not after the read fails.
+            it.copy(
+                isLoading = false,
+                booking = stored.booking,
+                boarding = placeholder,
+                keptSince = if (it.offline) stored.updatedAt else it.keptSince,
+            )
+        }
+    }
+
+    /** [load]'s booking read failed with [error]; [kept] is what [load] found on the phone before asking. */
+    private suspend fun onLoadFailure(
+        error: AppError,
+        kept: KeptBooking?,
+    ) {
+        val shown = _uiState.value.booking ?: kept?.booking
+        // Only when the server cannot be reached (no signal, too weak to answer), as My trips: a server
+        // error, or the server not knowing the booking, is said as such, never covered by the kept copy
+        // (right after paying that copy would be the unpaid hold).
+        if (shown != null && error.unreachable) {
+            // The kept booking stays, never passed off as live; its code as the ticket keeps one.
+            val boarding = if (shown.ticketState == TicketState.Confirmed) fallback(error, shown = null) else BoardingCode.None
+            val since = repository.keptBooking(ref)?.updatedAt ?: kept?.updatedAt
+            _uiState.update { it.copy(isLoading = false, booking = shown, boarding = boarding, keptSince = since) }
+            return
+        }
+        // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
+        val saved = if (error.unreachable) repository.savedTicket(ref) else null
+        val boarding = saved?.let { shownAt(it, saved = true) } as? BoardingCode.Shown ?: BoardingCode.None
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                booking = null,
+                error = error,
+                boarding = boarding,
+                keptSince = null,
+            )
+        }
     }
 
     /**

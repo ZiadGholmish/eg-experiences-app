@@ -55,6 +55,10 @@ import org.koin.compose.viewmodel.koinViewModel
  * time that screen starts the hold is read again from the server; scrolling the card out of view and
  * back does not.
  */
+@Suppress(
+    // ViewModelForwarding reads `SideEffect(viewModel, lifecycle)` below as handing the view model on; it is only a key.
+    "ViewModelForwarding",
+)
 @Composable
 internal fun ContinueBookingCard(
     onOpen: (HoldRoute) -> Unit,

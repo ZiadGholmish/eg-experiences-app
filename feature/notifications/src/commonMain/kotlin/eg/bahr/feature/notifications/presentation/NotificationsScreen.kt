@@ -399,7 +399,7 @@ private enum class InboxShown {
 @Composable
 private fun GroupLabel(
     group: InboxGroup,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Text(
         text = stringResource(if (group == InboxGroup.Today) Res.string.alerts_today else Res.string.alerts_earlier),

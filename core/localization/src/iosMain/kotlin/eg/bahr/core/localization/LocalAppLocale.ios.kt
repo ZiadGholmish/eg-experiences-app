@@ -9,10 +9,10 @@ import platform.Foundation.NSUserDefaults
 
 internal actual object LocalAppLocale {
     private const val LANG_KEY = "AppleLanguages"
-    private val Local = staticCompositionLocalOf { AppLanguage.default.tag }
+    private val LocalAppLocaleTag = staticCompositionLocalOf { AppLanguage.default.tag }
 
     actual val current: String
-        @Composable get() = Local.current
+        @Composable get() = LocalAppLocaleTag.current
 
     /**
      * Writing `AppleLanguages` is what makes `NSBundle` — and therefore
@@ -23,7 +23,7 @@ internal actual object LocalAppLocale {
         // Before the children resolve strings, so in composition; but only when the language changes,
         // not on every recomposition of each tab root (Compose audit L10).
         remember(value) { NSUserDefaults.standardUserDefaults.setObject(arrayListOf(value), LANG_KEY) }
-        return Local.provides(value)
+        return LocalAppLocaleTag.provides(value)
     }
 }
 

@@ -127,7 +127,7 @@ internal fun homeSectionContentType(section: HomeBlock): String = section.conten
 @Composable
 private fun Titled(
     title: String?,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     seeAll: (() -> Unit)? = null,
     titleSharedKey: String? = null,
     content: @Composable () -> Unit,

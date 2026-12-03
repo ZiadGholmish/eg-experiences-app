@@ -307,7 +307,7 @@ class BookingViewModelTest {
                 object : ActiveHoldStore {
                     override val hold = MutableStateFlow<StoredHold?>(null)
 
-                    override suspend fun save(hold: StoredHold): Unit = throw IllegalStateException("disk full")
+                    override suspend fun save(hold: StoredHold): Unit = error("disk full")
 
                     override suspend fun clear(ref: String) = Unit
                 }

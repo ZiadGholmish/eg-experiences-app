@@ -62,6 +62,11 @@ fun <T> bahrTweenOrNull(
  * around it changes, instant under reduce motion (null specs). The one list-item motion of the app: the paged trip
  * lists (core:catalog), the hosts directory, the reviews and the notifications (M3-M23, moved here from core:catalog).
  */
+@Suppress(
+    // A LazyItemScope extension, not a Modifier one (Android Lint's ModifierFactoryExtensionFunction): `Modifier.animateItem`
+    // is a member of LazyItemScope, which a Modifier extension can only reach with context parameters (not enabled here).
+    "ModifierFactoryExtensionFunction",
+)
 @Composable
 fun LazyItemScope.bahrAnimateItem(): Modifier =
     Modifier.animateItem(

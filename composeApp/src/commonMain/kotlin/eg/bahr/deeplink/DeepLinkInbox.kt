@@ -154,7 +154,8 @@ internal class DeepLinkInbox {
         val url = _pending.value ?: return
         val link = parser.parse(url)
         val wanted = (link as? DeepLink.Trip)?.language
-        if (wanted != null && wanted != destinations.language && languageAskedFor != url && !destinations.bookingInProgress) {
+        val asksAnotherLanguage = wanted != null && wanted != destinations.language && languageAskedFor != url
+        if (asksAnotherLanguage && !destinations.bookingInProgress) {
             languageAskedFor = url
             destinations.switchLanguage(wanted)
             return

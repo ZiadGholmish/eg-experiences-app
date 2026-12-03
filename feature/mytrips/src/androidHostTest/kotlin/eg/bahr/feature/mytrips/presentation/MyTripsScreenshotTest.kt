@@ -18,6 +18,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
@@ -402,6 +404,29 @@ class MyTripsScreenshotTest {
         }
         compose.onNodeWithTag(MY_TRIPS_LIST_TAG).performTouchInput { swipeDown() }
         compose.runOnIdle { assertEquals(1, pulls) }
+    }
+
+    /**
+     * M3-M17 review #4: a day trip that ended today is still Upcoming and may already be rated (`canReview`). Offline its
+     * "Rate your trip" is disabled, as on Past (MO-M3: a review needs the server); back online it is enabled again.
+     */
+    @Test
+    fun `an Upcoming booking's Rate your trip waits for a connection`() {
+        val endedToday =
+            MyTripsFixtures.upcoming().first().copy(canReview = true)
+        var offline by mutableStateOf(true)
+        compose.setContent {
+            Themed(AppLanguage.ENGLISH) {
+                MyTripsContent(
+                    state = onlyPast.copy(upcoming = SectionLoad.Loaded(listOf(endedToday)), pastTotal = 0, offline = offline),
+                    past = flowOf(PagingData.from(emptyList<MyBookingDto>(), loaded)).collectAsLazyPagingItems(),
+                    actions = MyTripsActions(),
+                )
+            }
+        }
+        compose.onNodeWithTag(RATE_TRIP_TAG).assertIsNotEnabled()
+        offline = false
+        compose.onNodeWithTag(RATE_TRIP_TAG).assertIsEnabled()
     }
 
     @Test

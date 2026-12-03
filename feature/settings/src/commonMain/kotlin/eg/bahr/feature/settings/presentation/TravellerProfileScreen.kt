@@ -130,7 +130,7 @@ private fun PublicTravellerProfile(
     publicId: String,
     onBack: () -> Unit,
     onTripClick: (slug: String) -> Unit,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     viewModel: TravellerProfileViewModel = koinViewModel(key = "traveller:$publicId") { parametersOf(publicId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -277,7 +277,7 @@ private fun LazyListScope.tripsSection(
 @Composable
 private fun Header(
     profile: TravellerProfileDto,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -457,13 +457,13 @@ private fun ReviewedTrip(
 @Composable
 private fun Title(
     text: StringResource,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) = SectionTitle(stringResource(text), modifier.semantics { heading() })
 
 @Composable
 private fun EmptyLine(
     text: StringResource,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) = Text(
     text = stringResource(text),
     style = MaterialTheme.typography.bodyMedium,

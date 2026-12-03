@@ -85,7 +85,7 @@ class BahrLikeButtonScreenshotTest {
     }
 
     @Composable
-    private fun Pills(modifier: Modifier) {
+    private fun Pills(modifier: Modifier = Modifier) {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
             COUNTS.forEach { count ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {

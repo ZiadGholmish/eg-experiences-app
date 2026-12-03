@@ -335,7 +335,7 @@ private fun Manifest(
                 BahrEmptyView(message = stringResource(Res.string.host_list_empty), modifier = Modifier.padding(vertical = BahrSpacing.xl))
             }
         }
-        itemsIndexed(departure.bookings, key = { _, it -> it.ref }, contentType = { _, _ -> KEY_TRAVELLER }) { index, traveller ->
+        itemsIndexed(departure.bookings, key = { _, booking -> booking.ref }, contentType = { _, _ -> KEY_TRAVELLER }) { index, traveller ->
             TravellerRow(
                 traveller = traveller,
                 tone = AVATAR_TONES[index % AVATAR_TONES.size],

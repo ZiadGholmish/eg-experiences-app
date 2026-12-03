@@ -1,5 +1,6 @@
 package eg.bahr
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -110,6 +111,10 @@ private var pushSmallIconInUse = 0
 private var paymentReturnUrlInUse = ""
 
 /** [startApp]'s hold reminders, for a server `hold_expiring` push shown in front (it takes the local one's place). */
+@SuppressLint(
+    // Holds the Application (startApp's receiver), never an Activity: the process-wide context a static may keep.
+    "StaticFieldLeak",
+)
 private var holdRemindersInUse: AndroidHoldReminders? = null
 
 /**

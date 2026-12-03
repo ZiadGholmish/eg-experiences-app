@@ -363,7 +363,8 @@ class HomeLayoutsScreenshotTest {
                         t(
                             arabic,
                             "الفلامنجو وقت الشروق يستاهل الصحيان بدري. المرشد كان فاهم وصبور، والفطار على المركب كان حلو جدًا.",
-                            "The flamingos at sunrise were worth the 4 am start. The guide knew every bird, and breakfast on the boat was lovely.",
+                            "The flamingos at sunrise were worth the 4 am start. The guide knew every bird, and " +
+                                "breakfast on the boat was lovely.",
                         ),
                     trip = HomeTripRefDto("burullus-dawn", t(arabic, "الفجر على بحيرة البرلس", "Dawn on Lake Burullus"), photo),
                 ),

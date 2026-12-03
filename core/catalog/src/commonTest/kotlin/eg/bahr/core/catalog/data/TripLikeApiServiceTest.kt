@@ -129,6 +129,7 @@ class TripLikeApiServiceTest {
 
         // A card with only what the contract requires; the likes are added before its last brace.
         const val CARD =
-            """{"slug":"burullus-dawn","title":"Dawn on Lake Burullus","durationLabel":"05:00 → 22:00","price":{"amount":45000,"currency":"EGP"}}"""
+            """{"slug":"burullus-dawn","title":"Dawn on Lake Burullus","durationLabel":"05:00 → 22:00",""" +
+                """"price":{"amount":45000,"currency":"EGP"}}"""
     }
 }

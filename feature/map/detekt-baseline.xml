@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:TripMap.ios.kt$@OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class) @Composable internal actual fun TripMap( scene: TripMapScene, events: TripMapEvents, contentPadding: PaddingValues, modifier: Modifier, )</ID>
+    <ID>LongParameterList:TripMapNativeViews.kt$TripMapNativeMarker$( val id: String, val lat: Double, val lng: Double, val icon: UIImage, val anchorX: Double, val anchorY: Double, val zIndex: Int, val tappable: Boolean, val accessibilityLabel: String, val growFrom: Double, )</ID>
+    <ID>LongParameterList:TripMapNativeViews.kt$TripMapNativeStart$( val lat: Double, val lng: Double, val zoom: Double, val placeholder: UIColor, val springStiffness: Double, val springDampingRatio: Double, /** The motion tokens' Standard curve (cubic-bezier x1, y1, x2, y2), for the pan. */ val easeX1: Double, val easeY1: Double, val easeX2: Double, val easeY2: Double, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

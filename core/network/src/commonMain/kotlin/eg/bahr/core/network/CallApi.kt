@@ -124,11 +124,11 @@ internal inline fun <R> catchingTransport(block: () -> AppResult<R>): AppResult<
     } catch (serialization: SerializationException) {
         // The body did not match the contract. Never retryable — it is a bug.
         AppResult.Failure(AppError.Serialization(serialization.message))
-    } catch (unresolved: UnresolvedAddressException) {
+    } catch (_: UnresolvedAddressException) {
         AppResult.Failure(AppError.Network)
-    } catch (timeout: HttpRequestTimeoutException) {
+    } catch (_: HttpRequestTimeoutException) {
         AppResult.Failure(AppError.Timeout)
-    } catch (io: IOException) {
+    } catch (_: IOException) {
         AppResult.Failure(AppError.Network)
     }
 
@@ -207,7 +207,7 @@ internal fun HttpResponse.serverTime(): Instant? =
 internal suspend inline fun <reified T> HttpResponse.decodeEnvelopeOrNull(): ApiEnvelope<T>? =
     try {
         body<ApiEnvelope<T>>()
-    } catch (noTransformation: NoTransformationFoundException) {
+    } catch (_: NoTransformationFoundException) {
         null
     } catch (convert: ContentConvertException) {
         throw SerializationException(convert.message, convert)

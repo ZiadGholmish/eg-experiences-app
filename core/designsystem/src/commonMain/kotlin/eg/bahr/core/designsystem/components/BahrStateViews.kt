@@ -128,6 +128,12 @@ fun BahrNoConnectionView(
  * [BahrNoConnectionView]'s picture, on its own for a screen that lays out its own state (Alerts): a loop while
  * on screen, its still frame under reduced motion, and the cloud-off disc if the file cannot be read.
  */
+@Suppress(
+    // The modifier is used twice but applied once: BahrLottie draws `fallback` instead of its own box (never inside it), so
+    // either the player or the disc takes the caller's modifier, never both.
+    "ModifierReused",
+    "ModifierNotUsedAtRoot",
+)
 @Composable
 fun BahrNoConnectionArt(
     modifier: Modifier = Modifier,
@@ -146,7 +152,7 @@ const val BAHR_NO_CONNECTION_TAG = "bahr_no_connection"
 
 /** The still picture when the animation's file cannot be read: Alerts' error disc before M6-M4. */
 @Composable
-private fun CloudOffDisc(modifier: Modifier) {
+private fun CloudOffDisc(modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         Box(
             contentAlignment = Alignment.Center,
@@ -170,7 +176,7 @@ private fun CloudOffDisc(modifier: Modifier) {
 private fun IllustratedError(
     message: String,
     retryLabel: String,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     onRetry: (() -> Unit)?,
     title: String?,
     art: (@Composable () -> Unit)?,
@@ -193,7 +199,7 @@ private fun IllustratedErrorColumn(
     onRetry: (() -> Unit)?,
     title: String?,
     art: (@Composable () -> Unit)?,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.padding(BahrSpacing.xl),

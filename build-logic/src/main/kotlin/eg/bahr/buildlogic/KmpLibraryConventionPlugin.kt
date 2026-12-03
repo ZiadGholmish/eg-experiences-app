@@ -16,6 +16,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
         with(target) {
             configureKotlinMultiplatform()
             configureSpotless()
+            configureDetekt()
             registerStringResourceCheck()
             configureKoverVariant()
         }

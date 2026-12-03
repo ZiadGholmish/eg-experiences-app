@@ -517,7 +517,7 @@ private fun sheetTitle(sheet: ProfileSheet): String =
     )
 
 @Composable
-private fun ProfileSheetBody(
+private fun ColumnScope.ProfileSheetBody(
     sheet: ProfileSheet,
     state: ProfileUiState,
     appVersion: String,
@@ -594,7 +594,7 @@ private fun AppearanceChoice(
 }
 
 @Composable
-private fun AboutBody(appVersion: String) {
+private fun ColumnScope.AboutBody(appVersion: String) {
     Text(
         text = stringResource(Res.string.settings_about_line),
         style = MaterialTheme.typography.bodyLarge,

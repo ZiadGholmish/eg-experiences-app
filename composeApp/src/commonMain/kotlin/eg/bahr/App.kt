@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -108,8 +109,8 @@ fun App(
         val upcomingTrips by koinInject<UpcomingTrips>().count.collectAsStateWithLifecycle()
         val titles = AppTab.entries.map { stringResource(it.title) }
         val spoken =
-            AppTab.entries.mapIndexed { index, it ->
-                bahrNavigationSpokenLabel(titles[index], it.badgeCount(upcomingTrips), it.badgeSpoken)
+            AppTab.entries.mapIndexed { index, tab ->
+                bahrNavigationSpokenLabel(titles[index], tab.badgeCount(upcomingTrips), tab.badgeSpoken)
             }
         val content =
             IosBarContent(
@@ -121,7 +122,8 @@ fun App(
                 // As Android's bar: the tabs not selected are muted, so the bar stays calm.
                 unselectedTint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        LaunchedEffect(content) { onBarContent(content) }
+        val barContent by rememberUpdatedState(onBarContent)
+        LaunchedEffect(content) { barContent(content) }
         AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion)
         val state by tabs.state.collectAsStateWithLifecycle()
         if (state.selected == tab) CompleteProfileSheetSlot()

@@ -1,0 +1,8 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ContentSlotReused:TripListScreen.kt$header</ID>
+    <ID>CyclomaticComplexMethod:TripListScreen.kt$@Composable internal fun TripListScreen( onTripClick: (slug: String) -&gt; Unit, modifier: Modifier = Modifier, header: @Composable (gap: Modifier) -&gt; Unit = {}, onAction: (HomeAction) -&gt; Unit = {}, onSearch: () -&gt; Unit = {}, onMap: (() -&gt; Unit)? = null, onAlerts: (() -&gt; Unit)? = null, unreadAlerts: StateFlow&lt;Int?&gt; = NoUnreadAlerts, scrollToTop: Flow&lt;Unit&gt; = emptyFlow(), onSignIn: () -&gt; Unit = {}, viewModel: TripListViewModel = koinViewModel(), )</ID>
+  </CurrentIssues>
+</SmellBaseline>

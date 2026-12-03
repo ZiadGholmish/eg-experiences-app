@@ -23,7 +23,12 @@ The Java backend in `../be/` is a superseded, read-only reference.
   `local.properties.example`); it defaults to `http://10.0.2.2:8084/api/v1/`,
   which is the host machine as seen from the emulator. Lint: `./gradlew :androidApp:lintLocalDebug`.
 - `./gradlew spotlessApply` before every commit. `./gradlew installGitHooks`
-  once after cloning installs a pre-commit hook that enforces it.
+  once after cloning enables the versioned pre-commit hook (`.githooks/`): `spotlessCheck`
+  and `detekt` on the staged modules.
+- `./gradlew detekt` — detekt + Compose rules on every module and source set
+  (`config/detekt/detekt.yml`); `./gradlew lint` — Android Lint, warnings as errors
+  (`lint.xml`). Both are part of `check`. Fix a finding rather than suppress it; a
+  suppression or baseline entry needs a comment saying why (README → Testing → Static checks).
 - `./gradlew allTests` — common tests on both targets.
 - `./gradlew :architecture-tests:test` — `ModuleGraphTest` (Konsist): the module
   graph from the `bahr-modularization` skill, read from the real Gradle

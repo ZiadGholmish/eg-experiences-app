@@ -144,7 +144,8 @@ class HostBoardingApiServiceTest {
     private companion object {
         /** The contract's `scanned` example. */
         const val QR =
-            "AQEBmafCWx58PZ8AGis8TV5vAZmnwlsefD2fAAAAAADQAQAAAAFrAMLgawIUYEQUjDt0gtw18VtKx3xr1kvZJNuOvhCt4xY1pyfySN5sOxaWPxbUkmMbAUmwZlQiHeXhL0jlbpQivNhRY4uvvQg"
+            "AQEBmafCWx58PZ8AGis8TV5vAZmnwlsefD2fAAAAAADQAQAAAAFrAMLgawIUYEQUjDt0gtw18VtKx3xr1kvZJNuOvhCt4xY1pyfySN5sOx" +
+                "aWPxbUkmMbAUmwZlQiHeXhL0jlbpQivNhRY4uvvQg"
 
         /** The contract's `boarded`, `wrongDeparture` and `notValid` examples. */
         const val BOARDED =

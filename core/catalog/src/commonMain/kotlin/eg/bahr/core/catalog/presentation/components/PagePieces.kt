@@ -87,8 +87,8 @@ fun InitialAvatar(
     name: String?,
     tint: Tint,
     size: Dp,
-    image: String? = null,
     modifier: Modifier = Modifier,
+    image: String? = null,
 ) {
     val colors = tint.colors()
     Box(

@@ -170,7 +170,7 @@ internal fun HomeLayoutSkeleton(
 @Composable
 private fun ImageSkeleton(
     layout: HomeLayout,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     hero: Boolean = false,
 ) {
     BahrSkeletonBlock(

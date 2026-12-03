@@ -1,0 +1,7 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:BahrFormField.kt$@Composable fun BahrFormField( modifier: Modifier = Modifier, props: BahrFormField.Props, )</ID>
+  </CurrentIssues>
+</SmellBaseline>

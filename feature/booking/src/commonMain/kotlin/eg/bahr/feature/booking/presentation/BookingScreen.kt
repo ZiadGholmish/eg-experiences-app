@@ -18,6 +18,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,9 +94,11 @@ internal fun BookingScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val heldOut by rememberUpdatedState(onHeld)
+    val holdEndedHandled by rememberUpdatedState(onHoldEndedHandled)
     LaunchedEffect(state.held) {
         val held = state.held ?: return@LaunchedEffect
-        onHeld(held, state.heldAlready)
+        heldOut(held, state.heldAlready)
         viewModel.onHeldHandled()
     }
 
@@ -102,16 +106,27 @@ internal fun BookingScreen(
     LaunchedEffect(holdEnded) {
         val expired = holdEnded ?: return@LaunchedEffect
         viewModel.onHoldEnded(expired)
-        onHoldEndedHandled()
+        holdEndedHandled()
     }
 
+    val formActions =
+        remember(viewModel) {
+            BookingFormActions(
+                onSelectDeparture = viewModel::selectDeparture,
+                onDecreaseParty = viewModel::decreaseParty,
+                onIncreaseParty = viewModel::increaseParty,
+                onNameChange = viewModel::setGuestName,
+                onPhoneChange = viewModel::setGuestPhone,
+                onPlaceHold = viewModel::placeHold,
+            )
+        }
     Column(modifier = modifier.fillMaxSize().imePadding()) {
         BookingTopBar(title = stringResource(Res.string.booking_step_title), step = 1, onBack = onBack)
         val trip = state.trip
         val loadError = state.loadError
         Box(modifier = Modifier.weight(1f)) {
             when {
-                trip != null -> BookingForm(state, trip, viewModel)
+                trip != null -> BookingForm(state, trip, formActions)
                 // M6-M4: the trip could not be read for want of a network.
                 loadError?.isOffline == true -> BahrNoConnectionView(onRetry = viewModel::load, ground = BahrLottie.Ground.Background)
                 loadError != null ->
@@ -127,11 +142,21 @@ internal fun BookingScreen(
     }
 }
 
+/** What the form's controls call: the view model's methods, so the form never holds the view model itself. */
+private class BookingFormActions(
+    val onSelectDeparture: (departureId: String) -> Unit,
+    val onDecreaseParty: () -> Unit,
+    val onIncreaseParty: () -> Unit,
+    val onNameChange: (String) -> Unit,
+    val onPhoneChange: (String) -> Unit,
+    val onPlaceHold: () -> Unit,
+)
+
 @Composable
 private fun BookingForm(
     state: BookingUiState,
     trip: BookingTripDto,
-    viewModel: BookingViewModel,
+    actions: BookingFormActions,
 ) {
     Column(
         modifier =
@@ -146,7 +171,7 @@ private fun BookingForm(
         DateRows(
             departures = state.departures,
             selectedId = state.selectedDeparture?.id,
-            onSelect = viewModel::selectDeparture,
+            onSelect = actions.onSelectDeparture,
         )
         PartyStepper(
             partySize = state.partySize,
@@ -154,16 +179,16 @@ private fun BookingForm(
             seatsLeftCap = state.seatsLeftCap,
             canDecrease = state.canDecreaseParty,
             canIncrease = state.canIncreaseParty,
-            onDecrease = viewModel::decreaseParty,
-            onIncrease = viewModel::increaseParty,
+            onDecrease = actions.onDecreaseParty,
+            onIncrease = actions.onIncreaseParty,
         )
         GuestDetails(
             name = state.guestName,
             phone = state.guestPhone,
             phoneValid = state.isPhoneValid,
-            onNameChange = viewModel::setGuestName,
-            onPhoneChange = viewModel::setGuestPhone,
-            onDone = viewModel::placeHold,
+            onNameChange = actions.onNameChange,
+            onPhoneChange = actions.onPhoneChange,
+            onDone = actions.onPlaceHold,
         )
         PriceSummary(
             pricePerPerson = state.selectedDeparture?.price ?: trip.price,

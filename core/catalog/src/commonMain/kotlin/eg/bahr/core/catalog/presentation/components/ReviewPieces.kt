@@ -126,10 +126,11 @@ const val SEE_ALL_REVIEWS_TAG = "see_all_reviews"
 @Composable
 fun ReviewCard(
     review: ReviewDto,
+    modifier: Modifier = Modifier,
     onAuthorClick: ((publicId: String?) -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
-    BahrCard(modifier = Modifier.fillMaxWidth()) {
+    BahrCard(modifier = modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(BahrSpacing.lg), verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
                 ReviewAuthor(
@@ -263,8 +264,8 @@ const val REVIEW_PHOTO_TAG = "review_photo"
  * Public since MH-M1: Home's review cards are its second caller.
  */
 @Composable
-fun VerifiedTrip() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+fun VerifiedTrip(modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
         Icon(
             BahrIcons.Verified.filled(),
             contentDescription = null,
@@ -285,11 +286,14 @@ fun VerifiedTrip() {
  * its second caller.
  */
 @Composable
-fun ReviewStars(rating: Int) {
+fun ReviewStars(
+    rating: Int,
+    modifier: Modifier = Modifier,
+) {
     val shown = rating.coerceIn(MIN_STARS, MAX_STARS)
     val spoken = stringResource(Res.string.host_rating_average, shown.toString())
     Row(
-        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+        modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs),
     ) {
         repeat(MAX_STARS) { index ->

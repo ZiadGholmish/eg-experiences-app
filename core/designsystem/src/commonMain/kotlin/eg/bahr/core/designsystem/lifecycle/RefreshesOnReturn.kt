@@ -3,6 +3,7 @@ package eg.bahr.core.designsystem.lifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -15,8 +16,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 @Composable
 fun RefreshesOnReturn(refresh: () -> Unit) {
     var shown by rememberSaveable { mutableStateOf(false) }
+    // The effect outlives recompositions (keyed on Unit): it calls the latest [refresh], not the first one.
+    val currentRefresh by rememberUpdatedState(refresh)
     LifecycleResumeEffect(Unit) {
-        if (shown) refresh() else shown = true
+        if (shown) currentRefresh() else shown = true
         onPauseOrDispose {}
     }
 }

@@ -339,7 +339,7 @@ private fun SoldOutNotice(
     full: DepartureDto,
     alternative: DepartureDto?,
     waitlist: WaitlistPanelState,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val c = MaterialTheme.colorScheme
     Column(
@@ -384,7 +384,7 @@ private fun SoldOutNotice(
 @Composable
 private fun PolicyNote(
     policy: PolicyDto,
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
 ) {
     val color = BahrTheme.colors.onSurfaceSecondary
     val style = MaterialTheme.typography.labelMedium
@@ -399,7 +399,7 @@ private fun PolicyNote(
  * fixed copy and is text.
  */
 @Composable
-private fun PolicyNoteSkeleton(modifier: Modifier) {
+private fun PolicyNoteSkeleton(modifier: Modifier = Modifier) {
     val style = MaterialTheme.typography.labelMedium
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
         LinesSkeleton(style, widthFraction = POLICY_SKELETON_FRACTION)

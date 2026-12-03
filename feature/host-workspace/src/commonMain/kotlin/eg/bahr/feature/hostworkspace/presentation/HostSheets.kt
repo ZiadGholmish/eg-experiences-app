@@ -110,7 +110,7 @@ internal fun HostSheet(
     props: BahrBottomSheet.Props,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (inSheet) BahrBottomSheet(props = props, content = content) else BahrBottomSheetContent(props, null, content)
+    if (inSheet) BahrBottomSheet(props = props, content = content) else BahrBottomSheetContent(props, content = content)
 }
 
 internal class BroadcastActions(
@@ -323,7 +323,7 @@ internal fun ManualBookingSheet(
 }
 
 @Composable
-private fun ManualFields(
+private fun ColumnScope.ManualFields(
     form: ManualForm,
     dayLabel: String,
     actions: ManualActions,
@@ -436,7 +436,7 @@ private fun ManualFields(
 }
 
 @Composable
-private fun ManualReview(form: ManualForm) {
+private fun ColumnScope.ManualReview(form: ManualForm) {
     Column(
         modifier =
             Modifier

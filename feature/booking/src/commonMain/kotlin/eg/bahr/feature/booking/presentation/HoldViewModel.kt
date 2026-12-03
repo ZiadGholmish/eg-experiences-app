@@ -251,7 +251,8 @@ internal class HoldViewModel(
                 val wasOffline = _uiState.value.offline
                 _uiState.update { it.copy(offline = !online) }
                 // Back online while the screen is shown (it ticks): the hold as the server has it now, as on a return.
-                if (online && wasOffline && ticker?.isActive == true && !_uiState.value.phase.isEnded) reread()
+                val shown = ticker?.isActive == true && !_uiState.value.phase.isEnded
+                if (online && wasOffline && shown) reread()
             }
         }
     }
@@ -743,7 +744,8 @@ internal class HoldViewModel(
      */
     fun releaseAndHoldAgain() {
         val state = _uiState.value
-        if (!state.attemptsExhausted || state.payment != PaymentStep.Choosing || state.isReleasing || state.phase.isEnded) return
+        val offered = state.attemptsExhausted && state.payment == PaymentStep.Choosing
+        if (!offered || state.isReleasing || state.phase.isEnded) return
         if (state.offline) return
         _uiState.update { it.copy(isReleasing = true, releaseError = null) }
         releaseSeats()

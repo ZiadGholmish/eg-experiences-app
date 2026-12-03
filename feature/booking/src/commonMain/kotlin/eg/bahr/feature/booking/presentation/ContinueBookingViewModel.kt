@@ -77,6 +77,11 @@ internal class ContinueBookingViewModel(
     )
 
     /** The host screen's lifecycle, once [attach]ed; observed until this view model is cleared. */
+    @Suppress(
+        // Android Lint's StaticFieldLeak reads a Lifecycle as a context. It is replaced on each attach (a recreated screen
+        // attaches its own) and AndroidX's LifecycleRegistry keeps only a weak reference to its Activity.
+        "StaticFieldLeak",
+    )
     private var lifecycle: Lifecycle? = null
     private val lifecycleObserver =
         LifecycleEventObserver { _, event ->
