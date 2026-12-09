@@ -78,6 +78,7 @@ import eg.bahr.core.localization.generated.resources.booking_total
 import eg.bahr.core.localization.generated.resources.mytrips_rate_trip
 import eg.bahr.core.localization.generated.resources.ticket_add_to_calendar
 import eg.bahr.core.localization.generated.resources.ticket_directions
+import eg.bahr.core.localization.generated.resources.ticket_join_group
 import eg.bahr.core.localization.generated.resources.ticket_not_found
 import eg.bahr.core.localization.generated.resources.ticket_note_called_off
 import eg.bahr.core.localization.generated.resources.ticket_note_cancelled
@@ -857,7 +858,8 @@ private fun WhereToStand(text: String) {
 
 /**
  * The host's WhatsApp (coral: the one step forward here) when the server sent the link; "Add Sat 10 Oct to calendar"
- * when it sent the event (HANDOFF §6's second action, on `primaryContainer`); then after paying the way back to the
+ * when it sent the event (HANDOFF §6's second action, on `primaryContainer`), "Join the trip group" before it when the
+ * server sent the host's group link (MW2-M1); then after paying the way back to the
  * trips, or on a booking's details "Rate your trip" (when it may be rated) and the trip's page; and on a confirmed
  * ticket the note to take a screenshot.
  */
@@ -893,6 +895,20 @@ private fun TicketActions(
                 onClick = { uriHandler.openUri(whatsapp) },
                 leadingIcon = BahrIcons.Chat.outlined(),
                 modifier = Modifier.fillMaxWidth().testTag(TICKET_WHATSAPP_TAG),
+            )
+        }
+        // MW2-M1: the host's WhatsApp group of the date. The https link opens WhatsApp where it is installed and the
+        // browser otherwise (the OS decides); on a confirmed ticket only, since a booking kept offline may be stale. Not
+        // coral (the host's WhatsApp is the page's one coral step), and offline too: only another app is opened.
+        val group = booking.groupLink?.takeIf { it.isNotBlank() && ticket == TicketState.Confirmed }
+        if (group != null) {
+            val uriHandler = LocalUriHandler.current
+            SecondaryButton(
+                icon = BahrIcons.Groups,
+                text = stringResource(Res.string.ticket_join_group),
+                // A phone with nothing to open a web link would throw: then the tap does nothing, as for the host's phone.
+                onClick = { runCatching { uriHandler.openUri(group) } },
+                tag = TICKET_JOIN_GROUP_TAG,
             )
         }
         val event = remember(booking.calendar) { booking.calendar?.toEvent() }
@@ -1150,6 +1166,9 @@ internal const val TICKET_HOST_PHONE_TAG = "ticket_host_phone"
 internal const val TICKET_BACK_TAG = "ticket_back"
 internal const val TICKET_VIEW_TRIP_TAG = "ticket_view_trip"
 internal const val TICKET_RATE_TAG = "ticket_rate"
+
+/** For tests (MW2-M1): "Join the trip group". */
+internal const val TICKET_JOIN_GROUP_TAG = "ticket_join_group"
 
 /** For tests (MV-M13): "Add to calendar". */
 internal const val TICKET_CALENDAR_TAG = "ticket_calendar"

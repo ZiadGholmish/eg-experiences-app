@@ -108,4 +108,7 @@ object ApiErrorReasons {
      * (not paid in the app, a payment under way, expired, completed, entered by its host, its date called off).
      */
     const val BOOKING_NOT_CANCELLABLE = "BOOKING_NOT_CANCELLABLE"
+
+    /** CONFLICT (since MW2-B1): `sendGroupLink` on a date with no WhatsApp group link (removed meanwhile); nothing sent. */
+    const val NO_GROUP_LINK = "NO_GROUP_LINK"
 }

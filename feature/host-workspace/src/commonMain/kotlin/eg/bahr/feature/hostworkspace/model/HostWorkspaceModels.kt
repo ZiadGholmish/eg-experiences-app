@@ -121,6 +121,32 @@ internal data class HostDepartureDto(
     val seatsBoarded: Int? = null,
     /** Since M6-B11: the date's money from the ledger (every month). Null from an older server: the row is not shown. */
     val money: HostEarningsFiguresDto? = null,
+    /** Since MW2-B1: the date's WhatsApp group link (`setGroupLink`); null while it has none, and from an older server. */
+    val groupLink: HostGroupLinkDto? = null,
+)
+
+/** openapi `HostDepartureGroupLink` (MW2-B1). [url] is the server's canonical `https://chat.whatsapp.com/<code>`. */
+@Serializable
+internal data class HostGroupLinkDto(
+    val url: String,
+    val setAt: String,
+    /** How many of the manifest's bookings were sent this link: queued, never "received". */
+    val sentCount: Int,
+)
+
+/** `setGroupLink`'s body. */
+@Serializable
+internal data class GroupLinkRequest(
+    val url: String,
+)
+
+/** openapi `GroupLinkSendReceipt` (`sendGroupLink`), counted in bookings. */
+@Serializable
+internal data class GroupLinkSendReceiptDto(
+    val sentTo: Int,
+    val alreadySent: Int,
+    val unreachable: Int,
+    val sentAt: String,
 )
 
 @Serializable
@@ -152,6 +178,11 @@ internal data class HostTravellerDto(
     val bookedAt: String,
     /** Since M5-B6: when the host marked it boarded; null until then, again after an undo, and from an older server. */
     val boardedAt: String? = null,
+    /**
+     * Since MW2-B1: when the date's current group link was queued to this booking; null when it was not (yet), for
+     * everyone after the link is replaced, and from an older server. Queued, not delivered: the app never says "received".
+     */
+    val groupLinkSentAt: String? = null,
 ) {
     val manual: Boolean get() = source == SOURCE_MANUAL
 

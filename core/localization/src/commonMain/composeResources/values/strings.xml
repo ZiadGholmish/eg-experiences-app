@@ -994,4 +994,50 @@
     <string name="collection_ended_body">Its trips may still be on sale. Have a look on Home.</string>
     <string name="collection_back_home">Back to Home</string>
     <string name="action_share">Share</string>
+    <!-- MW2-M1: the WhatsApp group link of a host's date, and the traveller's "Join the trip group". -->
+    <string name="host_group_title">WhatsApp group</string>
+    <string name="host_group_intro">Paste your group’s invite link and we send it to your confirmed travellers.</string>
+    <string name="host_group_add">Add link</string>
+    <string name="host_group_saved_at">Saved %1$s</string>
+    <plurals name="host_group_queued_of">
+        <item quantity="one">On its way to %1$d of %2$d booking</item>
+        <item quantity="other">On its way to %1$d of %2$d bookings</item>
+    </plurals>
+    <string name="host_group_send_cta">Send to all (%1$d not sent yet)</string>
+    <string name="host_group_all_sent">Every booking has been sent this link.</string>
+    <plurals name="host_group_no_phone">
+        <item quantity="one">%1$d booking has no phone number, so it can’t be sent the link.</item>
+        <item quantity="other">%1$d bookings have no phone number, so they can’t be sent the link.</item>
+    </plurals>
+    <string name="host_group_nobody">Nobody is booked yet. Travellers who book in the app get the link with their confirmation.</string>
+    <string name="host_group_auto_note">From now on, travellers who book in the app get it with their confirmation. Bookings you add yourself get it when you send.</string>
+    <string name="host_group_replace">Replace</string>
+    <string name="host_group_remove">Remove</string>
+    <string name="host_group_change_note">Changing the link means sending it again: nobody has the new one yet.</string>
+    <string name="host_group_closed">This date is closed, so the link can only be removed.</string>
+    <string name="host_group_edit_intro">Make the group in your own WhatsApp first, then copy its invite link.</string>
+    <string name="host_group_edit_title">Group invite link</string>
+    <string name="host_group_replace_title">Replace the group link</string>
+    <string name="host_group_field">Invite link</string>
+    <string name="host_group_field_hint">In WhatsApp: group info › Invite via link › Copy link.</string>
+    <string name="host_group_placeholder">https://chat.whatsapp.com/…</string>
+    <string name="host_group_paste">Paste</string>
+    <string name="host_group_save">Save</string>
+    <string name="host_group_save_note">Saving sends nothing. Send it from the card when you’re ready.</string>
+    <string name="host_group_invalid">That isn’t a WhatsApp group invite link (%1$s).</string>
+    <string name="host_group_nothing_to_paste">Nothing to paste. Copy the group’s invite link in WhatsApp first.</string>
+    <string name="host_group_remove_title">Remove the group link?</string>
+    <string name="host_group_remove_body">Travellers won’t see it on their booking any more, and messages not sent yet are dropped. Those already sent stay sent.</string>
+    <string name="host_group_remove_confirm">Remove link</string>
+    <string name="host_group_not_open">This date isn’t open any more, so the link can’t be changed or sent.</string>
+    <string name="host_group_too_soon">Too many tries just now. Try again at %1$s.</string>
+    <string name="host_group_too_soon_unknown">Too many tries just now. Try again later.</string>
+    <string name="host_group_no_link">This date has no group link any more. Add one first.</string>
+    <string name="host_group_no_answer">We didn’t hear back. Try again: nobody gets the link twice.</string>
+    <string name="host_group_saved_notice">Group link saved. Send it to your travellers when you’re ready.</string>
+    <string name="host_group_replaced_notice">New link saved. Nobody has it yet, so send it again.</string>
+    <string name="host_group_removed_notice">Group link removed.</string>
+    <string name="host_group_sent_notice">Link on its way to %1$d. Sent before: %2$d. No phone to send to: %3$d.</string>
+    <string name="host_group_queued_at">Group link queued %1$s</string>
+    <string name="ticket_join_group">Join the trip group</string>
 </resources>

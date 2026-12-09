@@ -222,6 +222,8 @@ internal fun TravellerRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 traveller.boardedAt?.let(::parseInstant)?.let { at -> Boarded(at) }
+                // MW2-M1: the group link was queued to this booking (never "received": the server cannot know that).
+                traveller.groupLinkSentAt?.let(::parseInstant)?.let { at -> GroupLinkQueued(at) }
             }
             Text(
                 text = stringResource(Res.string.host_party, traveller.partySize),

@@ -68,6 +68,10 @@ import eg.bahr.core.localization.generated.resources.host_closed_cancelled
 import eg.bahr.core.localization.generated.resources.host_closed_completed
 import eg.bahr.core.localization.generated.resources.host_collected
 import eg.bahr.core.localization.generated.resources.host_dismiss
+import eg.bahr.core.localization.generated.resources.host_group_removed_notice
+import eg.bahr.core.localization.generated.resources.host_group_replaced_notice
+import eg.bahr.core.localization.generated.resources.host_group_saved_notice
+import eg.bahr.core.localization.generated.resources.host_group_sent_notice
 import eg.bahr.core.localization.generated.resources.host_legend
 import eg.bahr.core.localization.generated.resources.host_legend_held
 import eg.bahr.core.localization.generated.resources.host_list_empty
@@ -104,6 +108,8 @@ import eg.bahr.feature.hostworkspace.model.HostEarningsFiguresDto
 import eg.bahr.feature.hostworkspace.model.HostMoneyDto
 import eg.bahr.feature.hostworkspace.model.HostTravellerDto
 import eg.bahr.feature.hostworkspace.presentation.components.AVATAR_TONES
+import eg.bahr.feature.hostworkspace.presentation.components.GroupLinkCard
+import eg.bahr.feature.hostworkspace.presentation.components.GroupLinkCardActions
 import eg.bahr.feature.hostworkspace.presentation.components.HostTopBar
 import eg.bahr.feature.hostworkspace.presentation.components.SeatBar
 import eg.bahr.feature.hostworkspace.presentation.components.StatTile
@@ -150,6 +156,13 @@ internal fun HostDepartureScreen(
                 onManual = { viewModel.openManualBooking(language.tag) },
                 onMarkPaid = viewModel::openMarkPaid,
                 onDismissNotice = viewModel::dismissNotice,
+                group =
+                    GroupLinkCardActions(
+                        onAdd = viewModel::openGroupLink,
+                        onRemove = viewModel::openRemoveGroupLink,
+                        onSend = viewModel::sendGroupLink,
+                        onDismissProblem = viewModel::dismissGroupLinkProblem,
+                    ),
             ),
     )
     val departure = state.departure
@@ -189,6 +202,24 @@ internal fun HostDepartureScreen(
     state.markPaid?.let { form ->
         MarkPaidSheet(form = form, actions = MarkPaidActions(onConfirm = viewModel::confirmMarkPaid, onDismiss = viewModel::closeMarkPaid))
     }
+    state.groupLink.editor?.let { editor ->
+        GroupLinkEditorSheet(
+            editor = editor,
+            actions =
+                GroupLinkEditorActions(
+                    onInput = viewModel::onGroupLinkInput,
+                    onPasted = viewModel::onGroupLinkPasted,
+                    onSave = viewModel::saveGroupLink,
+                    onDismiss = viewModel::closeGroupLink,
+                ),
+        )
+    }
+    state.groupLink.removal?.let { removal ->
+        GroupLinkRemovalSheet(
+            removal = removal,
+            actions = GroupLinkRemovalActions(onConfirm = viewModel::confirmRemoveGroupLink, onDismiss = viewModel::closeRemoveGroupLink),
+        )
+    }
 }
 
 internal class HostDepartureActions(
@@ -200,6 +231,8 @@ internal class HostDepartureActions(
     val onScan: () -> Unit = {},
     val onMarkPaid: (HostTravellerDto) -> Unit = {},
     val onDismissNotice: () -> Unit = {},
+    /** MW2-M1: the WhatsApp group card's buttons. */
+    val group: GroupLinkCardActions = GroupLinkCardActions(),
 )
 
 /** Stateless, for the screenshot tests. */
@@ -306,6 +339,10 @@ private fun Manifest(
                 SeatBar(booked = departure.seatsBooked, held = departure.seatsHeld, capacity = departure.capacity, description = legend)
                 Text(legend, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
+        }
+        // MW2-M1: the date's WhatsApp group, above who is on the bus (a closed date without a link has nothing to show).
+        if (departure.status == HostDepartureStatus.OPEN || departure.groupLink != null) {
+            item(key = KEY_GROUP, contentType = KEY_GROUP) { GroupLinkCard(departure, state.groupLink, actions.group) }
         }
         item(key = KEY_LIST_HEADER, contentType = KEY_LIST_HEADER) {
             Column(Modifier.padding(top = BahrSpacing.sm), verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
@@ -456,12 +493,17 @@ private fun Notice(
     notice: ManifestNotice,
     onDismiss: () -> Unit,
 ) {
-    val warning = notice == ManifestNotice.CheckList
+    val warning = notice == ManifestNotice.CheckList || (notice as? ManifestNotice.GroupLinkSaved)?.replaced == true
     val text =
         when (notice) {
             ManifestNotice.CheckList -> stringResource(Res.string.host_manual_check_notice)
             is ManifestNotice.BookingAdded -> stringResource(Res.string.host_manual_added, notice.name)
             is ManifestNotice.MarkedPaid -> stringResource(Res.string.host_mark_paid_done, notice.name)
+            is ManifestNotice.GroupLinkSaved ->
+                stringResource(if (notice.replaced) Res.string.host_group_replaced_notice else Res.string.host_group_saved_notice)
+            ManifestNotice.GroupLinkRemoved -> stringResource(Res.string.host_group_removed_notice)
+            is ManifestNotice.GroupLinkSent ->
+                stringResource(Res.string.host_group_sent_notice, notice.sentTo, notice.alreadySent, notice.unreachable)
             is ManifestNotice.BroadcastSent ->
                 notice.nextAllowedAt?.let {
                     stringResource(Res.string.host_broadcast_sent, notice.recipients, BahrFormat.ltr(cairoTime(it)))
@@ -654,5 +696,6 @@ private const val KEY_STATS = "stats"
 private const val KEY_MONEY = "money"
 private const val KEY_SEATS = "seats"
 private const val KEY_LIST_HEADER = "list_header"
+private const val KEY_GROUP = "group_link"
 private const val KEY_EMPTY = "empty"
 private const val KEY_TRAVELLER = "traveller"

@@ -9,6 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -355,6 +357,63 @@ class BookingConfirmedScreenshotTest {
             }
         }
         compose.onNodeWithTag(TICKET_MONEY_TAG).assert(hasText("850", substring = true)).assert(hasText("Card", substring = true))
+    }
+
+    // ---------- The trip's WhatsApp group (MW2-M1) ----------
+
+    /** A confirmed booking with the host's group link: "Join the trip group", not coral, under the host's WhatsApp. */
+    @Test
+    fun detailsGroupArabic() = shoot(AppLanguage.ARABIC, Case.DetailsGroup)
+
+    @Test
+    fun detailsGroupEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsGroup)
+
+    @Test
+    fun detailsGroupDarkArabic() = shoot(AppLanguage.ARABIC, Case.DetailsGroup, BahrThemeName.Dark)
+
+    @Test
+    fun detailsGroupDarkEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsGroup, BahrThemeName.Dark)
+
+    /** The tap hands the https link to the platform, which opens WhatsApp where it is installed, else the browser. */
+    @Test
+    fun `Join the trip group opens the group's link`() {
+        val opened = mutableListOf<String>()
+        val handler =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            }
+        val booking = BookingFixtures.heldBooking(status = "CONFIRMED", method = "card").copy(groupLink = GROUP_LINK)
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            BahrTheme(locale = BahrLocale.English, reducedMotion = true) {
+                CompositionLocalProvider(LocalUriHandler provides handler) {
+                    BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), entry = TicketEntry.Details, viewModel = viewModel)
+                }
+            }
+        }
+        compose.onNodeWithTag(TICKET_JOIN_GROUP_TAG).performScrollTo().performClick()
+        assertEquals(listOf(GROUP_LINK), opened)
+    }
+
+    /** Only a confirmed booking offers it: a link kept on a booking that has since run (or was cancelled) is not offered. */
+    @Test
+    fun `completed - no Join the trip group`() = noJoinGroup("COMPLETED")
+
+    @Test
+    fun `cancelled - no Join the trip group`() = noJoinGroup("CANCELLED")
+
+    private fun noJoinGroup(status: String) {
+        val booking = BookingFixtures.heldBooking(status = status, method = "card").copy(groupLink = GROUP_LINK)
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            BahrTheme(locale = BahrLocale.English, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), entry = TicketEntry.Details, viewModel = viewModel)
+            }
+        }
+        compose.onNodeWithTag(TICKET_MONEY_TAG).assertExists()
+        compose.onNodeWithTag(TICKET_JOIN_GROUP_TAG).assertDoesNotExist()
     }
 
     // ---------- The boarding code (M5-M4) ----------
@@ -843,6 +902,7 @@ class BookingConfirmedScreenshotTest {
         val method: String?,
         val entry: TicketEntry = TicketEntry.Paid,
         val canReview: Boolean? = null,
+        val groupLink: String? = null,
     ) {
         Confirmed("ticket_confirmed", "CONFIRMED", "vodafone_cash"),
         TestCash("ticket_test_cash", "CONFIRMED", "test_cash"),
@@ -855,6 +915,9 @@ class BookingConfirmedScreenshotTest {
         DetailsUpcoming("ticket_details_upcoming", "CONFIRMED", "card", TicketEntry.Details),
         DetailsPastRate("ticket_details_past_rate", "COMPLETED", "vodafone_cash", TicketEntry.Details, canReview = true),
         DetailsCancelled("ticket_details_cancelled", "CANCELLED", "card", TicketEntry.Details),
+
+        // MW2-M1: the host's WhatsApp group of the date, "Join the trip group" under the host's WhatsApp.
+        DetailsGroup("ticket_details_group", "CONFIRMED", "card", TicketEntry.Details, groupLink = GROUP_LINK),
     }
 
     private fun shoot(
@@ -884,7 +947,7 @@ class BookingConfirmedScreenshotTest {
                     } else {
                         it
                     }
-                }
+                }.copy(groupLink = case.groupLink)
         val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
         setScreen(language, theme, viewModel, case.entry)
         if (case.status == "CONFIRMED") {
@@ -936,6 +999,7 @@ class BookingConfirmedScreenshotTest {
     private companion object {
         const val REF = "BRL-7K4M2X9P"
         const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
+        const val GROUP_LINK = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"
 
         /** The WhatsApp button's visible label (`ticket_whatsapp_short`, en). */
         const val SHOWN_WHATSAPP_LABEL = "Chat on WhatsApp"

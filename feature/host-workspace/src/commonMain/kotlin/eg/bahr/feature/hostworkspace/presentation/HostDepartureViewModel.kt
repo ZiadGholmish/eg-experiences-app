@@ -64,6 +64,20 @@ internal sealed interface ManifestNotice {
     data class MarkedPaid(
         val name: String,
     ) : ManifestNotice
+
+    /** MW2-M1: the group link was saved; [replaced] another one, so nobody has been sent this one yet. */
+    data class GroupLinkSaved(
+        val replaced: Boolean,
+    ) : ManifestNotice
+
+    data object GroupLinkRemoved : ManifestNotice
+
+    /** MW2-M1: `sendGroupLink`'s counts, in bookings: queued now, sent before, and with no phone to send to. */
+    data class GroupLinkSent(
+        val sentTo: Int,
+        val alreadySent: Int,
+        val unreachable: Int,
+    ) : ManifestNotice
 }
 
 internal enum class BroadcastStep { Compose, Confirm }
@@ -170,6 +184,8 @@ internal data class HostDepartureUiState(
     val broadcast: BroadcastForm? = null,
     val manual: ManualForm? = null,
     val markPaid: MarkPaidForm? = null,
+    /** MW2-M1: the WhatsApp group link card's sheets and send. */
+    val groupLink: GroupLinkUi = GroupLinkUi(),
     /** Host mode's sign-in ended (a 401 nothing could cure, a sign-out elsewhere): the screen goes back. */
     val signedOut: Boolean = false,
 ) {
@@ -189,6 +205,7 @@ internal data class HostDepartureUiState(
  * - **Broadcast:** written, then confirmed, then sent; refused until the date's `nextAllowedAt` (device clock: the host
  *   answers carry no `serverNow`) and after a RATE_LIMITED for its `retryAfter`; the manifest is read again after any
  *   failure, so the lock and the last broadcast are the server's.
+ * - **WhatsApp group link** (MW2-M1): save, replace, remove and send, in [GroupLinkFlows].
  */
 internal class HostDepartureViewModel(
     private val departureId: String,
@@ -202,6 +219,8 @@ internal class HostDepartureViewModel(
     private var manualKey: String? = null
     private var loading: Job? = null
     private var unlock: Job? = null
+    private val groupLinks =
+        GroupLinkFlows(repository, viewModelScope, _uiState, clock, newKey, ManifestHooks(departureId, show = ::show, reload = ::reload))
 
     init {
         viewModelScope.launch {
@@ -391,6 +410,28 @@ internal class HostDepartureViewModel(
             }
         }
     }
+
+    // ---------- WhatsApp group link (MW2-M1, see GroupLinkFlows) ----------
+
+    fun openGroupLink() = groupLinks.openEditor()
+
+    fun onGroupLinkInput(value: String) = groupLinks.onInput(value)
+
+    fun onGroupLinkPasted(text: String?) = groupLinks.onPasted(text)
+
+    fun saveGroupLink() = groupLinks.save()
+
+    fun closeGroupLink() = groupLinks.closeEditor()
+
+    fun openRemoveGroupLink() = groupLinks.openRemoval()
+
+    fun confirmRemoveGroupLink() = groupLinks.confirmRemoval()
+
+    fun closeRemoveGroupLink() = groupLinks.closeRemoval()
+
+    fun sendGroupLink() = groupLinks.send()
+
+    fun dismissGroupLinkProblem() = groupLinks.dismissSendProblem()
 
     // ---------- internals ----------
 

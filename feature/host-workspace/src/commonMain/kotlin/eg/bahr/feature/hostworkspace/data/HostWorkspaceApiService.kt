@@ -7,6 +7,8 @@ import eg.bahr.feature.hostworkspace.model.BoardRequest
 import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
 import eg.bahr.feature.hostworkspace.model.BroadcastRequest
+import eg.bahr.feature.hostworkspace.model.GroupLinkRequest
+import eg.bahr.feature.hostworkspace.model.GroupLinkSendReceiptDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
@@ -23,13 +25,15 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.encodeURLPathPart
 
 /**
  * Host mode's operations of openapi (M5-B0…B3): `signInWithPassword`, `changePassword`, `getHostMe`,
  * `listHostDepartures`, `getHostDeparture`, `broadcastToDeparture`, `createManualBooking`, `markManualBookingPaid`, and
- * (M5-B6) `boardTraveller` and `undoBoarding`, and (M6-M2) `getHostStatement` and `listHostPayouts`.
+ * (M5-B6) `boardTraveller` and `undoBoarding`, (M6-M2) `getHostStatement` and `listHostPayouts`, and (MW2-M1)
+ * `setGroupLink`, `removeGroupLink` and `sendGroupLink`.
  * [client] is core:network's host client: the host's bearer, never the traveller's. Refresh and sign-out belong to
  * `HostSession`. Nothing here is retried on its own; `X-Requested-With` is never sent, so the server always takes the
  * body path for the refresh token.
@@ -105,6 +109,24 @@ internal class HostWorkspaceApiService(
         departureId: String,
         ref: String,
     ): AppResult<Unit> = callApi { client.delete("host/departures/$departureId/board/${ref.encodeURLPathPart()}") }
+
+    /** Saves the date's WhatsApp group link (sends nothing); the answer is the manifest with it. */
+    suspend fun setGroupLink(
+        departureId: String,
+        url: String,
+    ): AppResult<HostDepartureDto> = callApi { client.put("host/departures/$departureId/group-link") { setBody(GroupLinkRequest(url)) } }
+
+    /** 204 whether or not the date had one. */
+    suspend fun removeGroupLink(departureId: String): AppResult<Unit> = callApi { client.delete("host/departures/$departureId/group-link") }
+
+    /** [idempotencyKey]: one per press of "Send", the same on a "Try again" after no answer (see the view model). */
+    suspend fun sendGroupLink(
+        departureId: String,
+        idempotencyKey: String,
+    ): AppResult<GroupLinkSendReceiptDto> =
+        callApi {
+            client.post("host/departures/$departureId/group-link/send") { header(IDEMPOTENCY_KEY, idempotencyKey) }
+        }
 
     /** [period] `YYYY-MM`, a Cairo month; null: the server's this month (the app never guesses it from the device clock). */
     suspend fun statement(period: String? = null): AppResult<HostStatementDto> =
