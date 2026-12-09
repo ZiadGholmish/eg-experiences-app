@@ -47,6 +47,7 @@ import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BahrLottie
 import eg.bahr.core.designsystem.components.BahrStepper
 import eg.bahr.core.designsystem.components.BahrTextFields
+import eg.bahr.core.designsystem.components.rememberSyncedText
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrBorder
@@ -149,9 +150,11 @@ private fun WaitlistFormFields(
             style = MaterialTheme.typography.bodyMedium,
             color = c.onTertiaryContainer,
         )
+        // Not the view model's text as is: it comes back a frame late, which threw the cursor on iOS (see SyncedText).
+        val email = rememberSyncedText(form.email, panel.onEmailChange)
         OutlinedTextField(
-            value = form.email,
-            onValueChange = panel.onEmailChange,
+            value = email.value,
+            onValueChange = email.onValueChange,
             label = { Text(stringResource(Res.string.trip_waitlist_email)) },
             singleLine = true,
             isError = emailError,

@@ -39,6 +39,7 @@ import eg.bahr.core.designsystem.components.BahrBottomSheet
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
 import eg.bahr.core.designsystem.components.BahrFormField
 import eg.bahr.core.designsystem.components.BahrStepper
+import eg.bahr.core.designsystem.components.rememberSyncedText
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrBorder
@@ -203,9 +204,11 @@ private fun MessageField(
     val shape = BahrTheme.shapes.medium
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
         Text(text = label, style = MaterialTheme.typography.labelLarge, color = BahrTheme.colors.onSurfaceSecondary)
+        // Not the view model's text as is: it comes back a frame late, which threw the cursor on iOS (see SyncedText).
+        val message = rememberSyncedText(form.message, onMessage)
         BasicTextField(
-            value = form.message,
-            onValueChange = onMessage,
+            value = message.value,
+            onValueChange = message.onValueChange,
             enabled = !form.sending,
             minLines = MESSAGE_MIN_LINES,
             maxLines = MESSAGE_MAX_LINES,

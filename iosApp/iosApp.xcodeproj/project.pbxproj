@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1A0000000000000000000082 /* ScrollHitchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000081 /* ScrollHitchTests.swift */; };
+		1A00000000000000000000A2 /* CompleteProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000000A1 /* CompleteProfileTests.swift */; };
 		1A000000000000000000001A /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000012 /* iOSApp.swift */; };
 		1A000000000000000000001B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000013 /* ContentView.swift */; };
 		1A000000000000000000001C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000014 /* Assets.xcassets */; };
@@ -46,6 +47,7 @@
 		1A0000000000000000000018 /* Dev.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Dev.xcconfig; sourceTree = "<group>"; };
 		1A0000000000000000000070 /* LocalOptimized.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = LocalOptimized.xcconfig; sourceTree = "<group>"; };
 		1A0000000000000000000081 /* ScrollHitchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollHitchTests.swift; sourceTree = "<group>"; };
+		1A00000000000000000000A1 /* CompleteProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompleteProfileTests.swift; sourceTree = "<group>"; };
 		1A0000000000000000000083 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		1A0000000000000000000019 /* Prod.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Prod.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -122,6 +124,7 @@
 			isa = PBXGroup;
 			children = (
 				1A0000000000000000000081 /* ScrollHitchTests.swift */,
+				1A00000000000000000000A1 /* CompleteProfileTests.swift */,
 			);
 			path = iosAppUITests;
 			sourceTree = "<group>";
@@ -285,6 +288,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1A0000000000000000000082 /* ScrollHitchTests.swift in Sources */,
+				1A00000000000000000000A2 /* CompleteProfileTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

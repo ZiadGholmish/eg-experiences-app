@@ -57,6 +57,7 @@ import eg.bahr.core.designsystem.components.BahrNeedsConnection
 import eg.bahr.core.designsystem.components.BahrPrimaryButton
 import eg.bahr.core.designsystem.components.ImageGround
 import eg.bahr.core.designsystem.components.StickyActionBar
+import eg.bahr.core.designsystem.components.rememberSyncedText
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrAlpha
 import eg.bahr.core.designsystem.theme.BahrBorder
@@ -328,9 +329,11 @@ private fun ReviewText(
     val shape = BahrTheme.shapes.medium
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = c.onSurface)
+        // Not the view model's text as is: it comes back a frame late, which threw the cursor on iOS (see SyncedText).
+        val text = rememberSyncedText(state.text, onText)
         BasicTextField(
-            value = state.text,
-            onValueChange = onText,
+            value = text.value,
+            onValueChange = text.onValueChange,
             enabled = state.editable,
             minLines = TEXT_MIN_LINES,
             maxLines = TEXT_MAX_LINES,
@@ -353,7 +356,7 @@ private fun ReviewText(
                         .border(if (tooLong) BahrBorder.selected else BahrBorder.hairline, if (tooLong) c.error else c.outline, shape)
                         .padding(BahrSpacing.lg),
                 ) {
-                    if (state.text.isEmpty()) {
+                    if (text.value.isEmpty()) {
                         Text(
                             stringResource(Res.string.review_text_placeholder),
                             style = MaterialTheme.typography.bodyLarge,

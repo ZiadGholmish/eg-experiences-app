@@ -135,10 +135,12 @@ fun BahrFormField(
             color = BahrTheme.colors.onSurfaceSecondary,
         )
         val direction = if (props.leftToRight) LayoutDirection.Ltr else LocalLayoutDirection.current
+        // Not the String overload: a view model hands the text back a frame late (see SyncedText).
+        val text = rememberSyncedText(props.value, props.onValueChange)
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
             BasicTextField(
-                value = props.value,
-                onValueChange = props.onValueChange,
+                value = text.value,
+                onValueChange = text.onValueChange,
                 enabled = props.enabled && !props.readOnly,
                 readOnly = props.readOnly,
                 singleLine = true,
@@ -177,7 +179,7 @@ fun BahrFormField(
                             )
                         }
                         Box(Modifier.weight(1f)) {
-                            if (props.value.isEmpty() && props.placeholder != null) {
+                            if (text.value.isEmpty() && props.placeholder != null) {
                                 Text(
                                     text = props.placeholder,
                                     style = MaterialTheme.typography.titleMedium,
