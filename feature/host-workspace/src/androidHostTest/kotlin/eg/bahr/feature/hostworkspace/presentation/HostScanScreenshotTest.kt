@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performScrollToKey
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
@@ -133,32 +135,28 @@ class HostScanScreenshotTest {
         )
 
     @Test
-    fun manifestBoardedAr() =
-        shoot("host_manifest_boarded", AppLanguage.ARABIC) {
-            HostDepartureContent(boardedManifest, HostDepartureActions())
-        }
+    fun manifestBoardedAr() = boardedManifest("host_manifest_boarded", AppLanguage.ARABIC)
 
     @Test
-    fun manifestBoardedEn() =
-        shoot("host_manifest_boarded", AppLanguage.ENGLISH) {
-            HostDepartureContent(boardedManifest, HostDepartureActions())
-        }
+    fun manifestBoardedEn() = boardedManifest("host_manifest_boarded", AppLanguage.ENGLISH)
 
     @Test
-    fun manifestBoardedDarkAr() =
-        shoot(
-            "host_manifest_boarded_dark",
-            AppLanguage.ARABIC,
-            dark = true,
-        ) { HostDepartureContent(boardedManifest, HostDepartureActions()) }
+    fun manifestBoardedDarkAr() = boardedManifest("host_manifest_boarded_dark", AppLanguage.ARABIC, dark = true)
 
     @Test
-    fun manifestBoardedDarkEn() =
-        shoot(
-            "host_manifest_boarded_dark",
-            AppLanguage.ENGLISH,
-            dark = true,
-        ) { HostDepartureContent(boardedManifest, HostDepartureActions()) }
+    fun manifestBoardedDarkEn() = boardedManifest("host_manifest_boarded_dark", AppLanguage.ENGLISH, dark = true)
+
+    /**
+     * Scrolled to who is on the bus (MW2-M1 put the WhatsApp group card above it), so the boarded count and the first
+     * travellers' marks, this shot's subject, are in view.
+     */
+    private fun boardedManifest(
+        prefix: String,
+        language: AppLanguage,
+        dark: Boolean = false,
+    ) = shoot(prefix, language, dark, before = { compose.onNode(hasScrollToKeyAction()).performScrollToKey(LIST_HEADER_KEY) }) {
+        HostDepartureContent(boardedManifest, HostDepartureActions())
+    }
 
     private fun scanner(
         prefix: String,
@@ -180,6 +178,7 @@ class HostScanScreenshotTest {
         prefix: String,
         language: AppLanguage,
         dark: Boolean = false,
+        before: () -> Unit = {},
         content: @Composable () -> Unit,
     ) {
         compose.setContent {
@@ -192,6 +191,12 @@ class HostScanScreenshotTest {
                 }
             }
         }
+        before()
         compose.captureScreenshot("${prefix}_${language.tag}")
+    }
+
+    private companion object {
+        /** The manifest's list header item (HostDepartureScreen's `KEY_LIST_HEADER`). */
+        const val LIST_HEADER_KEY = "list_header"
     }
 }

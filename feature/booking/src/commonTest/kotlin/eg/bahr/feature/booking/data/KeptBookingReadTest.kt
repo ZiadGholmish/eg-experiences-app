@@ -163,6 +163,25 @@ class KeptBookingReadTest {
         }
 
     @Test
+    fun `the trip group's link is kept with the booking - from its details and from its My trips row`() =
+        runTest {
+            // MW2-M1: offline, "Join the trip group" still opens; the link is in the raw answer the phone keeps.
+            val withGroup = BOOKING_ITEM.replace(STATUS, "$STATUS\"groupLink\":\"$GROUP_LINK\",")
+            val row = assertNotNull(storedBookingOf(Json.parseToJsonElement(withGroup).jsonObject))
+            store.saveListPage(
+                "upcoming",
+                ListPage(0, listOf(row), null, Instant.parse("2026-11-19T08:00:00Z"), 1, 1, "ar"),
+                emptyList(),
+                store.epoch(),
+            )
+            assertEquals(GROUP_LINK, assertNotNull(repository { json(BOOKING) }.keptBooking(REF)).booking.groupLink)
+
+            val read = repository { json("{\"success\":true,\"data\":$withGroup,\"error\":null}") }.bookingByRef(REF)
+            assertEquals(GROUP_LINK, (read as AppResult.Success).data.groupLink)
+            assertEquals(GROUP_LINK, assertNotNull(repository { json(BOOKING) }.keptBooking(REF)).booking.groupLink)
+        }
+
+    @Test
     fun `the kept booking is getBooking's answer - else the My trips row - with when it was current`() =
         runTest {
             val listed = Instant.parse("2026-11-19T08:00:00Z")
@@ -267,6 +286,9 @@ class KeptBookingReadTest {
                 """"itinerary":[{"time":"05:00","text":"Meet at the bus","kind":"transit"}]},""" +
                 """"departure":{"placeName":"Ramses Hilton","timeLocal":"05:00","whereToStand":"Bus bay behind the hotel"},""" +
                 """"partySize":2,"total":{"amount":900,"currency":"EGP"},"host":{"name":"Ashraf","phone":"+201001234567"}}"""
+
+        const val GROUP_LINK = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"
+        const val STATUS = "\"status\":\"CONFIRMED\","
 
         const val BOOKING = """{"success":true,"data":$BOOKING_ITEM,"error":null}"""
 

@@ -10,6 +10,7 @@ import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.hostworkspace.model.BoardRequest
 import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
+import eg.bahr.feature.hostworkspace.model.GroupLinkSendReceiptDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
@@ -102,6 +103,24 @@ internal interface HostWorkspaceRepository {
         departureId: String,
         ref: String,
     ): AppResult<Unit>
+
+    /** Saves the date's WhatsApp group link (MW2-B1); sends nothing. Answers the manifest with the link. */
+    suspend fun setGroupLink(
+        departureId: String,
+        url: String,
+    ): AppResult<HostDepartureDto>
+
+    /** Removes the date's group link (any status; nothing to undo when it had none). */
+    suspend fun removeGroupLink(departureId: String): AppResult<Unit>
+
+    /**
+     * Queues the link to every CONFIRMED booking not sent it yet. Never retried here: the caller sends the same
+     * [idempotencyKey] again only when the host asks after no answer, and a new one for every new press.
+     */
+    suspend fun sendGroupLink(
+        departureId: String,
+        idempotencyKey: String,
+    ): AppResult<GroupLinkSendReceiptDto>
 
     /** The host's statement for a Cairo month `YYYY-MM` ([period] null: this month, as the server counts it). M6-M2. */
     suspend fun statement(period: String?): AppResult<HostStatementDto>
@@ -231,6 +250,18 @@ internal class DefaultHostWorkspaceRepository(
         departureId: String,
         ref: String,
     ): AppResult<Unit> = api.undoBoarding(departureId, ref)
+
+    override suspend fun setGroupLink(
+        departureId: String,
+        url: String,
+    ): AppResult<HostDepartureDto> = api.setGroupLink(departureId, url)
+
+    override suspend fun removeGroupLink(departureId: String): AppResult<Unit> = api.removeGroupLink(departureId)
+
+    override suspend fun sendGroupLink(
+        departureId: String,
+        idempotencyKey: String,
+    ): AppResult<GroupLinkSendReceiptDto> = api.sendGroupLink(departureId, idempotencyKey)
 
     override suspend fun statement(period: String?): AppResult<HostStatementDto> = api.statement(period)
 

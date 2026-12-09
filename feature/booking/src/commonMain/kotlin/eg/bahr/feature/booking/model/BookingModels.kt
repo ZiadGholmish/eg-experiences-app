@@ -183,6 +183,12 @@ internal data class BookingDto(
      * and what it gets back. Absent on every other status, and on a hold its traveller released.
      */
     val cancellation: BookingCancellationDto? = null,
+    /**
+     * Since MW2-B1, on `getBooking` and `listMyBookings`: the host's WhatsApp group of the date
+     * (`https://chat.whatsapp.com/…`), only on a CONFIRMED booking whose date still runs; the ticket's "Join the trip
+     * group". Kept with the booking on the phone (the raw answer is stored), so it opens offline too.
+     */
+    val groupLink: String? = null,
 )
 
 /**

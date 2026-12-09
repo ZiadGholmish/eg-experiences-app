@@ -7,6 +7,7 @@ import eg.bahr.feature.hostworkspace.model.BoardedBookingDto
 import eg.bahr.feature.hostworkspace.model.BoardedTripDto
 import eg.bahr.feature.hostworkspace.model.BoardingDto
 import eg.bahr.feature.hostworkspace.model.BroadcastReceiptDto
+import eg.bahr.feature.hostworkspace.model.GroupLinkSendReceiptDto
 import eg.bahr.feature.hostworkspace.model.HostBalanceNowDto
 import eg.bahr.feature.hostworkspace.model.HostBroadcastDto
 import eg.bahr.feature.hostworkspace.model.HostCommissionTermsDto
@@ -15,6 +16,7 @@ import eg.bahr.feature.hostworkspace.model.HostDepartureStatus
 import eg.bahr.feature.hostworkspace.model.HostDepartureSummaryDto
 import eg.bahr.feature.hostworkspace.model.HostDepartureTripDto
 import eg.bahr.feature.hostworkspace.model.HostEarningsFiguresDto
+import eg.bahr.feature.hostworkspace.model.HostGroupLinkDto
 import eg.bahr.feature.hostworkspace.model.HostLoginStateDto
 import eg.bahr.feature.hostworkspace.model.HostMeDto
 import eg.bahr.feature.hostworkspace.model.HostMoneyDto
@@ -52,6 +54,13 @@ internal class FakeHostWorkspaceRepository(
     var payouts: (Int, Int) -> AppResult<HostPayoutPageDto> = { page, size ->
         AppResult.Success(HostPayoutPageDto(if (page == 0) samplePayouts() else emptyList(), page, size, 2, 1))
     },
+    var setGroupLink: (String, String) -> AppResult<HostDepartureDto> = { _, url ->
+        AppResult.Success(sampleDeparture(groupLink = sampleGroupLink(url = url)))
+    },
+    var removeGroupLink: (String) -> AppResult<Unit> = { AppResult.Success(Unit) },
+    var sendGroupLink: (String, String) -> AppResult<GroupLinkSendReceiptDto> = { _, _ ->
+        AppResult.Success(GroupLinkSendReceiptDto(sentTo = 3, alreadySent = 1, unreachable = 0, sentAt = "2026-11-20T18:00:00+02:00"))
+    },
 ) : HostWorkspaceRepository {
     val sessionFlow = MutableStateFlow(initial)
     override val session: StateFlow<SessionState> get() = sessionFlow
@@ -69,6 +78,11 @@ internal class FakeHostWorkspaceRepository(
     val boardings = mutableListOf<Pair<String, BoardingScan>>()
     val undone = mutableListOf<String>()
     var signOuts = 0
+
+    /** Every group link saved, every removal, and the key of every send. */
+    val groupLinksSaved = mutableListOf<String>()
+    var groupLinkRemovals = 0
+    val groupLinkSends = mutableListOf<String>()
 
     /** Every period asked for (null: this month). */
     val statementReads = mutableListOf<String?>()
@@ -154,6 +168,27 @@ internal class FakeHostWorkspaceRepository(
     ): AppResult<Unit> {
         undone += ref
         return undoBoarding.invoke(departureId, ref)
+    }
+
+    override suspend fun setGroupLink(
+        departureId: String,
+        url: String,
+    ): AppResult<HostDepartureDto> {
+        groupLinksSaved += url
+        return setGroupLink.invoke(departureId, url)
+    }
+
+    override suspend fun removeGroupLink(departureId: String): AppResult<Unit> {
+        groupLinkRemovals++
+        return removeGroupLink.invoke(departureId)
+    }
+
+    override suspend fun sendGroupLink(
+        departureId: String,
+        idempotencyKey: String,
+    ): AppResult<GroupLinkSendReceiptDto> {
+        groupLinkSends += idempotencyKey
+        return sendGroupLink.invoke(departureId, idempotencyKey)
     }
 
     override suspend fun statement(period: String?): AppResult<HostStatementDto> {
@@ -257,6 +292,7 @@ internal fun sampleDeparture(
     bookings: List<HostTravellerDto> = sampleTravellers(),
     broadcast: HostBroadcastDto? = null,
     seatsHeld: Int = 2,
+    groupLink: HostGroupLinkDto? = null,
 ) = HostDepartureDto(
     id = "3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e",
     date = "2026-11-21",
@@ -269,7 +305,16 @@ internal fun sampleDeparture(
     collected = HostMoneyDto(amount = 6300, amountPiastres = 630000, currency = "EGP"),
     bookings = bookings,
     broadcast = broadcast,
+    groupLink = groupLink,
 )
+
+/** A saved group link (MW2-B1) as the server answers it: canonical, with how many bookings were sent it. */
+internal fun sampleGroupLink(
+    url: String = SAMPLE_GROUP_LINK,
+    sentCount: Int = 1,
+) = HostGroupLinkDto(url = url, setAt = "2026-11-19T20:15:00+02:00", sentCount = sentCount)
+
+internal const val SAMPLE_GROUP_LINK = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"
 
 internal fun sampleBoardedBooking(paid: Boolean = true) =
     BoardedBookingDto(

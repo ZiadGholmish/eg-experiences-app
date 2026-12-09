@@ -76,8 +76,9 @@ interface BahrFormField {
     /**
      * [Email] and [Password] since M5-M1 (host sign-in): no autocorrect or capitals, and the platform's keyboards.
      * [Code] since M5-M5 (a booking reference typed by the host): Latin letters and digits in capitals, no autocorrect.
+     * [Url] since MW2-M1 (a WhatsApp group invite link): the platform's URL keyboard, no autocorrect or capitals.
      */
-    enum class Keyboard { Name, Phone, Text, Email, Password, Code }
+    enum class Keyboard { Name, Phone, Text, Email, Password, Code, Url }
 
     @Immutable
     data class Props(
@@ -263,6 +264,13 @@ private fun BahrFormField.Keyboard.options(ime: ImeAction): KeyboardOptions =
             KeyboardOptions(
                 keyboardType = KeyboardType.Password,
                 autoCorrectEnabled = false,
+                imeAction = ime,
+            )
+        BahrFormField.Keyboard.Url ->
+            KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                autoCorrectEnabled = false,
+                capitalization = KeyboardCapitalization.None,
                 imeAction = ime,
             )
     }

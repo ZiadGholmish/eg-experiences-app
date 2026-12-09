@@ -530,12 +530,12 @@ internal fun MarkPaidSheet(
 }
 
 @Composable
-private fun SheetLine(text: String) {
+internal fun SheetLine(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyMedium, color = BahrTheme.colors.onSurfaceSecondary)
 }
 
 @Composable
-private fun SheetProblem(text: String) {
+internal fun SheetProblem(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,
