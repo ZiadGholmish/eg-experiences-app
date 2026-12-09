@@ -1096,4 +1096,89 @@
     <string name="host_group_sent_notice">اللينك في السكة لـ%1$d. اتبعت قبل كده: %2$d. من غير رقم نبعتله: %3$d.</string>
     <string name="host_group_queued_at">لينك الجروب في السكة من %1$s</string>
     <string name="ticket_join_group">انضم لجروب الرحلة</string>
+    <!-- MG-M1: البروفايل ← اشتغل مرشد رحلات: بروفايل المرشد، كود الدعوة، الأيام اللي مش فاضي فيها. -->
+    <string name="profile_guide">اشتغل مرشد رحلات</string>
+    <string name="profile_guide_sub">البروفايل، كود الدعوة وأيام الأجازة</string>
+    <string name="guide_title">مرشد رحلات</string>
+    <string name="guide_intro_title">اشتغل مرشد مع مضيفين بحر</string>
+    <string name="guide_intro_body">المضيفين اللي يعرفوك يضيفوك لرحلاتهم بكود الدعوة بتاعك. هتشوف بس الرحلات اللي توافق عليها، وتمسح تذاكرها.</string>
+    <string name="guide_intro_point_code">كود بتاعك تديه للمضيفين، من غير ما تستنى موافقة.</string>
+    <string name="guide_intro_point_days">علّم الأيام اللي مش هتقدر تشتغل فيها، والمضيفين مش هيقدروا يحجزوك فيها.</string>
+    <string name="guide_intro_point_fee">أجرك بينك وبين المضيف.</string>
+    <string name="guide_intro_start">اعمل بروفايل المرشد</string>
+    <string name="guide_form_create_title">بروفايل المرشد</string>
+    <string name="guide_form_edit_title">عدّل بروفايل المرشد</string>
+    <string name="guide_form_intro">ده اللي المضيفين بيشوفوه لما يضيفوك لرحلة.</string>
+    <string name="guide_field_name">الاسم</string>
+    <string name="guide_field_phone">رقم الواتساب</string>
+    <string name="guide_field_city">المدينة</string>
+    <string name="guide_field_city_placeholder">مثلاً اسكندرية</string>
+    <string name="guide_field_languages">اللغات اللي بترشد بيها</string>
+    <string name="guide_field_bio">عنك (اختياري)</string>
+    <string name="guide_field_bio_placeholder">خبرتك، والأماكن اللي تعرفها كويس</string>
+    <string name="guide_name_invalid">اكتب اسمك، لحد 80 حرف.</string>
+    <string name="guide_city_invalid">اكتب مدينتك، لحد 80 حرف.</string>
+    <string name="guide_languages_invalid">اختار لغة واحدة على الأقل.</string>
+    <string name="guide_bio_too_long">%1$d حرف بالكتير.</string>
+    <string name="guide_bio_count">%1$d/%2$d</string>
+    <string name="guide_form_create">اعمل البروفايل</string>
+    <string name="guide_form_creating">بنعمل البروفايل…</string>
+    <string name="guide_not_allowed">الحساب ده مينفعش يبقى مرشد: حسابات المضيفين والموظفين عمرها ما تبقى مرشد. استخدم حسابك الشخصي.</string>
+    <string name="guide_lang_ar">العربي</string>
+    <string name="guide_lang_en">الإنجليزي</string>
+    <string name="guide_lang_fr">الفرنساوي</string>
+    <string name="guide_lang_de">الألماني</string>
+    <string name="guide_lang_it">الإيطالي</string>
+    <string name="guide_lang_es">الإسباني</string>
+    <string name="guide_lang_ru">الروسي</string>
+    <string name="guide_lang_zh">الصيني</string>
+    <string name="guide_created_notice">بقيت مرشد. ادّي كودك للمضيفين.</string>
+    <string name="guide_code_title">كود الدعوة بتاعك</string>
+    <string name="guide_code_body">المضيفين بيضيفوك لرحلاتهم بالكود ده.</string>
+    <string name="guide_code_copy">انسخ</string>
+    <string name="guide_code_copied">الكود اتنسخ</string>
+    <string name="guide_code_new">كود جديد</string>
+    <string name="guide_code_share_text">ضيفني مرشد رحلات على بحر بالكود ده: %1$s</string>
+    <string name="guide_rotate_title">تاخد كود جديد؟</string>
+    <string name="guide_rotate_body">الكود الحالي هيبطل يشتغل مع المضيفين اللي لسه مضافوكش. اللي شغال معاهم خلاص هيفضلوا زي ما هم.</string>
+    <string name="guide_rotate_confirm">هات كود جديد</string>
+    <string name="guide_rotate_keep">خليني على الكود ده</string>
+    <string name="guide_rotated_notice">الكود الجديد جاهز</string>
+    <string name="guide_details_title">البروفايل بتاعك</string>
+    <string name="guide_details_bio">عنك</string>
+    <string name="guide_edit">عدّل</string>
+    <string name="guide_photo_add">ضيف صورة</string>
+    <string name="guide_photo_change">غيّر الصورة</string>
+    <string name="guide_photo_remove">شيل الصورة</string>
+    <string name="guide_photo_uploading">بنرفع الصورة…</string>
+    <string name="guide_photo_unreadable">مقدرناش نقرا الصورة دي. جرّب واحدة تانية.</string>
+    <string name="guide_photo_too_big">الصورة دي كبيرة قوي. جرّب واحدة تانية.</string>
+    <string name="guide_days_title">الأيام اللي مش فاضي فيها</string>
+    <string name="guide_days_none">مفيش أيام متعلّمة</string>
+    <plurals name="guide_days_count">
+        <item quantity="zero">مفيش أيام</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومين</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يوم</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
+    <string name="guide_days_intro">دوس على الأيام اللي مش هتقدر ترشد فيها. المضيفين مش هيقدروا يضيفوك لرحلة في الأيام دي.</string>
+    <string name="guide_days_prev_month">الشهر اللي فات</string>
+    <string name="guide_days_next_month">الشهر الجاي</string>
+    <string name="guide_days_marked_a11y">%1$s، مش فاضي</string>
+    <string name="guide_days_saved_notice">الأيام اتحفظت</string>
+    <string name="guide_days_clear">امسح الكل</string>
+    <string name="guide_suspended_title">بروفايل المرشد بتاعك متوقف</string>
+    <string name="guide_suspended_body">فريق بحر وقّفه، فالمضيفين مش هيقدروا يضيفوك ومش هينفع يتعدّل دلوقتي. كلّم دعم بحر علشان تحلوها.</string>
+    <!-- الاتنين الأول، زي weekdays_short: رؤوس عواميد النتيجة. -->
+    <string-array name="weekdays_narrow">
+        <item>ن</item>
+        <item>ث</item>
+        <item>ر</item>
+        <item>خ</item>
+        <item>ج</item>
+        <item>س</item>
+        <item>ح</item>
+    </string-array>
 </resources>

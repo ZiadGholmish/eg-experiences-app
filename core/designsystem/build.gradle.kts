@@ -28,6 +28,15 @@ kotlin {
             implementation(libs.compottie)
             implementation(libs.kotlinx.serialization.json)
         }
+        androidMain.dependencies {
+            // PhotoPicker (M3-M4, here since MG-M1): the system Photo Picker (rememberLauncherForActivityResult +
+            // PickVisualMedia), and the picked photo's EXIF orientation through AndroidX's reader rather than the
+            // platform's (M3-M17, Android Lint). Libraries, not module edges.
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.exifinterface)
+            // ShareSheet (M3-M15, here since MG-M1) logs a missing chooser the way the rest of the app logs. A library.
+            implementation(libs.kermit)
+        }
         commonTest.dependencies {
             implementation(projects.core.testing)
             // Test-only edge: the screenshot tests drive ProvideAppLanguage with AppLanguage.

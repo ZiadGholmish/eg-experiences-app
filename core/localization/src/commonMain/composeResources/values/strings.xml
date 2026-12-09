@@ -1055,4 +1055,85 @@
     <string name="host_group_sent_notice">Link on its way to %1$d. Sent before: %2$d. No phone to send to: %3$d.</string>
     <string name="host_group_queued_at">Group link queued %1$s</string>
     <string name="ticket_join_group">Join the trip group</string>
+    <!-- MG-M1: Profile → Work as a trip guide (a freelance guide / مرشد): the guide profile, invite code, days off. -->
+    <string name="profile_guide">Work as a trip guide</string>
+    <string name="profile_guide_sub">Profile, invite code, days off</string>
+    <string name="guide_title">Trip guide</string>
+    <string name="guide_intro_title">Guide trips for Bahr hosts</string>
+    <string name="guide_intro_body">Hosts who know you add you to their trips with your invite code. You see only the trips you accept, and scan their tickets.</string>
+    <string name="guide_intro_point_code">Your own code to give hosts. No approval to wait for.</string>
+    <string name="guide_intro_point_days">Mark the days you can’t work, and hosts can’t book you on them.</string>
+    <string name="guide_intro_point_fee">Your fee stays between you and the host.</string>
+    <string name="guide_intro_start">Create guide profile</string>
+    <string name="guide_form_create_title">Guide profile</string>
+    <string name="guide_form_edit_title">Edit guide profile</string>
+    <string name="guide_form_intro">Hosts see this when they add you to a trip.</string>
+    <string name="guide_field_name">Name</string>
+    <string name="guide_field_phone">WhatsApp number</string>
+    <string name="guide_field_city">City</string>
+    <string name="guide_field_city_placeholder">e.g. Alexandria</string>
+    <string name="guide_field_languages">Languages you guide in</string>
+    <string name="guide_field_bio">About you (optional)</string>
+    <string name="guide_field_bio_placeholder">Your experience, and the places you know best</string>
+    <string name="guide_name_invalid">Enter your name, up to 80 characters.</string>
+    <string name="guide_city_invalid">Enter your city, up to 80 characters.</string>
+    <string name="guide_languages_invalid">Pick at least one language.</string>
+    <string name="guide_bio_too_long">At most %1$d characters.</string>
+    <string name="guide_bio_count">%1$d/%2$d</string>
+    <string name="guide_form_create">Create profile</string>
+    <string name="guide_form_creating">Creating…</string>
+    <string name="guide_not_allowed">This account can’t be a guide: host and staff sign-ins never are. Use your own account.</string>
+    <string name="guide_lang_ar">Arabic</string>
+    <string name="guide_lang_en">English</string>
+    <string name="guide_lang_fr">French</string>
+    <string name="guide_lang_de">German</string>
+    <string name="guide_lang_it">Italian</string>
+    <string name="guide_lang_es">Spanish</string>
+    <string name="guide_lang_ru">Russian</string>
+    <string name="guide_lang_zh">Chinese</string>
+    <string name="guide_created_notice">You’re a guide now. Give hosts your code.</string>
+    <string name="guide_code_title">Your invite code</string>
+    <string name="guide_code_body">Hosts add you to their trips with this code.</string>
+    <string name="guide_code_copy">Copy</string>
+    <string name="guide_code_copied">Code copied</string>
+    <string name="guide_code_new">New code</string>
+    <string name="guide_code_share_text">Add me as a trip guide on Bahr with my code: %1$s</string>
+    <string name="guide_rotate_title">Get a new code?</string>
+    <string name="guide_rotate_body">Your current code stops working for hosts who haven’t added you yet. Hosts you already work with keep you.</string>
+    <string name="guide_rotate_confirm">Get new code</string>
+    <string name="guide_rotate_keep">Keep this code</string>
+    <string name="guide_rotated_notice">Your new code is ready</string>
+    <string name="guide_details_title">Your profile</string>
+    <string name="guide_details_bio">About you</string>
+    <string name="guide_edit">Edit</string>
+    <string name="guide_photo_add">Add a photo</string>
+    <string name="guide_photo_change">Change photo</string>
+    <string name="guide_photo_remove">Remove photo</string>
+    <string name="guide_photo_uploading">Uploading photo…</string>
+    <string name="guide_photo_unreadable">That photo couldn’t be read. Try another one.</string>
+    <string name="guide_photo_too_big">That photo is too big. Try another one.</string>
+    <string name="guide_days_title">Days you can’t work</string>
+    <string name="guide_days_none">None marked</string>
+    <plurals name="guide_days_count">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="guide_days_intro">Tap the days you can’t guide. Hosts can’t add you to a trip on those days.</string>
+    <string name="guide_days_prev_month">Previous month</string>
+    <string name="guide_days_next_month">Next month</string>
+    <string name="guide_days_marked_a11y">%1$s, can’t work</string>
+    <string name="guide_days_saved_notice">Days saved</string>
+    <string name="guide_days_clear">Clear all</string>
+    <string name="guide_suspended_title">Your guide profile is paused</string>
+    <string name="guide_suspended_body">Bahr’s team paused it, so hosts can’t add you and it can’t be changed for now. Contact Bahr support to sort it out.</string>
+    <!-- Monday first, like weekdays_short: the calendar's column heads. -->
+    <string-array name="weekdays_narrow">
+        <item>Mo</item>
+        <item>Tu</item>
+        <item>We</item>
+        <item>Th</item>
+        <item>Fr</item>
+        <item>Sa</item>
+        <item>Su</item>
+    </string-array>
 </resources>

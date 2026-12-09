@@ -21,6 +21,13 @@ import eg.bahr.feature.booking.navigation.navigateToBookingByRef
 import eg.bahr.feature.booking.navigation.navigateToBookingConfirmed
 import eg.bahr.feature.booking.navigation.navigateToBookingDetails
 import eg.bahr.feature.booking.navigation.navigateToHold
+import eg.bahr.feature.guide.navigation.GuideDaysRoute
+import eg.bahr.feature.guide.navigation.GuideFormRoute
+import eg.bahr.feature.guide.navigation.GuideRoute
+import eg.bahr.feature.guide.navigation.navigateToGuide
+import eg.bahr.feature.guide.navigation.navigateToGuideDays
+import eg.bahr.feature.guide.navigation.navigateToGuideForm
+import eg.bahr.feature.guide.navigation.popToGuide
 import eg.bahr.feature.home.navigation.TripListRoute
 import eg.bahr.feature.host.navigation.HostProfileRoute
 import eg.bahr.feature.host.navigation.HostsRoute
@@ -179,6 +186,30 @@ class AppNavHostRootsTest {
 
         onUi { nav.navigateToEditPersonalInfo() }
         assertFalse(nav.isAt(AppTab.Profile))
+
+        onUi { nav.popBackStack() }
+        assertTrue(nav.isAt(AppTab.Profile))
+    }
+
+    /**
+     * MG-M1: Work as a trip guide is pushed over Profile, bar hidden; its form and its calendar go on top, and a save
+     * pops back to the guide page (not to Profile).
+     */
+    @Test
+    fun `the guide page is pushed over Profile - a save in its form or calendar returns to it`() {
+        show(start = ProfileRoute)
+
+        onUi { nav.navigateToGuide() }
+        assertFalse(nav.isAt(AppTab.Profile))
+        onUi { nav.navigateToGuideForm() }
+        onUi { nav.popToGuide() }
+        onUi { nav.navigateToGuideDays() }
+        assertEquals(
+            listOf(ProfileRoute::class.simpleName, GuideRoute::class.simpleName, GuideDaysRoute::class.simpleName),
+            screens(),
+        )
+        onUi { nav.popToGuide() }
+        assertEquals(listOf(ProfileRoute::class.simpleName, GuideRoute::class.simpleName), screens())
 
         onUi { nav.popBackStack() }
         assertTrue(nav.isAt(AppTab.Profile))
@@ -493,6 +524,9 @@ class AppNavHostRootsTest {
                         composable<ProfileRoute> {}
                         composable<EditPersonalInfoRoute> {}
                         composable<PublicProfileSettingsRoute> {}
+                        composable<GuideRoute> {}
+                        composable<GuideFormRoute> {}
+                        composable<GuideDaysRoute> {}
                         composable<TravellerProfileRoute> {}
                         composable<ReviewsRoute> {}
                         composable<TripDetailRoute> {}

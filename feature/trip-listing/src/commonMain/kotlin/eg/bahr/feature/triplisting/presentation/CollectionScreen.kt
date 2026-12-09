@@ -48,6 +48,7 @@ import eg.bahr.core.catalog.presentation.rememberThrottled
 import eg.bahr.core.designsystem.components.BahrErrorView
 import eg.bahr.core.designsystem.components.ImageGround
 import eg.bahr.core.designsystem.icon.BahrIcons
+import eg.bahr.core.designsystem.platform.rememberShareSheet
 import eg.bahr.core.designsystem.theme.BahrSize
 import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
@@ -88,13 +89,13 @@ internal fun CollectionScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val trips = viewModel.trips.collectAsLazyPagingItems()
-    val sharer = rememberLinkSharer()
+    val sharer = rememberShareSheet()
     // Only once the server gave the link, and never for a campaign that has ended: its link opens nothing.
     val shareUrl = state.shareUrl?.takeUnless { state.ended }
     Column(modifier = modifier.fillMaxSize()) {
         ListTopBar(
             onBack = onBack,
-            actions = if (shareUrl != null) ({ ShareButton(onClick = { anchor -> sharer.share(shareUrl, anchor) }) }) else null,
+            actions = if (shareUrl != null) ({ ShareButton(onClick = { anchor -> sharer.shareLink(shareUrl, anchor) }) }) else null,
         )
         CollectionBody(
             state = state,

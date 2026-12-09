@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import eg.bahr.core.designsystem.generated.resources.Res
 import eg.bahr.core.designsystem.generated.resources.ic_add
+import eg.bahr.core.designsystem.generated.resources.ic_add_a_photo
+import eg.bahr.core.designsystem.generated.resources.ic_add_a_photo_filled
 import eg.bahr.core.designsystem.generated.resources.ic_apps
 import eg.bahr.core.designsystem.generated.resources.ic_arrow_back
 import eg.bahr.core.designsystem.generated.resources.ic_arrow_forward
@@ -35,6 +37,8 @@ import eg.bahr.core.designsystem.generated.resources.ic_cloud_off
 import eg.bahr.core.designsystem.generated.resources.ic_cloud_off_filled
 import eg.bahr.core.designsystem.generated.resources.ic_confirmation_number
 import eg.bahr.core.designsystem.generated.resources.ic_confirmation_number_filled
+import eg.bahr.core.designsystem.generated.resources.ic_content_copy
+import eg.bahr.core.designsystem.generated.resources.ic_content_copy_filled
 import eg.bahr.core.designsystem.generated.resources.ic_credit_card
 import eg.bahr.core.designsystem.generated.resources.ic_credit_card_filled
 import eg.bahr.core.designsystem.generated.resources.ic_delete
@@ -302,6 +306,10 @@ enum class BahrIcons(
 
     /** The booker's note to the host (MN-M1): the booking form, the ticket, host mode's manifest rows. */
     StickyNote(Res.drawable.ic_sticky_note_2, Res.drawable.ic_sticky_note_2_filled),
+
+    /** The guide profile (MG-M1): copy the invite code, add or change the photo. */
+    ContentCopy(Res.drawable.ic_content_copy, Res.drawable.ic_content_copy_filled),
+    AddAPhoto(Res.drawable.ic_add_a_photo, Res.drawable.ic_add_a_photo_filled),
     ;
 
     /** FILL 0, the prototype's default (`class="ms"`). */

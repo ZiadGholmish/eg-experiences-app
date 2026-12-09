@@ -45,6 +45,13 @@ import eg.bahr.feature.booking.navigation.navigateToPaidBooking
 import eg.bahr.feature.booking.navigation.openHeldSeats
 import eg.bahr.feature.booking.navigation.openHoldScreen
 import eg.bahr.feature.booking.navigation.returnToDateSelection
+import eg.bahr.feature.guide.navigation.guideDaysScreen
+import eg.bahr.feature.guide.navigation.guideFormScreen
+import eg.bahr.feature.guide.navigation.guideScreen
+import eg.bahr.feature.guide.navigation.navigateToGuide
+import eg.bahr.feature.guide.navigation.navigateToGuideDays
+import eg.bahr.feature.guide.navigation.navigateToGuideForm
+import eg.bahr.feature.guide.navigation.popToGuide
 import eg.bahr.feature.home.navigation.HomeAction
 import eg.bahr.feature.home.navigation.TripListRoute
 import eg.bahr.feature.home.navigation.navigateToTripList
@@ -300,7 +307,16 @@ internal fun AppNavHost(
                     onPublicProfile = navController::navigateToPublicProfileSettings,
                     // Host mode (M5-M1): pushed in this tab's stack, so the traveller's bar hides under host mode's own.
                     onHostMode = navController::navigateToHostMode,
+                    // Work as a trip guide (MG-M1): in this tab's stack, bar hidden.
+                    onGuide = navController::navigateToGuide,
                 )
+                guideScreen(
+                    onBack = { navController.popBackStack() },
+                    onEdit = navController::navigateToGuideForm,
+                    onDays = navController::navigateToGuideDays,
+                )
+                guideFormScreen(onBack = { navController.popBackStack() }, onDone = { navController.popToGuide() })
+                guideDaysScreen(onBack = { navController.popBackStack() }, onDone = { navController.popToGuide() })
 
                 // Host mode (M5-M1): its sign-in or its shell (Departures · Profile), and a date's manifest on top. Its
                 // session and client are its own (core:network's HostSession): the traveller stays signed in throughout.

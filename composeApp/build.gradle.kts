@@ -41,6 +41,8 @@ kotlin {
             implementation(projects.feature.notifications)
             // Host mode (M5-M1), opened from Profile.
             implementation(projects.feature.hostWorkspace)
+            // Work as a trip guide (MG-M1), opened from Profile.
+            implementation(projects.feature.guide)
 
             implementation(projects.core.common)
             implementation(projects.core.network)

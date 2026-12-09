@@ -59,6 +59,7 @@ import eg.bahr.core.designsystem.components.ImageGround
 import eg.bahr.core.designsystem.components.StickyActionBar
 import eg.bahr.core.designsystem.components.rememberSyncedText
 import eg.bahr.core.designsystem.icon.BahrIcons
+import eg.bahr.core.designsystem.platform.rememberPhotoPicker
 import eg.bahr.core.designsystem.theme.BahrAlpha
 import eg.bahr.core.designsystem.theme.BahrBorder
 import eg.bahr.core.designsystem.theme.BahrSize
@@ -92,7 +93,6 @@ import eg.bahr.core.localization.generated.resources.review_thanks
 import eg.bahr.core.localization.generated.resources.review_title
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.reviews.model.ReviewLimits
-import eg.bahr.feature.reviews.presentation.components.rememberPhotoPicker
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -114,7 +114,7 @@ internal fun WriteReviewScreen(
     viewModel: WriteReviewViewModel = koinViewModel(key = "review:$ref") { parametersOf(ref, title) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val picker = rememberPhotoPicker(onPicked = viewModel::addPhotos)
+    val picker = rememberPhotoPicker(maxPhotos = ReviewLimits.MAX_PHOTOS, onPicked = viewModel::addPhotos)
     WriteReviewContent(
         state = state,
         actions =

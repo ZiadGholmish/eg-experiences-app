@@ -70,6 +70,8 @@ include(":feature:mytrips")
 include(":feature:notifications")
 // Host mode (M5-M1): a host's own sign-in, dates, manifest, broadcast and manual bookings (PLAN §5b's feature:host-workspace).
 include(":feature:host-workspace")
+// Freelance trip guides (MG, PLAN MG): the guide profile from Profile (MG-M1); guide mode joins in MG-M2.
+include(":feature:guide")
 
 // JVM, test-only: ModuleGraphTest (Konsist) enforces the bahr-modularization rules.
 include(":architecture-tests")

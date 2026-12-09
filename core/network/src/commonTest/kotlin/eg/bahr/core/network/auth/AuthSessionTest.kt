@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -166,6 +167,65 @@ class AuthSessionTest {
 
             assertEquals(HttpStatusCode.OK, response.status)
             assertEquals(listOf<String?>("Bearer a1", "Bearer a2"), bearers)
+        }
+
+    @Test
+    fun `refreshNow refreshes a token that is not due yet - and later requests carry the new one`() =
+        runTest {
+            val store = signedIn(tokens("a1", "r1"))
+            val session = AuthSession(store, clock)
+            val bearers = mutableListOf<String?>()
+            val client =
+                client(session) { request ->
+                    if (request.path == "auth/refresh") json(refreshed) else json(ok).also { bearers += request.bearer }
+                }
+            // The client links the session to the server; build it first, as the app's graph does.
+            client.get("me")
+
+            val signIn = session.currentSignIn
+            assertTrue(session.refreshNow())
+            client.get("me/guide")
+            // A refresh is the same sign-in: a cache kept per sign-in (the guide's profile) stays valid across it.
+            assertEquals(signIn, session.currentSignIn)
+
+            assertEquals(listOf<String?>("Bearer a1", "Bearer a2"), bearers)
+            assertEquals("r2", store.session?.tokens?.refreshToken)
+        }
+
+    @Test
+    fun `currentSignIn changes with every sign-out and sign-in`() =
+        runTest {
+            val session = AuthSession(signedIn(tokens("a1", "r1")), clock)
+            session.load()
+            val first = session.currentSignIn
+
+            session.clear()
+            val signedOut = session.currentSignIn
+            session.signedIn(tokens("b1", "rb1"), accountName = "B", profileComplete = true, providers = listOf("google"))
+
+            assertNotEquals(first, signedOut)
+            assertNotEquals(signedOut, session.currentSignIn)
+            assertNotEquals(first, session.currentSignIn)
+        }
+
+    @Test
+    fun `refreshNow that cannot be sent keeps the tokens - and does nothing signed out`() =
+        runTest {
+            val store = signedIn(tokens("a1", "r1"))
+            val session = AuthSession(store, clock)
+            val client =
+                client(session) { request ->
+                    if (request.path == "auth/refresh") throw IOException("offline")
+                    json(ok)
+                }
+            client.get("me")
+
+            assertFalse(session.refreshNow())
+            assertEquals("r1", store.session?.tokens?.refreshToken)
+            assertIs<SessionState.SignedIn>(session.state.value)
+
+            session.clear()
+            assertFalse(session.refreshNow())
         }
 
     @Test

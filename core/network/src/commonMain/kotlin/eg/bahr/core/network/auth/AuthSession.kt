@@ -66,11 +66,25 @@ class AuthSession(
      */
     internal val accountLocale: StateFlow<String?> = knownAccountLocale.asStateFlow()
 
+    private val generationState = MutableStateFlow(0L)
+
     /**
      * Which sign-in this is (M3-M21 review #1): bumped by every sign-in and every sign-out, so an answer to a request made
      * for one sign-in is not taken for the next one's. Not the tokens: a refresh during the request rotates them.
      */
-    private var generation = 0L
+    private var generation: Long
+        // A StateFlow underneath only so [currentSignIn] may read it from any thread without the mutex.
+        get() = generationState.value
+        set(value) {
+            generationState.value = value
+        }
+
+    /**
+     * Which sign-in this is right now (MG-M1 review #1): changes with every sign-in and every sign-out, never with a
+     * refresh. For a cache kept per account in memory: one written under another value is the previous account's, even
+     * when nothing watched [state] while the accounts changed.
+     */
+    val currentSignIn: Long get() = generationState.value
 
     /** The server side of refresh and sign-out; set by the HTTP client factory, which owns the client. */
     internal var remote: SessionRemote? = null
@@ -164,6 +178,20 @@ class AuthSession(
         mutex.withLock {
             loaded = true
             save(null)
+        }
+
+    /**
+     * Refreshes the tokens now, before they are due (MG-M1): after a change to the account's roles, which the access token
+     * carries (`createMyGuideProfile` gives the account `GUIDE`; openapi: "refresh the session"). Best effort and under
+     * the same rules as every refresh: a refresh that cannot be sent keeps the tokens (the next due refresh brings the
+     * role), a refused or lost one signs out. Nothing happens while signed out. Returns whether new tokens were stored.
+     */
+    suspend fun refreshNow(): Boolean =
+        mutex.withLock {
+            ensureLoaded()
+            val before = current?.tokens?.accessToken ?: return@withLock false
+            val after = refreshLocked(before)
+            after != null && after != before
         }
 
     /** The access token to send, refreshed first when it is about to expire; null when signed out. */

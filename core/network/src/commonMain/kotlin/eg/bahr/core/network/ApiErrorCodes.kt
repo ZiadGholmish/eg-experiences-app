@@ -111,4 +111,10 @@ object ApiErrorReasons {
 
     /** CONFLICT (since MW2-B1): `sendGroupLink` on a date with no WhatsApp group link (removed meanwhile); nothing sent. */
     const val NO_GROUP_LINK = "NO_GROUP_LINK"
+
+    /**
+     * FORBIDDEN (since MG-B1): staff suspended the signed-in guide, so every guide route (`/api/v1/me/guide` and below)
+     * refuses until they unsuspend them. Retrying changes nothing.
+     */
+    const val GUIDE_SUSPENDED = "GUIDE_SUSPENDED"
 }

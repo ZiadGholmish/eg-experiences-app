@@ -52,6 +52,8 @@ ICONS=(
   qr_code_scanner flashlight_on flashlight_off keyboard undo no_photography
   # MN-M1: the booker's note to the host (the booking form, the ticket, host mode's manifest rows).
   sticky_note_2
+  # MG-M1: the guide profile (copy the invite code, change the photo).
+  content_copy add_a_photo
 )
 
 TMP="$(mktemp -d)"

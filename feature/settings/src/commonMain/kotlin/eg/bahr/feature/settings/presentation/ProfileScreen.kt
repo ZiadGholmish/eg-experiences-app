@@ -70,6 +70,8 @@ import eg.bahr.core.localization.generated.resources.profile_appearance
 import eg.bahr.core.localization.generated.resources.profile_can_browse
 import eg.bahr.core.localization.generated.resources.profile_can_hold
 import eg.bahr.core.localization.generated.resources.profile_can_waitlist
+import eg.bahr.core.localization.generated.resources.profile_guide
+import eg.bahr.core.localization.generated.resources.profile_guide_sub
 import eg.bahr.core.localization.generated.resources.profile_host_mode
 import eg.bahr.core.localization.generated.resources.profile_host_mode_sub
 import eg.bahr.core.localization.generated.resources.profile_name_phone
@@ -124,6 +126,7 @@ internal fun ProfileScreen(
     onLikedTrips: () -> Unit = {},
     onPublicProfile: () -> Unit = {},
     onHostMode: () -> Unit = {},
+    onGuide: () -> Unit = {},
     viewModel: ProfileViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -158,6 +161,7 @@ internal fun ProfileScreen(
                     onLikedTrips = onLikedTrips,
                     onPublicProfile = onPublicProfile,
                     onHostMode = onHostMode,
+                    onGuide = onGuide,
                     onLanguage = { sheet = ProfileSheet.Language },
                     onAppearance = { sheet = ProfileSheet.Appearance },
                     onAbout = { sheet = ProfileSheet.About },
@@ -199,6 +203,7 @@ internal class ProfileActions(
     val onLikedTrips: () -> Unit = {},
     val onPublicProfile: () -> Unit = {},
     val onHostMode: () -> Unit = {},
+    val onGuide: () -> Unit = {},
     val onLanguage: () -> Unit = {},
     val onAppearance: () -> Unit = {},
     val onAbout: () -> Unit = {},
@@ -281,7 +286,19 @@ internal fun ProfileContent(
                 // Notifications prefs (M3-B10) and My reviews (M3-B7 + M3-M4), then Help & contact, join
                 // About here once they have something to open.
                 ProfileRowGroup(listOf(about))
-                ProfileRowGroup(listOf(hostMode))
+                // MG-M1: work as a trip guide, next to host mode. Signed in only: a guide profile belongs to an account.
+                ProfileRowGroup(
+                    listOf(
+                        hostMode,
+                        ProfileRow(
+                            BahrIcons.TravelExplore,
+                            stringResource(Res.string.profile_guide),
+                            ROW_GUIDE,
+                            actions.onGuide,
+                            sub = stringResource(Res.string.profile_guide_sub),
+                        ),
+                    ),
+                )
                 ProfileRowGroup(
                     listOf(
                         ProfileRow(
@@ -681,5 +698,6 @@ internal const val ROW_LANGUAGE = "profile_language"
 internal const val ROW_APPEARANCE = "profile_appearance"
 internal const val ROW_ABOUT = "profile_about"
 internal const val ROW_HOST_MODE = "profile_host_mode"
+internal const val ROW_GUIDE = "profile_guide"
 internal const val ROW_SIGN_OUT = "settings_sign_out"
 internal const val ROW_DELETE = "settings_delete_account"
