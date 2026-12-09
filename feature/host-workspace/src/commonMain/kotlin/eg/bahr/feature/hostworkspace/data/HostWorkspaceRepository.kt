@@ -41,6 +41,8 @@ internal data class ManualBooking(
     val partySize: Int,
     val paid: Boolean,
     val locale: String,
+    /** MN-M1: the host's note on it, trimmed; null when there is none (left out of the body). */
+    val note: String? = null,
 )
 
 /** Host mode's data (M5-M1): the host's own session and the `/api/v1/host/` routes. */
@@ -224,6 +226,7 @@ internal class DefaultHostWorkspaceRepository(
                 partySize = booking.partySize,
                 paid = booking.paid,
                 locale = booking.locale,
+                note = booking.note,
             ),
         )
 

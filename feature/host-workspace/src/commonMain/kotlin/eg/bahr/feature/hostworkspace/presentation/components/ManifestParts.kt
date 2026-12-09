@@ -17,6 +17,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import eg.bahr.core.designsystem.components.BahrBadge
@@ -45,6 +50,9 @@ import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.host_boarded_at
 import eg.bahr.core.localization.generated.resources.host_call_guest
 import eg.bahr.core.localization.generated.resources.host_mark_paid
+import eg.bahr.core.localization.generated.resources.host_note_a11y
+import eg.bahr.core.localization.generated.resources.host_note_collapse
+import eg.bahr.core.localization.generated.resources.host_note_expand
 import eg.bahr.core.localization.generated.resources.host_paid
 import eg.bahr.core.localization.generated.resources.host_party
 import eg.bahr.core.localization.generated.resources.host_ref_booked
@@ -239,6 +247,8 @@ internal fun TravellerRow(
                     },
             )
         }
+        // MN-M1: the guest's note (or the host's own on a hand booking), under the name, the row's whole width.
+        traveller.note?.takeIf { it.isNotBlank() }?.let { TravellerNote(note = it, ref = traveller.ref) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
             traveller.phone?.let { phone ->
                 val call = stringResource(Res.string.host_call_guest, traveller.name)
@@ -298,6 +308,54 @@ internal fun TravellerRow(
 }
 
 /**
+ * A traveller's note (MN-M1): the note icon and the first [NOTE_COLLAPSED_LINES] lines; a tap shows all of it, another
+ * folds it again. Folded by default so a manifest of 30 rows stays a list of names; open per booking ([ref]) across a
+ * rotation or a trip to the scanner. Read out as "Note from the guest" and the note, with the tap's action named.
+ */
+@Composable
+private fun TravellerNote(
+    note: String,
+    ref: String,
+) {
+    var expanded by rememberSaveable(ref) { mutableStateOf(false) }
+    val described = stringResource(Res.string.host_note_a11y, note)
+    val action = stringResource(if (expanded) Res.string.host_note_collapse else Res.string.host_note_expand)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = BahrSize.touchTarget)
+                .clip(BahrTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surface)
+                .clickable(onClickLabel = action, role = Role.Button) { expanded = !expanded }
+                .padding(BahrSpacing.sm)
+                // "Note from the guest: …", the words included: a description alone would stand in for the note's text.
+                .semantics(mergeDescendants = true) { contentDescription = described }
+                .testTag(noteTag(ref)),
+    ) {
+        Icon(
+            BahrIcons.StickyNote.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(BahrSize.iconSmall),
+        )
+        Text(
+            text = note,
+            // The guest's own words, in their own direction (an English note in the Arabic app, or the other way).
+            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Content),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = if (expanded) Int.MAX_VALUE else NOTE_COLLAPSED_LINES,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** A folded note's lines: enough to tell "kids" from "vegetarian" at a glance. */
+private const val NOTE_COLLAPSED_LINES = 2
+
+/**
  * A boarded traveller's mark (M5-M5): a green tick and "Boarded 05:12" (Cairo time, left to right). In words as well as
  * colour, so it does not rest on the green alone.
  */
@@ -334,3 +392,5 @@ internal val AVATAR_TONES =
 internal fun callTag(ref: String) = "host_call_$ref"
 
 internal fun markPaidTag(ref: String) = "host_mark_paid_$ref"
+
+internal fun noteTag(ref: String) = "host_note_$ref"

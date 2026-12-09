@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import eg.bahr.core.common.phone.PhoneNumbers
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.common.text.codePointLength
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.auth.SessionState
@@ -139,6 +140,8 @@ internal data class ManualForm(
     val paid: Boolean = false,
     /** The guest's language for messages about the booking (openapi `locale`), the app's by default. */
     val locale: String,
+    /** MN-M1: the host's note, as typed; never cut while typing, checked against [NOTE_MAX] (code points, trimmed). */
+    val note: String = "",
     val step: ManualStep = ManualStep.Edit,
     val checked: Boolean = false,
     val sending: Boolean = false,
@@ -150,7 +153,14 @@ internal data class ManualForm(
     val nameMissing: Boolean get() = name.isBlank()
     val nameTooLong: Boolean get() = name.trim().length > NAME_MAX
     val phoneInvalid: Boolean get() = !PhoneNumbers.isValid(normalizedPhone)
-    val valid: Boolean get() = !nameMissing && !nameTooLong && !phoneInvalid && partySize >= 1
+
+    /** The note's length as the server counts it (MN-B1): code points after trimming. */
+    val noteLength: Int get() = note.trim().codePointLength()
+    val noteTooLong: Boolean get() = noteLength > NOTE_MAX
+
+    /** The note sent: trimmed, null when nothing is left. */
+    val cleanNote: String? get() = note.trim().takeIf { it.isNotEmpty() }
+    val valid: Boolean get() = !nameMissing && !nameTooLong && !phoneInvalid && partySize >= 1 && !noteTooLong
 
     /** After IDEMPOTENCY_KEY_REUSED this opening's key may not add anything: only "Check the list" is offered. */
     val canAdd: Boolean get() = problem != ManualProblem.KeyReused
@@ -158,6 +168,9 @@ internal data class ManualForm(
     companion object {
         /** openapi `createManualBooking.name.maxLength`. */
         const val NAME_MAX = 80
+
+        /** openapi `createManualBooking.note.maxLength`, in Unicode code points (MN-B1). */
+        const val NOTE_MAX = 500
 
         /**
          * A UI bound only (M5-W1 review #5): the contract sets no maximum and the date's free seats decide; past this a
@@ -328,6 +341,8 @@ internal class HostDepartureViewModel(
 
     fun onManualLocale(value: String) = editManualField { it.copy(locale = value) }
 
+    fun onManualNote(value: String) = editManualField { it.copy(note = value) }
+
     /** A field changed: an earlier refusal no longer applies, except a reused key, which holds for the whole opening. */
     private fun editManualField(change: (ManualForm) -> ManualForm) =
         updateManual { form ->
@@ -361,6 +376,7 @@ internal class HostDepartureViewModel(
                 partySize = form.partySize,
                 paid = form.paid,
                 locale = form.locale,
+                note = form.cleanNote,
             )
         viewModelScope.launch {
             when (val result = repository.createManualBooking(departureId, key, booking)) {

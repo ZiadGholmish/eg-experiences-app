@@ -563,6 +563,8 @@ internal class HoldViewModel(
                     returnUrl = state.checkoutReturnUrl,
                     // Always sent: the hold may not be on the account yet (made signed out, or on another install).
                     guestPhone = hold.guestPhone,
+                    // MN-M1: the note typed before this hold was handed over; null keeps the hold's own.
+                    note = hold.note,
                 )
             when (val result = repository.startPayment(hold.ref, request)) {
                 is AppResult.Success -> onPaymentStarted(result.data)

@@ -33,6 +33,11 @@ data class BookingRoute(
  * [paymentMethods] is the server's `HeldSeats.paymentMethods` / `Booking.paymentMethods` (MV-B2), as wire strings, so
  * test cash shows from the first frame where the server takes it; the screen's own read of a HELD booking refreshes it.
  * Null when the server sent none (an older server: card and Vodafone Cash).
+ *
+ * [note] (MN-M1): the note to the host typed on the date + party step, trimmed, sent again with `startPayment`
+ * (`StartPaymentRequest.note`). It matters when that step handed over the hold this device already had: no new hold
+ * took the note then. Null (nothing typed, or a hold reopened from elsewhere) leaves the note out, which keeps the
+ * hold's own.
  */
 @Serializable
 data class HoldRoute(
@@ -45,6 +50,7 @@ data class HoldRoute(
     val holdLengthSeconds: Long? = null,
     val paymentMethods: List<String>? = null,
     val totalPiastres: Long? = null,
+    val note: String? = null,
 )
 
 /**

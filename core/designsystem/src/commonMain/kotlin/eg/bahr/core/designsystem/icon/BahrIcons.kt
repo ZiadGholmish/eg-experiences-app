@@ -130,6 +130,8 @@ import eg.bahr.core.designsystem.generated.resources.ic_smartphone_filled
 import eg.bahr.core.designsystem.generated.resources.ic_sort
 import eg.bahr.core.designsystem.generated.resources.ic_star
 import eg.bahr.core.designsystem.generated.resources.ic_star_filled
+import eg.bahr.core.designsystem.generated.resources.ic_sticky_note_2
+import eg.bahr.core.designsystem.generated.resources.ic_sticky_note_2_filled
 import eg.bahr.core.designsystem.generated.resources.ic_storefront
 import eg.bahr.core.designsystem.generated.resources.ic_storefront_filled
 import eg.bahr.core.designsystem.generated.resources.ic_sunny
@@ -297,6 +299,9 @@ enum class BahrIcons(
 
     /** Undoing a mistaken boarding (M5-M5). Directional upstream (auto-mirrored): its arrow points back in RTL. */
     Undo(Res.drawable.ic_undo, Res.drawable.ic_undo),
+
+    /** The booker's note to the host (MN-M1): the booking form, the ticket, host mode's manifest rows. */
+    StickyNote(Res.drawable.ic_sticky_note_2, Res.drawable.ic_sticky_note_2_filled),
     ;
 
     /** FILL 0, the prototype's default (`class="ms"`). */

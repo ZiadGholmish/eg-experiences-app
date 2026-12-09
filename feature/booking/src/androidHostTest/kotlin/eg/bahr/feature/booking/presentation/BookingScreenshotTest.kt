@@ -74,6 +74,25 @@ class BookingScreenshotTest {
     @After
     fun restoreLocale() = Locale.setDefault(deviceLocale)
 
+    // MN-M1: the note to the host, written (two lines, Arabic and English), and over 500 characters (the error, no hold).
+    @Test
+    fun noteArabic() = snapNote(AppLanguage.ARABIC, "الفجر على بحيرة البرلس", "ندى حسن", NOTE_AR)
+
+    @Test
+    fun noteEnglish() = snapNote(AppLanguage.ENGLISH, "Dawn on Lake Burullus", "Nada Hassan", NOTE_EN)
+
+    @Test
+    fun noteDarkArabic() = snapNote(AppLanguage.ARABIC, "الفجر على بحيرة البرلس", "ندى حسن", NOTE_AR, BahrThemeName.Dark)
+
+    @Test
+    fun noteDarkEnglish() = snapNote(AppLanguage.ENGLISH, "Dawn on Lake Burullus", "Nada Hassan", NOTE_EN, BahrThemeName.Dark)
+
+    @Test
+    fun noteTooLongArabic() = snapNote(AppLanguage.ARABIC, "الفجر على بحيرة البرلس", "ندى حسن", "أ".repeat(NOTE_OVER))
+
+    @Test
+    fun noteTooLongEnglish() = snapNote(AppLanguage.ENGLISH, "Dawn on Lake Burullus", "Nada Hassan", "a".repeat(NOTE_OVER))
+
     @Config(qualifiers = "en-w360dp-h640dp-xhdpi")
     @Test
     fun loadingArabic() = snapLoading(AppLanguage.ARABIC)
@@ -176,6 +195,35 @@ class BookingScreenshotTest {
             vm.setGuestName(name)
             vm.setGuestPhone("010 1234 5678")
         }
+        capture(prefix, language)
+    }
+
+    private fun snapNote(
+        language: AppLanguage,
+        title: String,
+        name: String,
+        note: String,
+        theme: BahrThemeName = BahrThemeName.LakeBurullus,
+    ) {
+        val repo =
+            FakeBookingRepository(
+                tripBySlug = { AppResult.Success(BookingFixtures.trip(title = title)) },
+                departuresFor = { AppResult.Success(BookingFixtures.saturdays()) },
+            )
+        val vm = BookingViewModel(SLUG, "dep-2", repo, FakeActiveHoldStore())
+        show(language, vm, theme)
+        compose.runOnUiThread {
+            vm.increaseParty()
+            vm.setGuestName(name)
+            vm.setGuestPhone("010 1234 5678")
+            vm.setNote(note)
+        }
+        val prefix =
+            when {
+                note.length == NOTE_OVER -> "booking_note_too_long"
+                theme == BahrThemeName.Dark -> "booking_note_dark"
+                else -> "booking_note"
+            }
         capture(prefix, language)
     }
 
@@ -314,5 +362,8 @@ class BookingScreenshotTest {
         const val CONFLICT = 409
         const val FORBIDDEN = 403
         const val FIVE_HOURS_S = 5 * 3_600L
+        const val NOTE_OVER = 501
+        const val NOTE_AR = "معانا طفلين، واحد عنده ٤ سنين.\nوعايزين أكل نباتي لو ينفع."
+        const val NOTE_EN = "Two kids, one is 4.\nVegetarian food if possible."
     }
 }

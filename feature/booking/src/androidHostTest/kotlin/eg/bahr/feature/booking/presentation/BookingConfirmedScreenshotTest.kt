@@ -374,6 +374,20 @@ class BookingConfirmedScreenshotTest {
     @Test
     fun detailsGroupDarkEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsGroup, BahrThemeName.Dark)
 
+    // ---------- The note to the host (MN-M1) ----------
+
+    @Test
+    fun detailsNoteArabic() = shoot(AppLanguage.ARABIC, Case.DetailsNote)
+
+    @Test
+    fun detailsNoteEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsNote)
+
+    @Test
+    fun detailsNoteDarkArabic() = shoot(AppLanguage.ARABIC, Case.DetailsNote, BahrThemeName.Dark)
+
+    @Test
+    fun detailsNoteDarkEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsNote, BahrThemeName.Dark)
+
     /** The tap hands the https link to the platform, which opens WhatsApp where it is installed, else the browser. */
     @Test
     fun `Join the trip group opens the group's link`() {
@@ -903,6 +917,7 @@ class BookingConfirmedScreenshotTest {
         val entry: TicketEntry = TicketEntry.Paid,
         val canReview: Boolean? = null,
         val groupLink: String? = null,
+        val note: Boolean = false,
     ) {
         Confirmed("ticket_confirmed", "CONFIRMED", "vodafone_cash"),
         TestCash("ticket_test_cash", "CONFIRMED", "test_cash"),
@@ -918,6 +933,9 @@ class BookingConfirmedScreenshotTest {
 
         // MW2-M1: the host's WhatsApp group of the date, "Join the trip group" under the host's WhatsApp.
         DetailsGroup("ticket_details_group", "CONFIRMED", "card", TicketEntry.Details, groupLink = GROUP_LINK),
+
+        // MN-M1: "Your note to the host", two lines as written, after where to stand.
+        DetailsNote("ticket_details_note", "CONFIRMED", "card", TicketEntry.Details, note = true),
     }
 
     private fun shoot(
@@ -947,7 +965,17 @@ class BookingConfirmedScreenshotTest {
                     } else {
                         it
                     }
-                }.copy(groupLink = case.groupLink)
+                }.copy(
+                    groupLink = case.groupLink,
+                    note =
+                        if (!case.note) {
+                            null
+                        } else if (arabic) {
+                            NOTE_AR
+                        } else {
+                            NOTE_EN
+                        },
+                )
         val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
         setScreen(language, theme, viewModel, case.entry)
         if (case.status == "CONFIRMED") {
@@ -1000,6 +1028,8 @@ class BookingConfirmedScreenshotTest {
         const val REF = "BRL-7K4M2X9P"
         const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
         const val GROUP_LINK = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"
+        const val NOTE_EN = "Two kids, one is 4.\nVegetarian food if possible."
+        const val NOTE_AR = "معانا طفلين، واحد عنده ٤ سنين.\nوعايزين أكل نباتي لو ينفع."
 
         /** The WhatsApp button's visible label (`ticket_whatsapp_short`, en). */
         const val SHOWN_WHATSAPP_LABEL = "Chat on WhatsApp"

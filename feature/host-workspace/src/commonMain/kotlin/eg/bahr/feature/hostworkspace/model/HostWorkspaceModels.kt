@@ -183,6 +183,11 @@ internal data class HostTravellerDto(
      * everyone after the link is replaced, and from an older server. Queued, not delivered: the app never says "received".
      */
     val groupLinkSentAt: String? = null,
+    /**
+     * Since MN-B1: the booker's note to the host, or the host's own on a MANUAL booking; null when none, once the guest
+     * deleted their account, and from an older server. Plain text with its line breaks: shown as text, never markup.
+     */
+    val note: String? = null,
 ) {
     val manual: Boolean get() = source == SOURCE_MANUAL
 
@@ -221,6 +226,11 @@ internal data class ManualBookingRequest(
     val partySize: Int,
     val paid: Boolean,
     val locale: String,
+    /**
+     * Since MN-B1: the host's note for this booking, trimmed; left out when there is none. Part of what the
+     * `Idempotency-Key` stands for, so a retry sends the same one (it is kept in the form until it closes).
+     */
+    val note: String? = null,
 )
 
 /**

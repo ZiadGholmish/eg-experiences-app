@@ -144,6 +144,62 @@ class HostDepartureViewModelTest {
         }
 
     @Test
+    fun `a manual booking's note is sent trimmed - none when blank`() =
+        runViewModelTest {
+            val repository = FakeHostWorkspaceRepository()
+            val vm = viewModel(repository)
+            vm.openManualBooking("ar")
+            vm.onManualName("كريم السيد")
+            vm.onManualPhone("01044127739")
+            vm.onManualNote("  أطفال\nأكل نباتي  ")
+            vm.reviewManual()
+            vm.addManualBooking()
+            runCurrent()
+            assertEquals(
+                "أطفال\nأكل نباتي",
+                repository.manualBookings
+                    .single()
+                    .second.note,
+            )
+
+            vm.fill()
+            vm.addManualBooking()
+            runCurrent()
+            assertNull(
+                repository.manualBookings
+                    .last()
+                    .second.note,
+            )
+        }
+
+    @Test
+    fun `a note over 500 characters stops at the form - kept as typed - nothing is sent`() =
+        runViewModelTest {
+            val repository = FakeHostWorkspaceRepository()
+            val vm = viewModel(repository)
+            vm.openManualBooking("ar")
+            vm.onManualName("كريم السيد")
+            vm.onManualPhone("01044127739")
+            // Code points, as the server counts: 500 emoji are 1000 UTF-16 units and fit.
+            vm.onManualNote("😀".repeat(ManualForm.NOTE_MAX))
+            assertFalse(
+                vm.uiState.value.manual!!
+                    .noteTooLong,
+            )
+            val tooLong = "😀".repeat(ManualForm.NOTE_MAX) + "a"
+            vm.onManualNote(tooLong)
+            vm.reviewManual()
+            vm.addManualBooking()
+            runCurrent()
+
+            val form = vm.uiState.value.manual!!
+            assertEquals(tooLong, form.note)
+            assertTrue(form.noteTooLong)
+            assertEquals(ManualStep.Edit, form.step)
+            assertTrue(repository.manualBookings.isEmpty())
+        }
+
+    @Test
     fun `fields that do not fit stop at the form - nothing is sent`() =
         runViewModelTest {
             val repository = FakeHostWorkspaceRepository()

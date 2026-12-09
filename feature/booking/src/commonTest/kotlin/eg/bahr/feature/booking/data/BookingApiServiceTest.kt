@@ -91,6 +91,21 @@ class BookingApiServiceTest {
         }
 
     @Test
+    fun `a hold carries the note to the host - left out when there is none`() =
+        runTest {
+            // MN-B1 `PlaceHoldRequest.note`: line breaks travel as they are.
+            service(HELD, HttpStatusCode.Created).placeHold(request.copy(note = "Two kids\nOne is 4"))
+            service(HELD, HttpStatusCode.Created).placeHold(request)
+
+            val (withNote, without) =
+                requests.map { sent ->
+                    Json.parseToJsonElement((sent.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()).jsonObject
+                }
+            assertEquals("Two kids\nOne is 4", withNote["note"]?.jsonPrimitive?.content)
+            assertFalse("note" in without)
+        }
+
+    @Test
     fun `a hold carries the install's id and its kept secret - only the id when none is kept`() =
         runTest {
             val ids = DeviceIdSource { DEVICE_ID }
@@ -289,6 +304,8 @@ class BookingApiServiceTest {
                     ).jsonObject
             assertFalse("returnUrl" in body)
             assertFalse("guestPhone" in body)
+            // MN-B1: absent keeps the hold's note.
+            assertFalse("note" in body)
             val started = (result as AppResult.Success).data
             assertEquals("WALLET_PENDING", started.action.type)
             assertNull(started.action.url)

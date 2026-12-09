@@ -62,6 +62,7 @@ import eg.bahr.feature.booking.presentation.components.BookingFormSkeleton
 import eg.bahr.feature.booking.presentation.components.BookingTopBar
 import eg.bahr.feature.booking.presentation.components.DateRows
 import eg.bahr.feature.booking.presentation.components.GuestDetails
+import eg.bahr.feature.booking.presentation.components.NoteToHostField
 import eg.bahr.feature.booking.presentation.components.PartyStepper
 import eg.bahr.feature.booking.presentation.components.PriceSummary
 import org.jetbrains.compose.resources.pluralStringResource
@@ -72,6 +73,8 @@ import org.koin.core.parameter.parametersOf
 /**
  * Date and party (HANDOFF screen 4): the trip's dates as rows, the party stepper, the lead contact,
  * the price per person, and the coral "Hold seats and pay".
+ *
+ * Under the party, the optional note to the host (MN-M1), sent with the hold.
  *
  * The handoff collects name and number on the payment screen, but the contract's hold
  * (`PlaceHoldRequest.guest`) needs them, so they are asked for here, just above the price.
@@ -126,7 +129,7 @@ internal fun BookingScreen(
         val loadError = state.loadError
         Box(modifier = Modifier.weight(1f)) {
             when {
-                trip != null -> BookingForm(state, trip, formActions)
+                trip != null -> BookingForm(state, trip, formActions, onNoteChange = viewModel::setNote)
                 // M6-M4: the trip could not be read for want of a network.
                 loadError?.isOffline == true -> BahrNoConnectionView(onRetry = viewModel::load, ground = BahrLottie.Ground.Background)
                 loadError != null ->
@@ -157,6 +160,7 @@ private fun BookingForm(
     state: BookingUiState,
     trip: BookingTripDto,
     actions: BookingFormActions,
+    onNoteChange: (String) -> Unit,
 ) {
     Column(
         modifier =
@@ -181,6 +185,12 @@ private fun BookingForm(
             canIncrease = state.canIncreaseParty,
             onDecrease = actions.onDecreaseParty,
             onIncrease = actions.onIncreaseParty,
+        )
+        NoteToHostField(
+            note = state.note,
+            length = state.noteLength,
+            tooLong = state.isNoteTooLong,
+            onNoteChange = onNoteChange,
         )
         GuestDetails(
             name = state.guestName,

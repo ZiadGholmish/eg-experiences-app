@@ -85,6 +85,7 @@ import eg.bahr.core.localization.generated.resources.ticket_note_cancelled
 import eg.bahr.core.localization.generated.resources.ticket_note_cancelled_by_you
 import eg.bahr.core.localization.generated.resources.ticket_note_completed
 import eg.bahr.core.localization.generated.resources.ticket_note_expired
+import eg.bahr.core.localization.generated.resources.ticket_note_title
 import eg.bahr.core.localization.generated.resources.ticket_note_unpaid
 import eg.bahr.core.localization.generated.resources.ticket_overline_called_off
 import eg.bahr.core.localization.generated.resources.ticket_overline_cancelled
@@ -311,6 +312,8 @@ private fun Ticket(
                 ?.whereToStand
                 ?.takeIf { it.isNotBlank() && ticket in BUS_AHEAD }
                 ?.let { WhereToStand(it) }
+            // MN-M1: what the booker asked the host, on every status (the server sends it as long as it is kept).
+            booking.note?.takeIf { it.isNotBlank() }?.let { TicketHostNote(it) }
             TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline)
             // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
             CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
@@ -857,6 +860,51 @@ private fun WhereToStand(text: String) {
 }
 
 /**
+ * "Your note to the host" (MN-M1): the booker's own words, as the server keeps them, line breaks and all. Read only:
+ * a note cannot be changed once paid (the host's WhatsApp is there for anything else). An English note in the Arabic
+ * app (or the other way round) reads in its own direction.
+ */
+@Composable
+private fun TicketHostNote(note: String) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(BahrTheme.shapes.large)
+                .background(scheme.surface)
+                .padding(BahrSpacing.md)
+                .semantics(mergeDescendants = true) {}
+                .testTag(TICKET_HOST_NOTE_TAG),
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
+    ) {
+        Box(
+            modifier = Modifier.size(BahrSize.listDisc).clip(BahrTheme.shapes.full).background(BahrTheme.colors.surfaceLow),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = BahrIcons.StickyNote.outlined(),
+                contentDescription = null,
+                tint = scheme.primary,
+                modifier = Modifier.size(BahrSize.iconMedium),
+            )
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+            Text(
+                text = stringResource(Res.string.ticket_note_title).overlineCase(BahrTheme.locale.isArabic),
+                style = BahrTheme.type.overline,
+                color = scheme.onSurfaceVariant,
+            )
+            Text(
+                text = note,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                color = scheme.onSurface,
+            )
+        }
+    }
+}
+
+/**
  * The host's WhatsApp (coral: the one step forward here) when the server sent the link; "Add Sat 10 Oct to calendar"
  * when it sent the event (HANDOFF §6's second action, on `primaryContainer`), "Join the trip group" before it when the
  * server sent the host's group link (MW2-M1); then after paying the way back to the
@@ -1172,6 +1220,9 @@ internal const val TICKET_JOIN_GROUP_TAG = "ticket_join_group"
 
 /** For tests (MV-M13): "Add to calendar". */
 internal const val TICKET_CALENDAR_TAG = "ticket_calendar"
+
+/** For tests (MN-M1): "Your note to the host". */
+internal const val TICKET_HOST_NOTE_TAG = "ticket_host_note"
 
 /** For tests (MO-M3): "Directions to the meeting point". */
 internal const val TICKET_DIRECTIONS_TAG = "ticket_directions"

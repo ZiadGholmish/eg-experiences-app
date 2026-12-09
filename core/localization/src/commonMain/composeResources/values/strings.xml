@@ -217,6 +217,11 @@
     <string name="booking_party_increase">More people</string>
     <string name="booking_guest_title">Your details</string>
     <string name="booking_guest_phone_invalid">Enter a valid mobile number.</string>
+    <!-- MN-M1: the booker's note to the host, on the date + party step. Counted in Unicode code points, as the server does. -->
+    <string name="booking_note_label">Note to the host (optional)</string>
+    <string name="booking_note_hint">Anything the host should know? Kids, preferences…</string>
+    <string name="note_counter">%1$d / %2$d</string>
+    <string name="note_too_long">Keep the note to %1$d characters.</string>
     <string name="booking_summary_price">Price per person</string>
     <string name="booking_summary_party">People</string>
     <string name="booking_summary_total_note">Your total is confirmed when the seats are held, before you pay.</string>
@@ -315,6 +320,8 @@
     <string name="ticket_value_comma">%1$s, %2$s</string>
     <string name="ticket_value_dot">%1$s · %2$s</string>
     <string name="ticket_where_to_stand">Where to stand</string>
+    <!-- MN-M1: the note the booker wrote to the host, on the booking's details. -->
+    <string name="ticket_note_title">Your note to the host</string>
     <string name="ticket_whatsapp_host">Chat on WhatsApp with %1$s</string>
     <string name="ticket_whatsapp_host_unnamed">Chat on WhatsApp with the host</string>
     <!-- The WhatsApp button's short label (user 2026-11-17: one line); the sentences above are its spoken name, which
@@ -794,6 +801,10 @@
     <string name="host_privacy">Phone numbers are for this trip only. Don’t share them.</string>
     <string name="host_list_empty">Nobody has booked this date yet.</string>
     <string name="host_ref_booked">%1$s · booked %2$s</string>
+    <!-- MN-M1: a manifest row's note from the guest (or the host's own on a hand booking); tap to read it all. -->
+    <string name="host_note_a11y">Note from the guest: %1$s</string>
+    <string name="host_note_expand">Show the whole note</string>
+    <string name="host_note_collapse">Show less of the note</string>
     <string name="host_party">×%1$d</string>
     <string name="host_paid">PAID</string>
     <string name="host_unpaid">UNPAID</string>
@@ -906,6 +917,10 @@
     <string name="host_manual_paid">The guest has paid me</string>
     <string name="host_manual_paid_hint">Turn this on if you already have the money. You can mark it paid later.</string>
     <string name="host_manual_locale">Guest’s language</string>
+    <!-- MN-M1: the host's note on a booking they enter by hand; the manifest shows it as the guest's. -->
+    <string name="host_manual_note">Note (optional)</string>
+    <string name="host_manual_note_hint">What the guest asked for: kids, a diet, a pick-up point…</string>
+    <string name="host_manual_note_review">Note</string>
     <string name="host_manual_review">Review</string>
     <string name="host_manual_add">Add booking</string>
     <string name="host_manual_what">The seats are taken now and the booking is confirmed. Bahr sends the guest no message about it.</string>

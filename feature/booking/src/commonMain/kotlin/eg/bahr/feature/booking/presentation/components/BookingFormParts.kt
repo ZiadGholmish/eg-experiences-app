@@ -46,6 +46,7 @@ import eg.bahr.core.designsystem.components.BahrSkeletonLine
 import eg.bahr.core.designsystem.components.BahrStepper
 import eg.bahr.core.designsystem.components.BahrTextFields
 import eg.bahr.core.designsystem.components.SeatBadge
+import eg.bahr.core.designsystem.components.rememberSyncedText
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.theme.BahrBorder
 import eg.bahr.core.designsystem.theme.BahrElevation
@@ -324,11 +325,14 @@ internal fun GuestDetails(
 ) {
     var phoneFocused by remember { mutableStateOf(false) }
     val phoneError = phone.isNotEmpty() && !phoneValid && !phoneFocused
+    // Not the view model's text as is: it comes back a frame late, which threw the cursor on iOS (see SyncedText).
+    val nameText = rememberSyncedText(name, onNameChange)
+    val phoneText = rememberSyncedText(phone, onPhoneChange)
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.md)) {
         SectionLabel(stringResource(Res.string.booking_guest_title))
         OutlinedTextField(
-            value = name,
-            onValueChange = onNameChange,
+            value = nameText.value,
+            onValueChange = nameText.onValueChange,
             label = { Text(stringResource(Res.string.booking_guest_name)) },
             singleLine = true,
             shape = BahrTheme.shapes.medium,
@@ -337,8 +341,8 @@ internal fun GuestDetails(
             modifier = Modifier.fillMaxWidth().testTag(NAME_FIELD_TAG),
         )
         OutlinedTextField(
-            value = phone,
-            onValueChange = onPhoneChange,
+            value = phoneText.value,
+            onValueChange = phoneText.onValueChange,
             label = { Text(stringResource(Res.string.booking_guest_phone)) },
             singleLine = true,
             isError = phoneError,

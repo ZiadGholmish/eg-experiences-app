@@ -192,6 +192,7 @@ internal fun HostDepartureScreen(
                     onParty = viewModel::onManualParty,
                     onPaid = viewModel::onManualPaid,
                     onLocale = viewModel::onManualLocale,
+                    onNote = viewModel::onManualNote,
                     onReview = viewModel::reviewManual,
                     onEdit = viewModel::editManual,
                     onAdd = viewModel::addManualBooking,

@@ -39,6 +39,7 @@ import eg.bahr.core.designsystem.components.BahrBottomSheet
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
 import eg.bahr.core.designsystem.components.BahrFormField
 import eg.bahr.core.designsystem.components.BahrStepper
+import eg.bahr.core.designsystem.components.rememberSyncedText
 import eg.bahr.core.designsystem.format.BahrFormat
 import eg.bahr.core.designsystem.icon.BahrIcons
 import eg.bahr.core.designsystem.theme.BahrBorder
@@ -76,6 +77,9 @@ import eg.bahr.core.localization.generated.resources.host_manual_name_missing
 import eg.bahr.core.localization.generated.resources.host_manual_name_too_long
 import eg.bahr.core.localization.generated.resources.host_manual_no_seats
 import eg.bahr.core.localization.generated.resources.host_manual_not_open
+import eg.bahr.core.localization.generated.resources.host_manual_note
+import eg.bahr.core.localization.generated.resources.host_manual_note_hint
+import eg.bahr.core.localization.generated.resources.host_manual_note_review
 import eg.bahr.core.localization.generated.resources.host_manual_paid
 import eg.bahr.core.localization.generated.resources.host_manual_paid_hint
 import eg.bahr.core.localization.generated.resources.host_manual_party
@@ -93,6 +97,8 @@ import eg.bahr.core.localization.generated.resources.host_mark_paid_title
 import eg.bahr.core.localization.generated.resources.host_paid
 import eg.bahr.core.localization.generated.resources.host_seats_count
 import eg.bahr.core.localization.generated.resources.host_unpaid
+import eg.bahr.core.localization.generated.resources.note_counter
+import eg.bahr.core.localization.generated.resources.note_too_long
 import eg.bahr.core.localization.generated.resources.settings_language_arabic
 import eg.bahr.core.localization.generated.resources.settings_language_english
 import eg.bahr.core.localization.localizedMessage
@@ -203,9 +209,11 @@ private fun MessageField(
     val shape = BahrTheme.shapes.medium
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
         Text(text = label, style = MaterialTheme.typography.labelLarge, color = BahrTheme.colors.onSurfaceSecondary)
+        // Not the view model's text as is: it comes back a frame late, which threw the cursor on iOS (see SyncedText).
+        val message = rememberSyncedText(form.message, onMessage)
         BasicTextField(
-            value = form.message,
-            onValueChange = onMessage,
+            value = message.value,
+            onValueChange = message.onValueChange,
             enabled = !form.sending,
             minLines = MESSAGE_MIN_LINES,
             maxLines = MESSAGE_MAX_LINES,
@@ -262,6 +270,7 @@ internal class ManualActions(
     val onParty: (Int) -> Unit = {},
     val onPaid: (Boolean) -> Unit = {},
     val onLocale: (String) -> Unit = {},
+    val onNote: (String) -> Unit = {},
     val onReview: () -> Unit = {},
     val onEdit: () -> Unit = {},
     val onAdd: () -> Unit = {},
@@ -433,6 +442,22 @@ private fun ColumnScope.ManualFields(
             }
         }
     }
+    // MN-M1: what the guest asked for; the manifest shows it on the guest's row, as a booker's note.
+    BahrFormField(
+        props =
+            BahrFormField.Props(
+                label = stringResource(Res.string.host_manual_note),
+                value = form.note,
+                onValueChange = actions.onNote,
+                enabled = !form.sending,
+                placeholder = stringResource(Res.string.host_manual_note_hint),
+                counter = stringResource(Res.string.note_counter, form.noteLength, ManualForm.NOTE_MAX),
+                error = if (form.noteTooLong) stringResource(Res.string.note_too_long, ManualForm.NOTE_MAX) else null,
+                imeAction = ImeAction.Default,
+                minLines = MANUAL_NOTE_LINES,
+                testTag = MANUAL_NOTE_TAG,
+            ),
+    )
 }
 
 @Composable
@@ -458,6 +483,22 @@ private fun ColumnScope.ManualReview(form: ManualForm) {
         )
         val language = GUEST_LOCALES.firstOrNull { it.first == form.locale }?.second
         language?.let { ReviewFact(stringResource(Res.string.host_manual_locale), stringResource(it)) }
+        // A note is up to 500 characters: under the facts, the panel's whole width, not squeezed into a half.
+        form.cleanNote?.let { note ->
+            Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+                Text(
+                    stringResource(Res.string.host_manual_note_review),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Content),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag(MANUAL_NOTE_REVIEW_TAG),
+                )
+            }
+        }
     }
     SheetLine(stringResource(Res.string.host_manual_what))
 }
@@ -560,12 +601,17 @@ private val GUEST_LOCALES =
 private const val MESSAGE_MIN_LINES = 4
 private const val MESSAGE_MAX_LINES = 8
 
+/** The manual booking's note box (MN-M1): room for a line or two before it grows. */
+private const val MANUAL_NOTE_LINES = 3
+
 internal const val BROADCAST_MESSAGE_TAG = "host_broadcast_message"
 internal const val BROADCAST_REVIEW_TAG = "host_broadcast_review"
 internal const val BROADCAST_SEND_TAG = "host_broadcast_send"
 internal const val MANUAL_NAME_TAG = "host_manual_name"
 internal const val MANUAL_PHONE_TAG = "host_manual_phone"
 internal const val MANUAL_PAID_TAG = "host_manual_paid"
+internal const val MANUAL_NOTE_TAG = "host_manual_note"
+internal const val MANUAL_NOTE_REVIEW_TAG = "host_manual_note_review"
 internal const val MANUAL_REVIEW_TAG = "host_manual_review"
 internal const val MANUAL_ADD_TAG = "host_manual_add"
 internal const val MANUAL_CHECK_LIST_TAG = "host_manual_check_list"

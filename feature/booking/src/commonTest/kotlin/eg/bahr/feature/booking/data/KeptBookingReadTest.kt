@@ -182,6 +182,25 @@ class KeptBookingReadTest {
         }
 
     @Test
+    fun `the note to the host is kept with the booking - line breaks and all - from its details and its My trips row`() =
+        runTest {
+            // MN-M1: offline, the ticket still shows "Your note to the host"; the note is in the raw answer the phone keeps.
+            val withNote = BOOKING_ITEM.replace(STATUS, "$STATUS\"note\":\"Two kids\\nVegetarian\",")
+            val row = assertNotNull(storedBookingOf(Json.parseToJsonElement(withNote).jsonObject))
+            store.saveListPage(
+                "upcoming",
+                ListPage(0, listOf(row), null, Instant.parse("2026-11-19T08:00:00Z"), 1, 1, "ar"),
+                emptyList(),
+                store.epoch(),
+            )
+            assertEquals("Two kids\nVegetarian", assertNotNull(repository { json(BOOKING) }.keptBooking(REF)).booking.note)
+
+            val read = repository { json("{\"success\":true,\"data\":$withNote,\"error\":null}") }.bookingByRef(REF)
+            assertEquals("Two kids\nVegetarian", (read as AppResult.Success).data.note)
+            assertEquals("Two kids\nVegetarian", assertNotNull(repository { json(BOOKING) }.keptBooking(REF)).booking.note)
+        }
+
+    @Test
     fun `the kept booking is getBooking's answer - else the My trips row - with when it was current`() =
         runTest {
             val listed = Instant.parse("2026-11-19T08:00:00Z")

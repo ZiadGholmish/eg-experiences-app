@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -69,8 +70,12 @@ import org.jetbrains.compose.resources.stringResource
  * [Props.enabled] false is the saving state: 60% opacity, no input. [Props.leftToRight] keeps a phone
  * number left to right inside Arabic, as the prototype's `dir=ltr` box does, counter included.
  *
- * Callers: feature:auth's first-sign-in sheet, feature:settings' Edit personal info, feature:host-workspace's sign-in
- * and manual booking (M5-M1).
+ * [Props.minLines] over 1 (MN-M1, a note to the host) makes it a box of several lines that grows with its text: the
+ * text and the placeholder wrap from the top, the counter sits at the bottom end, and the keyboard's return key starts
+ * a new line (pass `ImeAction.Default`).
+ *
+ * Callers: feature:auth's first-sign-in sheet, feature:settings' Edit personal info, feature:host-workspace's sign-in,
+ * manual booking (M5-M1) and its note (MN-M1), feature:booking's note to the host (MN-M1).
  */
 interface BahrFormField {
     /**
@@ -108,7 +113,11 @@ interface BahrFormField {
          * "Show password" / "Hide password".
          */
         val onToggleConcealed: (() -> Unit)? = null,
-    )
+        /** Since MN-M1: more than 1 makes it a multi-line box at least this many lines tall (see the class comment). */
+        val minLines: Int = 1,
+    ) {
+        val multiline: Boolean get() = minLines > 1
+    }
 }
 
 @Composable
@@ -135,16 +144,19 @@ fun BahrFormField(
             color = BahrTheme.colors.onSurfaceSecondary,
         )
         val direction = if (props.leftToRight) LayoutDirection.Ltr else LocalLayoutDirection.current
+        // Not the String overload: a view model hands the text back a frame late (see SyncedText).
+        val text = rememberSyncedText(props.value, props.onValueChange)
         CompositionLocalProvider(LocalLayoutDirection provides direction) {
             BasicTextField(
-                value = props.value,
-                onValueChange = props.onValueChange,
+                value = text.value,
+                onValueChange = text.onValueChange,
                 enabled = props.enabled && !props.readOnly,
                 readOnly = props.readOnly,
-                singleLine = true,
+                singleLine = !props.multiline,
+                minLines = props.minLines,
                 interactionSource = interaction,
                 cursorBrush = SolidColor(c.primary),
-                textStyle = MaterialTheme.typography.titleMedium.copy(color = textColor, fontWeight = FontWeight.SemiBold),
+                textStyle = props.textStyle().copy(color = textColor),
                 keyboardOptions = props.keyboard.options(props.imeAction),
                 visualTransformation = if (props.concealed) PasswordVisualTransformation() else VisualTransformation.None,
                 keyboardActions = KeyboardActions(onAny = { props.onImeAction() }),
@@ -158,7 +170,8 @@ fun BahrFormField(
                         }.then(props.testTag?.let { Modifier.testTag(it) } ?: Modifier),
                 decorationBox = { inner ->
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                        // Several lines read from the top; one line sits in the middle of the box.
+                        verticalAlignment = if (props.multiline) Alignment.Top else Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
                         modifier =
                             Modifier
@@ -166,7 +179,8 @@ fun BahrFormField(
                                 .clip(shape)
                                 .background(if (props.readOnly) c.surfaceContainer else c.surface)
                                 .border(borderWidth, borderColor, shape)
-                                .padding(horizontal = BahrSpacing.lg),
+                                .padding(horizontal = BahrSpacing.lg)
+                                .then(if (props.multiline) Modifier.padding(vertical = BahrSpacing.md) else Modifier),
                     ) {
                         props.leadingIcon?.let {
                             Icon(
@@ -177,12 +191,13 @@ fun BahrFormField(
                             )
                         }
                         Box(Modifier.weight(1f)) {
-                            if (props.value.isEmpty() && props.placeholder != null) {
+                            if (text.value.isEmpty() && props.placeholder != null) {
                                 Text(
                                     text = props.placeholder,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = if (props.multiline) props.textStyle() else MaterialTheme.typography.titleMedium,
                                     color = BahrTheme.colors.onSurfaceDisabled,
-                                    maxLines = 1,
+                                    // A multi-line box has the room for a longer hint ("Kids, preferences…").
+                                    maxLines = if (props.multiline) Int.MAX_VALUE else 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -205,6 +220,8 @@ fun BahrFormField(
                                 text = it,
                                 style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                 color = if (props.error != null) c.onErrorContainer else c.onSurfaceVariant,
+                                // Under the text of a multi-line box, out of the way of its first line.
+                                modifier = if (props.multiline) Modifier.align(Alignment.Bottom) else Modifier,
                             )
                         }
                     }
@@ -240,6 +257,15 @@ private fun FieldNote(
         Text(text = text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = color)
     }
 }
+
+/** One line is the account sheet's bold field text; several lines (a note) read as body text. */
+@Composable
+private fun BahrFormField.Props.textStyle(): TextStyle =
+    if (multiline) {
+        MaterialTheme.typography.bodyLarge
+    } else {
+        MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+    }
 
 private fun BahrFormField.Keyboard.options(ime: ImeAction): KeyboardOptions =
     when (this) {

@@ -239,6 +239,11 @@
     <string name="booking_party_increase">زوّد العدد</string>
     <string name="booking_guest_title">بياناتك</string>
     <string name="booking_guest_phone_invalid">اكتب رقم موبايل صحيح.</string>
+    <!-- MN-M1: the booker's note to the host, on the date + party step. Counted in Unicode code points, as the server does. -->
+    <string name="booking_note_label">ملاحظة للمنظِّم (اختياري)</string>
+    <string name="booking_note_hint">في حاجة المنظِّم لازم يعرفها؟ أطفال، طلبات خاصة…</string>
+    <string name="note_counter">%1$d / %2$d</string>
+    <string name="note_too_long">متعديش %1$d حرف في الملاحظة.</string>
     <string name="booking_summary_price">سعر الفرد</string>
     <string name="booking_summary_party">عدد الأفراد</string>
     <string name="booking_summary_total_note">الإجمالي بيتأكد لما المقاعد تتحجز، قبل ما تدفع.</string>
@@ -348,6 +353,8 @@
     <string name="ticket_value_comma">%1$s، %2$s</string>
     <string name="ticket_value_dot">%1$s · %2$s</string>
     <string name="ticket_where_to_stand">مكان الوقوف</string>
+    <!-- MN-M1: the note the booker wrote to the host, on the booking's details. -->
+    <string name="ticket_note_title">ملاحظتك للمنظِّم</string>
     <string name="ticket_whatsapp_host">كلّم المضيف على واتساب، %1$s</string>
     <string name="ticket_whatsapp_host_unnamed">كلّم المضيف على واتساب</string>
     <string name="ticket_whatsapp_short">كلّم المضيف على واتساب</string>
@@ -815,6 +822,10 @@
     <string name="host_privacy">أرقام التليفونات للرحلة دي بس. متشاركهاش مع حد.</string>
     <string name="host_list_empty">محدش حجز في الميعاد ده لسه.</string>
     <string name="host_ref_booked">%1$s · اتحجز %2$s</string>
+    <!-- MN-M1: a manifest row's note from the guest (or the host's own on a hand booking); tap to read it all. -->
+    <string name="host_note_a11y">ملاحظة من الضيف: %1$s</string>
+    <string name="host_note_expand">اعرض الملاحظة كلها</string>
+    <string name="host_note_collapse">اعرض جزء من الملاحظة بس</string>
     <string name="host_party">×%1$d</string>
     <string name="host_paid">مدفوع</string>
     <string name="host_unpaid">غير مدفوع</string>
@@ -939,6 +950,10 @@
     <string name="host_manual_paid">الضيف دفعلي</string>
     <string name="host_manual_paid_hint">شغّل ده لو الفلوس معاك خلاص. تقدر تسجّله مدفوع بعدين.</string>
     <string name="host_manual_locale">لغة الضيف</string>
+    <!-- MN-M1: the host's note on a booking they enter by hand; the manifest shows it as the guest's. -->
+    <string name="host_manual_note">ملاحظة (اختياري)</string>
+    <string name="host_manual_note_hint">اللي طلبه الضيف: أطفال، أكل معيّن، مكان الركوب…</string>
+    <string name="host_manual_note_review">ملاحظة</string>
     <string name="host_manual_review">راجع</string>
     <string name="host_manual_add">ضيف الحجز</string>
     <string name="host_manual_what">المقاعد بتتحجز دلوقتي والحجز بيتأكد. بحر مش هيبعت للضيف أي رسالة عنه.</string>

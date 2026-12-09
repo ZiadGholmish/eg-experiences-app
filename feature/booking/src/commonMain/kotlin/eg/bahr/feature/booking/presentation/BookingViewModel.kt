@@ -6,6 +6,7 @@ import co.touchlab.kermit.Logger
 import eg.bahr.core.common.phone.PhoneNumbers
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.common.text.codePointLength
 import eg.bahr.core.datastore.ActiveHoldStore
 import eg.bahr.core.datastore.StoredHold
 import eg.bahr.core.network.ApiErrorCodes
@@ -14,6 +15,7 @@ import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingTripDto
 import eg.bahr.feature.booking.model.GuestRequest
+import eg.bahr.feature.booking.model.NOTE_MAX_LENGTH
 import eg.bahr.feature.booking.model.PlaceHoldRequest
 import eg.bahr.feature.booking.navigation.HoldRoute
 import kotlinx.coroutines.CancellationException
@@ -45,6 +47,11 @@ internal data class BookingUiState(
     val guestName: String = "",
     /** As typed (MV-M12): cleaned only to check it ([isPhoneValid]) and to send it ([cleanGuestPhone]). */
     val guestPhone: String = "",
+    /**
+     * The note to the host (MN-M1), as typed: line breaks and all. Never cut while typing (a cut would take the
+     * person's last key back out under the cursor); over [NOTE_MAX_LENGTH] the field says so and the hold waits.
+     */
+    val note: String = "",
     val isPlacingHold: Boolean = false,
     /** Why the last hold failed; cleared by the next edit. */
     val holdError: AppError? = null,
@@ -107,6 +114,17 @@ internal data class BookingUiState(
     val isPhoneValid: Boolean
         get() = PhoneNumbers.isValid(cleanGuestPhone)
 
+    /** The note's length as the server counts it (MN-B1): code points, after trimming. */
+    val noteLength: Int
+        get() = note.trim().codePointLength()
+
+    val isNoteTooLong: Boolean
+        get() = noteLength > NOTE_MAX_LENGTH
+
+    /** The note sent: trimmed, null when nothing is left, so the body leaves it out. */
+    val cleanNote: String?
+        get() = note.trim().takeIf { it.isNotEmpty() }
+
     /** The number the hold is made under: digits and a leading `+` only ([PhoneNumbers.clean]). */
     val cleanGuestPhone: String
         get() = PhoneNumbers.clean(guestPhone)
@@ -122,7 +140,8 @@ internal data class BookingUiState(
                 selectedDeparture?.isOpen == true &&
                 partySize in MIN_PARTY_SIZE..partyCap &&
                 isNameValid &&
-                isPhoneValid
+                isPhoneValid &&
+                !isNoteTooLong
 
     companion object {
         const val MIN_PARTY_SIZE = 1
@@ -228,6 +247,9 @@ internal class BookingViewModel(
         _uiState.update { it.copy(guestPhone = phone, holdError = null) }
     }
 
+    /** The note to the host (MN-M1): kept as typed; checked and trimmed only when sent. */
+    fun setNote(note: String) = _uiState.update { it.copy(note = note, holdError = null) }
+
     /**
      * Signed in → the account's name and phone into the fields not typed in; signed out → the account's details off
      * again. Follows a sign-in or sign-out made while the form is open (from the Profile tab). [collectLatest] drops an
@@ -288,13 +310,15 @@ internal class BookingViewModel(
                 departureId = departure.id,
                 partySize = state.partySize,
                 guest = GuestRequest(name = state.guestName.trim(), phone = state.cleanGuestPhone),
+                note = state.cleanNote,
             )
         viewModelScope.launch {
             // One hold at a time. The back stack guards this within a session (navigateToBooking);
             // after a restart, or once a link reset the stack, only the stored hold knows.
             when (val existing = liveStoredHold()) {
                 is StoredHoldCheck.Live -> {
-                    _uiState.update { it.copy(isPlacingHold = false, held = existing.route, heldAlready = true) }
+                    // No hold is placed, so nothing took the note: the checkout sends it with the payment (MN-M1).
+                    _uiState.update { it.copy(isPlacingHold = false, held = existing.route.copy(note = request.note), heldAlready = true) }
                     return@launch
                 }
                 is StoredHoldCheck.Unknown -> {
@@ -317,6 +341,7 @@ internal class BookingViewModel(
                             totalPiastres = seats.total.amountPiastres,
                             guestPhone = request.guest.phone,
                             paymentMethods = seats.paymentMethods,
+                            note = request.note,
                         )
                     // Stored before the hold screen opens, so there is never a live hold on screen
                     // that a restart would forget.

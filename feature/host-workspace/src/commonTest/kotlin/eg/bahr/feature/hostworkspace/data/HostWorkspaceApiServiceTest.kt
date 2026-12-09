@@ -27,6 +27,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -153,6 +154,27 @@ class HostWorkspaceApiServiceTest {
             assertEquals("key-123", request.headers["Idempotency-Key"])
             assertEquals("ar", request.headers[HttpHeaders.AcceptLanguage])
             assertEquals("en", json(request.body)["locale"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `a manual booking carries the host's note - left out when there is none - and the manifest reads notes`() =
+        runTest {
+            // MN-B1: `createManualBooking`'s `note`; `HostDepartureTraveller.note`, null for none and from an older server.
+            val withNote =
+                MANIFEST.replace(
+                    """"bookedAt":"2026-11-10T18:42:07+02:00"}""",
+                    """"bookedAt":"2026-11-10T18:42:07+02:00","note":"Two kids\nVegetarian"}""",
+                )
+            val (repository, _, sent) = service(MemoryStore(signedIn())) { HttpStatusCode.Created to withNote }
+            val result =
+                repository.createManualBooking("dep-1", "key-1", ManualBooking("Karim", "01044127739", 2, false, "en", note = "Kids"))
+            repository.createManualBooking("dep-1", "key-2", ManualBooking("Karim", "01044127739", 2, false, "en"))
+
+            assertEquals("Kids", json(sent.first().body)["note"]?.jsonPrimitive?.content)
+            assertFalse("note" in json(sent.last().body))
+            val bookings = (result as AppResult.Success).data.bookings
+            assertEquals("Two kids\nVegetarian", bookings.first().note)
+            assertNull(bookings.last().note)
         }
 
     @Test

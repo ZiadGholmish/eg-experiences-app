@@ -81,8 +81,9 @@ class CheckoutViewModelTest {
     private fun TestScope.started(
         repo: FakeBookingRepository,
         returnUrl: String? = "eg.bahr.app.dev://checkout",
+        route: HoldRoute = hold,
     ): HoldViewModel {
-        val vm = HoldViewModel(hold, repo, store, deviceClock(), reminders, CheckoutConfig(returnUrl))
+        val vm = HoldViewModel(route, repo, store, deviceClock(), reminders, CheckoutConfig(returnUrl))
         vm.onStart()
         runCurrent()
         return vm
@@ -99,6 +100,43 @@ class CheckoutViewModelTest {
             assertEquals("Nada Hassan", state.payer.name)
             assertEquals(PaymentStep.Choosing, state.payment)
             assertTrue(state.canPay)
+            vm.onStop()
+        }
+
+    @Test
+    fun `the note typed before the hold was handed over is sent with the payment`() =
+        runViewModelTest {
+            // MN-M1: the date + party step handed back a hold it did not place; the note rides on startPayment.
+            val repo = repository()
+            val vm = started(repo, route = hold.copy(note = "Two kids, one is 4"))
+
+            vm.pay()
+            runCurrent()
+
+            assertEquals(
+                "Two kids, one is 4",
+                repo.payments
+                    .single()
+                    .second.note,
+            )
+            vm.onStop()
+        }
+
+    @Test
+    fun `without a note on the route the payment leaves the hold's note as it is`() =
+        runViewModelTest {
+            val repo = repository()
+            val vm = started(repo)
+
+            vm.pay()
+            runCurrent()
+
+            // Null is left out of the body (`explicitNulls = false`): absent keeps the hold's note.
+            assertNull(
+                repo.payments
+                    .single()
+                    .second.note,
+            )
             vm.onStop()
         }
 

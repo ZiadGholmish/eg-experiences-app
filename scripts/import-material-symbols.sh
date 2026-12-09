@@ -50,6 +50,8 @@ ICONS=(
   play_arrow pause
   # M5-M5: host mode's ticket scanner (the action, the torch, typing a reference, undo, no camera).
   qr_code_scanner flashlight_on flashlight_off keyboard undo no_photography
+  # MN-M1: the booker's note to the host (the booking form, the ticket, host mode's manifest rows).
+  sticky_note_2
 )
 
 TMP="$(mktemp -d)"

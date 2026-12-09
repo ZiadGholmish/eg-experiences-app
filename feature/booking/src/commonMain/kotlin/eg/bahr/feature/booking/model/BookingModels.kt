@@ -65,13 +65,20 @@ internal data class BookingDepartureDto(
     val price: MoneyDto,
 )
 
-/** openapi `PlaceHoldRequest`. */
+/**
+ * openapi `PlaceHoldRequest`. [note] since MN-B1: the booker's note to the host, trimmed, null (left out of the body)
+ * when blank; at most [NOTE_MAX_LENGTH] code points, else VALIDATION_FAILED before any seat is claimed.
+ */
 @Serializable
 internal data class PlaceHoldRequest(
     val departureId: String,
     val partySize: Int,
     val guest: GuestRequest,
+    val note: String? = null,
 )
+
+/** openapi `PlaceHoldRequest.note` / `StartPaymentRequest.note` `maxLength`, counted in Unicode code points (MN-B1). */
+internal const val NOTE_MAX_LENGTH = 500
 
 /**
  * The lead contact. A booking can be made without an account (someone opens a shared link and books
@@ -189,6 +196,12 @@ internal data class BookingDto(
      * group". Kept with the booking on the phone (the raw answer is stored), so it opens offline too.
      */
     val groupLink: String? = null,
+    /**
+     * Since MN-B1, on `getBooking` and `listMyBookings`: the note the booker wrote to the host, as stored (trimmed, line
+     * breaks kept), on every status; absent when none. The ticket shows it. Kept with the booking on the phone (the raw
+     * answer is stored), so it shows offline too.
+     */
+    val note: String? = null,
 )
 
 /**
@@ -339,6 +352,12 @@ internal data class StartPaymentRequest(
     val payer: PayerRequest,
     val returnUrl: String? = null,
     val guestPhone: String? = null,
+    /**
+     * Since MN-B1: the booker's note to the host, replacing the hold's (a blank one clears it); left out, the hold's is
+     * kept. Sent with the note typed on the date + party step when that step handed over a hold it did not place
+     * (`HoldRoute.note`), and the same again on a retry.
+     */
+    val note: String? = null,
 )
 
 /** openapi `StartPaymentRequest.payer`: who pays. [phone] is the Vodafone Cash number when paying with it. */

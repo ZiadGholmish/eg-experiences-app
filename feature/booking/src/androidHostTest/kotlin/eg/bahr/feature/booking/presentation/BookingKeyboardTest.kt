@@ -32,6 +32,7 @@ import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.BookingFixtures.SLUG
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
 import eg.bahr.feature.booking.data.FakeBookingRepository
+import eg.bahr.feature.booking.presentation.components.NOTE_FIELD_TAG
 import eg.bahr.feature.booking.presentation.components.PHONE_FIELD_TAG
 import org.junit.Before
 import org.junit.Rule
@@ -41,6 +42,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -108,6 +110,43 @@ class BookingKeyboardTest {
         compose.captureScreenshot("booking_phone_typed_${language.tag}")
     }
 
+    /**
+     * MN-M1: the note to the host, focused and written in with the keyboard up: it stays above the sticky bar, and the
+     * return key gives a new line in the note (not a hold).
+     */
+    @Test
+    fun noteFieldStaysAboveTheBarArabic() = writeNote(AppLanguage.ARABIC, "احجز المقاعد وادفع")
+
+    @Test
+    fun noteFieldStaysAboveTheBarEnglish() = writeNote(AppLanguage.ENGLISH, "Hold seats and pay")
+
+    private fun writeNote(
+        language: AppLanguage,
+        cta: String,
+    ) {
+        val vm = showForm(language)
+        raiseKeyboard(NOTE_FIELD_TAG)
+
+        compose.onNodeWithTag(NOTE_FIELD_TAG).performTextInput(NOTE)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.waitForIdle()
+
+        assertEquals(NOTE, vm.uiState.value.note)
+        assertNull(vm.uiState.value.held, "the return key is a new line, not a hold")
+        val rootHeight =
+            compose
+                .onRoot()
+                .fetchSemanticsNode()
+                .size.height
+        val field = compose.onNodeWithTag(NOTE_FIELD_TAG).fetchSemanticsNode().unclippedBounds()
+        val button = compose.onNodeWithText(cta).fetchSemanticsNode().unclippedBounds()
+        assertTrue(button.bottom <= rootHeight - rootHeight * IME_SHARE / 100 + 1, "the bar sits on the keyboard: $button")
+        assertTrue(field.bottom <= button.top, "the note ($field) is above the bar's button ($button)")
+        assertTrue(field.top >= 0f, "the note ($field) is on screen")
+        compose.captureScreenshot("booking_note_keyboard_${language.tag}")
+    }
+
     private fun showForm(language: AppLanguage): BookingViewModel {
         val repo =
             FakeBookingRepository(
@@ -130,9 +169,9 @@ class BookingKeyboardTest {
         return vm
     }
 
-    /** Taps the phone field, scrolled to just above the bar, then lets a real IME inset arrive, as the platform does. */
-    private fun raiseKeyboard() {
-        compose.onNodeWithTag(PHONE_FIELD_TAG).performScrollTo().performClick()
+    /** Taps the field ([tag]), scrolled to just above the bar, then lets a real IME inset arrive, as the platform does. */
+    private fun raiseKeyboard(tag: String = PHONE_FIELD_TAG) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
         compose.waitForIdle()
         val rootHeight =
             compose
@@ -216,5 +255,6 @@ class BookingKeyboardTest {
         const val IME_SHARE = 40
         const val SETTLE_MS = 1_000L
         const val NUMBER = "01012345678"
+        const val NOTE = "Two kids\nOne is 4"
     }
 }
