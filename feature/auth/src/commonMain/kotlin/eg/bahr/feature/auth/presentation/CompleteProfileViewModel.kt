@@ -55,6 +55,11 @@ internal class CompleteProfileViewModel(
     private val _uiState = MutableStateFlow(CompleteProfileUiState())
     val uiState: StateFlow<CompleteProfileUiState> = _uiState.asStateFlow()
 
+    // Drafts this sheet wrote itself. Their echo through the repository arrives a frame later, after more
+    // typing; applying it would put older text back into the field, losing letters and throwing the cursor
+    // to the start. Only a draft typed in another sheet (another iOS tab) is taken over.
+    private val ownDrafts = mutableSetOf<ProfileDraft>()
+
     init {
         // The ask and its draft are the repository's, so every sheet (one per iOS tab root, each with its
         // own long-lived view model) shows the same text, whichever tab it was typed in (review R3-1).
@@ -63,16 +68,24 @@ internal class CompleteProfileViewModel(
                 _uiState.update { state ->
                     when {
                         // The ask closing keeps a snackbar that is still showing.
-                        prompt == null -> CompleteProfileUiState(saved = state.saved)
+                        prompt == null -> {
+                            ownDrafts.clear()
+                            CompleteProfileUiState(saved = state.saved)
+                        }
                         // A new ask starts the form over.
-                        prompt != state.prompt ->
+                        prompt != state.prompt -> {
+                            ownDrafts.clear()
                             CompleteProfileUiState(
                                 prompt = prompt,
                                 name = draft?.name ?: prompt.name,
                                 phone = draft?.phone ?: PhoneNumbers.normalizeMobile(prompt.phone),
                                 saved = state.saved,
                             )
-                        draft != null -> state.copy(name = draft.name, phone = draft.phone)
+                        }
+                        draft != null && draft !in ownDrafts -> {
+                            ownDrafts.clear()
+                            state.copy(name = draft.name, phone = draft.phone)
+                        }
                         else -> state
                     }
                 }
@@ -96,7 +109,11 @@ internal class CompleteProfileViewModel(
 
     private fun keepDraft() {
         val state = _uiState.value
-        if (state.prompt != null) repository.setProfileDraft(ProfileDraft(state.name, state.phone))
+        if (state.prompt != null) {
+            val draft = ProfileDraft(state.name, state.phone)
+            ownDrafts += draft
+            repository.setProfileDraft(draft)
+        }
     }
 
     fun save() {
