@@ -92,6 +92,14 @@ internal class DeepLinkInbox {
      */
     val pendingBooking: StateFlow<String?> = _pendingBooking.asStateFlow()
 
+    private val _pendingAssignment = MutableStateFlow<String?>(null)
+
+    /**
+     * The id of a guide assignment whose `guide_assignment` push was tapped (MG-M2), until the Home tab's NavHost opens
+     * guide mode's Assignments on it ([takeAssignment]). The push carries no link: the app has the page, the web none.
+     */
+    val pendingAssignment: StateFlow<String?> = _pendingAssignment.asStateFlow()
+
     /** [placeOpened]: tapped on a `waitlist_seat_opened` push (M3-M5), rather than opened from a page or an email. */
     fun offer(
         url: String,
@@ -101,6 +109,7 @@ internal class DeepLinkInbox {
         // The last tap wins, whichever kind it was.
         _pendingHold.value = null
         _pendingBooking.value = null
+        _pendingAssignment.value = null
         _pending.value = url
     }
 
@@ -110,6 +119,7 @@ internal class DeepLinkInbox {
         _pending.value = null
         placeOpenedFor = null
         _pendingBooking.value = null
+        _pendingAssignment.value = null
         _pendingHold.value = ref
     }
 
@@ -119,7 +129,24 @@ internal class DeepLinkInbox {
         _pending.value = null
         placeOpenedFor = null
         _pendingHold.value = null
+        _pendingAssignment.value = null
         _pendingBooking.value = ref
+    }
+
+    /** A tap on a `guide_assignment` push (MG-M2). An [id] that is not a UUID's shape is ignored. */
+    fun offerAssignment(id: String) {
+        if (!ASSIGNMENT_ID.matches(id)) return
+        _pending.value = null
+        placeOpenedFor = null
+        _pendingHold.value = null
+        _pendingBooking.value = null
+        _pendingAssignment.value = id
+    }
+
+    /** The pending assignment, exactly once (as [takeHold]). */
+    fun takeAssignment(): String? {
+        val id = _pendingAssignment.value ?: return null
+        return id.takeIf { _pendingAssignment.compareAndSet(id, null) }
     }
 
     /** The pending booking, exactly once (as [takeHold]). */
@@ -178,6 +205,9 @@ internal class DeepLinkInbox {
  * reach an exported activity, so anything else is not passed on; the held seats then check it is this device's hold.
  */
 private val HoldRef = Regex("^[A-Za-z0-9-]{1,64}$")
+
+/** A guide assignment's id (openapi `format: uuid`): anything else in a push is not passed on. */
+private val ASSIGNMENT_ID = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 /**
  * The one inbox per process. The OS delivers links to the process (Activity intent, SwiftUI

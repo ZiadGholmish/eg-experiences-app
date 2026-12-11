@@ -14,16 +14,6 @@ kotlin {
             implementation(libs.androidx.paging.common)
             implementation(libs.androidx.paging.compose)
         }
-        // The ticket scanner's camera on Android (M5-M5): CameraX with ML Kit's bundled QR reader, and the permission
-        // prompt (activity-compose). iOS uses AVFoundation from the platform libraries, so it needs nothing here.
-        androidMain.dependencies {
-            implementation(libs.androidx.activity.compose)
-            implementation(libs.androidx.camera.camera2)
-            implementation(libs.androidx.camera.lifecycle)
-            implementation(libs.androidx.camera.view)
-            implementation(libs.androidx.camera.mlkitVision)
-            implementation(libs.mlkit.barcodeScanning)
-        }
         // The ApiService tests run the real host client (core:network's hostApiHttpClient) on a MockEngine.
         commonTest.dependencies {
             implementation(libs.ktor.client.mock)

@@ -1,4 +1,4 @@
-package eg.bahr.feature.hostworkspace.presentation.components
+package eg.bahr.core.designsystem.platform
 
 import android.Manifest
 import android.app.Activity
@@ -85,7 +85,7 @@ private class AndroidCameraPermission(
 }
 
 @Composable
-internal actual fun rememberCameraPermission(): CameraPermission {
+actual fun rememberCameraPermission(): CameraPermission {
     val context = LocalContext.current
     val permission =
         remember(context) {
@@ -110,7 +110,7 @@ internal actual fun rememberCameraPermission(): CameraPermission {
  * in the background and when the screen leaves). Only the analysis use case is on: no photos are taken or kept.
  */
 @Composable
-internal actual fun TicketCamera(
+actual fun TicketCamera(
     torchOn: Boolean,
     onCode: (String) -> Unit,
     onTorchAvailable: (Boolean) -> Unit,

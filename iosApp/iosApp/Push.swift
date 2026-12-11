@@ -65,7 +65,7 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
     }
 
     /// A tap: the push's `link` opens in the Home tab, like a Universal Link; a hold reminder's `ref` (M3-M7) opens that
-    /// hold's seats there.
+    /// hold's seats there, and a `guide_assignment` push's `assignmentId` (MG-M2) guide mode's Assignments.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,
@@ -75,9 +75,11 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         let link = data["link"] as? String
         let type = data["type"] as? String
         let ref = data["ref"] as? String
+        // A guide's `guide_assignment` push (MG-M2) carries its `assignmentId` and no link or ref.
+        let assignmentId = data["assignmentId"] as? String
         DispatchQueue.main.async {
-            if link != nil || ref != nil { TabBarModel.shared.showHomeForLink() }
-            MainViewControllerKt.onPushOpened(link: link, type: type, ref: ref)
+            if link != nil || ref != nil || assignmentId != nil { TabBarModel.shared.showHomeForLink() }
+            MainViewControllerKt.onPushOpened(link: link, type: type, ref: ref, assignmentId: assignmentId)
             completionHandler()
         }
     }

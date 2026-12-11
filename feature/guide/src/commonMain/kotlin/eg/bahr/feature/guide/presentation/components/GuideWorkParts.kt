@@ -1,0 +1,161 @@
+package eg.bahr.feature.guide.presentation.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.format.BahrFormat
+import eg.bahr.core.designsystem.icon.BahrIcons
+import eg.bahr.core.designsystem.theme.BahrSize
+import eg.bahr.core.designsystem.theme.BahrSpacing
+import eg.bahr.core.designsystem.theme.BahrTheme
+import eg.bahr.core.localization.generated.resources.Res
+import eg.bahr.core.localization.generated.resources.action_retry
+import eg.bahr.core.localization.generated.resources.guide_suspended_body
+import eg.bahr.core.localization.generated.resources.guide_suspended_title
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Instant
+
+/** Cairo: every guide-mode time is the trip's local time, whatever the phone's zone. */
+internal val CAIRO: TimeZone = TimeZone.of("Africa/Cairo")
+
+/** "05:00" in Cairo, 24 h. */
+internal fun cairoTime(instant: Instant): String = BahrFormat.time(instant.toLocalDateTime(CAIRO).time)
+
+internal fun cairoDate(instant: Instant): LocalDate = instant.toLocalDateTime(CAIRO).date
+
+/**
+ * A page with nothing else to show: a tinted disc with [icon], [title] and [message], and "Try again" when [onRetry] is
+ * set. Suspended (MG-M1's page, guide mode's) and "not on this trip any more" (MG-M2).
+ */
+@Composable
+internal fun GuideStateView(
+    title: String,
+    message: String,
+    icon: BahrIcons,
+    modifier: Modifier = Modifier,
+    onRetry: (() -> Unit)? = null,
+) {
+    BahrErrorView(
+        title = title,
+        message = message,
+        retryLabel = stringResource(Res.string.action_retry),
+        onRetry = onRetry,
+        modifier = modifier,
+        art = {
+            Box(
+                modifier =
+                    Modifier
+                        .size(BahrSize.stateDisc)
+                        .clip(BahrTheme.shapes.full)
+                        .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon.outlined(),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(BahrSize.iconState),
+                )
+            }
+        },
+    )
+}
+
+/**
+ * Staff suspended the guide: say so and who to contact; nothing else works until they lift it (openapi
+ * `GUIDE_SUSPENDED`). The guide page's (MG-M1) and guide mode's.
+ */
+@Composable
+internal fun GuideSuspendedView(
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier.fillMaxWidth().testTag(GUIDE_SUSPENDED_TAG)) {
+        GuideStateView(
+            title = stringResource(Res.string.guide_suspended_title),
+            message = stringResource(Res.string.guide_suspended_body),
+            icon = BahrIcons.Block,
+            onRetry = onRetry,
+        )
+    }
+}
+
+/**
+ * A phone number to tap and call: the phone icon and the number, left to right inside Arabic too. Read out as [label]
+ * ("Call Ashraf"), with the number itself left out of what is said twice.
+ */
+@Composable
+internal fun CallButton(
+    phone: String,
+    label: String,
+    onCall: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(BahrSpacing.xs),
+        modifier =
+            modifier
+                .heightIn(min = BahrSize.touchTarget)
+                .clip(BahrTheme.shapes.full)
+                .clickable(role = Role.Button, onClick = { onCall(phone) })
+                .padding(horizontal = BahrSpacing.sm)
+                .clearAndSetSemantics {
+                    contentDescription = label
+                    onClick(label = label) {
+                        onCall(phone)
+                        true
+                    }
+                },
+    ) {
+        Icon(
+            BahrIcons.Smartphone.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(BahrSize.iconSmall),
+        )
+        Text(text = BahrFormat.ltr(phone), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** The guide pages' snackbar, as the guide page's (MG-M1). */
+@Composable
+internal fun GuideSnackbarHost(
+    state: SnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    SnackbarHost(state, modifier.padding(BahrSpacing.gutter)) { data ->
+        Snackbar(
+            shape = BahrTheme.shapes.medium,
+            containerColor = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+        ) { Text(data.visuals.message, style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+internal const val GUIDE_SUSPENDED_TAG = "guide_suspended"

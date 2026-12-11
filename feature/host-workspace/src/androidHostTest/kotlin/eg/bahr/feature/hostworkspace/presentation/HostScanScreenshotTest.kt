@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollToKey
 import eg.bahr.core.common.locale.AppLanguage
+import eg.bahr.core.designsystem.platform.CameraAccess
 import eg.bahr.core.designsystem.theme.BahrLocale
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
@@ -18,7 +19,6 @@ import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.hostworkspace.data.sampleBoardedBooking
 import eg.bahr.feature.hostworkspace.data.sampleDeparture
 import eg.bahr.feature.hostworkspace.data.sampleTravellers
-import eg.bahr.feature.hostworkspace.presentation.components.CameraAccess
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

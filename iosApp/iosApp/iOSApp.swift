@@ -48,7 +48,7 @@ enum DebugLaunch {
         }
         if let link = env["BAHR_DEBUG_OPEN_PUSH"], !link.isEmpty {
             tabs.showHomeForLink()
-            MainViewControllerKt.onPushOpened(link: link, type: nil, ref: nil)
+            MainViewControllerKt.onPushOpened(link: link, type: nil, ref: nil, assignmentId: nil)
         }
     }
 }

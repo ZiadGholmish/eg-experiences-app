@@ -36,6 +36,13 @@ kotlin {
             implementation(libs.androidx.exifinterface)
             // ShareSheet (M3-M15, here since MG-M1) logs a missing chooser the way the rest of the app logs. A library.
             implementation(libs.kermit)
+            // TicketCamera (M5-M5, here since MG-M2: host mode and guide mode both scan tickets): CameraX with ML Kit's
+            // bundled QR reader. iOS uses AVFoundation from the platform libraries. Libraries, not module edges.
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
+            implementation(libs.androidx.camera.mlkitVision)
+            implementation(libs.mlkit.barcodeScanning)
         }
         commonTest.dependencies {
             implementation(projects.core.testing)

@@ -1,4 +1,4 @@
-package eg.bahr.feature.hostworkspace.presentation.components
+package eg.bahr.core.designsystem.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -86,7 +86,7 @@ private class IosCameraPermission : CameraPermission {
 }
 
 @Composable
-internal actual fun rememberCameraPermission(): CameraPermission {
+actual fun rememberCameraPermission(): CameraPermission {
     val permission = remember { IosCameraPermission() }
     // Back from Settings: a camera allowed there shows at once.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { permission.recheck() }
@@ -181,7 +181,7 @@ private class CameraPreviewView(
  */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-internal actual fun TicketCamera(
+actual fun TicketCamera(
     torchOn: Boolean,
     onCode: (String) -> Unit,
     onTorchAvailable: (Boolean) -> Unit,

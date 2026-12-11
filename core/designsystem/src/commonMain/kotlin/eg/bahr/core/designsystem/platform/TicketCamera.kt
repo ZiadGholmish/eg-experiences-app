@@ -1,16 +1,17 @@
-package eg.bahr.feature.hostworkspace.presentation.components
+package eg.bahr.core.designsystem.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 /**
- * The ticket scanner's one platform seam (M5-M5): the camera permission and the camera reading QR codes. Android:
+ * The ticket scanner's one platform seam (M5-M5; in core:designsystem since MG-M2, where guide mode scans too): the
+ * camera permission and the camera reading QR codes. Android:
  * CameraX (`LifecycleCameraController` + `PreviewView`) with ML Kit's bundled barcode scanner through CameraX's
  * `MlKitAnalyzer`. iOS: AVFoundation (`AVCaptureSession` with `AVCaptureMetadataOutput`, which reads QR codes itself,
  * so Vision is not needed), in Kotlin/Native: no Swift bridge. Everything else (what a code means, the result, undo)
  * is common code.
  */
-internal enum class CameraAccess {
+enum class CameraAccess {
     /** Not asked yet (Android also starts here after "Don't ask again": the system then answers at once). */
     NotAsked,
 
@@ -27,7 +28,7 @@ internal enum class CameraAccess {
 }
 
 /** The camera permission as the scanner sees it; [access] is snapshot state, read again when the app comes back. */
-internal interface CameraPermission {
+interface CameraPermission {
     val access: CameraAccess
 
     /** Shows the system prompt (when the platform still may). */
@@ -38,7 +39,7 @@ internal interface CameraPermission {
 }
 
 @Composable
-internal expect fun rememberCameraPermission(): CameraPermission
+expect fun rememberCameraPermission(): CameraPermission
 
 /**
  * The live camera, reading QR codes: each code's text goes to [onCode] (many times a second while it is in view; the
@@ -46,7 +47,7 @@ internal expect fun rememberCameraPermission(): CameraPermission
  * there is. Only drawn once [CameraPermission.access] is [CameraAccess.Granted].
  */
 @Composable
-internal expect fun TicketCamera(
+expect fun TicketCamera(
     torchOn: Boolean,
     onCode: (String) -> Unit,
     onTorchAvailable: (Boolean) -> Unit,

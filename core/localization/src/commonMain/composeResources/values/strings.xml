@@ -1136,4 +1136,57 @@
         <item>Sa</item>
         <item>Su</item>
     </string-array>
+    <!-- Guide mode (MG-M2): assignments, an accepted date, its scanner -->
+    <string name="guide_assignments_title">Assignments</string>
+    <string name="guide_assignments_entry_sub">Hosts’ requests, your trips and the ticket scanner</string>
+    <string name="guide_assignments_pending">Waiting for your answer</string>
+    <string name="guide_assignments_upcoming">Coming up</string>
+    <string name="guide_assignments_past">Past</string>
+    <string name="guide_assignments_empty_title">No trips yet</string>
+    <string name="guide_assignments_empty_body">When a host adds you to a trip with your invite code, the request shows here.</string>
+    <string name="guide_assignment_when">%1$s · %2$s</string>
+    <string name="guide_assignment_host">With %1$s</string>
+    <string name="guide_assignment_answer_by">Answer by %1$s</string>
+    <string name="guide_assignment_lapsed">This request expired before you answered.</string>
+    <string name="guide_accept">Accept</string>
+    <string name="guide_decline">Decline</string>
+    <string name="guide_withdraw">Withdraw</string>
+    <string name="guide_open_trip">Open trip</string>
+    <string name="guide_call_host">Call %1$s</string>
+    <string name="guide_withdraw_closed">Less than a day to go: you can’t withdraw now. Call the host if you can’t make it.</string>
+    <string name="guide_status_done">Done</string>
+    <string name="guide_status_declined">You declined</string>
+    <string name="guide_status_withdrawn">You withdrew</string>
+    <string name="guide_status_removed">The host took you off</string>
+    <string name="guide_status_expired">Expired</string>
+    <string name="guide_status_called_off">Called off</string>
+    <string name="guide_status_closed">Closed</string>
+    <string name="guide_decline_title">Decline this trip?</string>
+    <string name="guide_decline_body">The host will be told. They can ask you again later.</string>
+    <string name="guide_withdraw_title">Withdraw from this trip?</string>
+    <string name="guide_withdraw_body">The host will be told and will look for another guide. You can’t undo this.</string>
+    <string name="guide_keep">Keep it</string>
+    <string name="guide_accepted_notice">You’re on this trip</string>
+    <string name="guide_declined_notice">You declined the trip</string>
+    <string name="guide_withdrawn_notice">You withdrew from the trip</string>
+    <string name="guide_not_available">You’re not free on these dates any more: another trip, or a day you marked off.</string>
+    <string name="guide_request_expired">This request expired. The host can ask you again.</string>
+    <string name="guide_request_closed">This request changed meanwhile. Here’s the latest.</string>
+    <string name="guide_departure_closed">This date was called off, or the trip has started.</string>
+    <string name="guide_trip_leaves">Leaves %1$s</string>
+    <string name="guide_trip_leaves_back">Leaves %1$s · back %2$s</string>
+    <string name="guide_meeting_title">Meeting point</string>
+    <string name="guide_meeting_arrive">Be there by %1$s</string>
+    <string name="guide_meeting_none">The host hasn’t set a meeting point yet.</string>
+    <string name="guide_host_title">Host</string>
+    <string name="guide_group_title">WhatsApp group</string>
+    <string name="guide_group_open">Open the group</string>
+    <string name="guide_manifest_title">On the bus</string>
+    <string name="guide_manifest_empty">No bookings on this date yet.</string>
+    <string name="guide_phones_hidden">Travellers’ phone numbers show from the day before the trip until it ends.</string>
+    <string name="guide_boarded_by_host">Boarded %1$s · the host</string>
+    <string name="guide_boarded_by_guide">Boarded %1$s · %2$s</string>
+    <string name="guide_boarded_by_a_guide">Boarded %1$s · a guide</string>
+    <string name="guide_not_assigned_title">You’re not on this trip any more</string>
+    <string name="guide_not_assigned_body">The host took you off it, or you withdrew. Go back to your assignments.</string>
 </resources>

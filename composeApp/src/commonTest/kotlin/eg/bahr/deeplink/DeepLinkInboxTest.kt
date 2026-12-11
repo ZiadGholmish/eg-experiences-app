@@ -47,6 +47,20 @@ class DeepLinkInboxTest {
     }
 
     @Test
+    fun `a tapped guide assignment push waits for the NavHost and is taken once - only a UUID - MG-M2`() {
+        inbox.offerAssignment("not-an-id")
+        assertNull(inbox.pendingAssignment.value)
+
+        inbox.offerAssignment("7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d")
+        assertEquals("7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d", inbox.takeAssignment())
+        assertNull(inbox.takeAssignment())
+
+        inbox.offerAssignment("7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d")
+        inbox.offerBooking("BRL-7K4M2X9P")
+        assertNull(inbox.pendingAssignment.value, "the last tap wins")
+    }
+
+    @Test
     fun `the last tap wins between a booking - a hold and a link`() {
         inbox.offerBooking("BRL-7K4M2X9P")
         inbox.offerHold("BRL-OTHER001")

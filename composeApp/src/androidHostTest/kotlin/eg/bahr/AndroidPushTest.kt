@@ -6,6 +6,7 @@ import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.deeplink.DeepLinkDestinations
 import eg.bahr.deeplink.DeepLinkParser
+import eg.bahr.push.PUSH_ASSIGNMENT_ID
 import eg.bahr.push.PUSH_LINK
 import eg.bahr.push.PUSH_REF
 import eg.bahr.push.PUSH_TYPE
@@ -55,6 +56,7 @@ class AndroidPushTest {
         AppDeepLinkInbox.dispatch(parser, Opened())
         AppDeepLinkInbox.takeHold()
         AppDeepLinkInbox.takeBooking()
+        AppDeepLinkInbox.takeAssignment()
     }
 
     @Test
@@ -118,6 +120,27 @@ class AndroidPushTest {
             assertEquals("BRL-7K4M2X9P", AppDeepLinkInbox.takeBooking(), type)
             assertNull(AppDeepLinkInbox.pending.value, type)
         }
+    }
+
+    @Test
+    fun `a tapped guide_assignment push opens guide mode's Assignments on it - MG-M2`() {
+        val id = "7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d"
+        val tap = Intent(Intent.ACTION_MAIN).putExtra(PUSH_TYPE, "guide_assignment").putExtra(PUSH_ASSIGNMENT_ID, id)
+
+        assertTrue(AndroidPush.openFromExtras(tap))
+
+        assertEquals(id, AppDeepLinkInbox.takeAssignment())
+        assertNull(AppDeepLinkInbox.pending.value)
+    }
+
+    @Test
+    fun `an assignment id on another push type opens nothing`() {
+        assertFalse(
+            AndroidPush.openFromExtras(
+                Intent().putExtra(PUSH_TYPE, "broadcast").putExtra(PUSH_ASSIGNMENT_ID, "7b0e2c1a-4d5f-4a8b-9c3d-1e2f3a4b5c6d"),
+            ),
+        )
+        assertNull(AppDeepLinkInbox.pendingAssignment.value)
     }
 
     private companion object {

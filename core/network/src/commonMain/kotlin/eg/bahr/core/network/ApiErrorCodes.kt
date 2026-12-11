@@ -117,4 +117,25 @@ object ApiErrorReasons {
      * refuses until they unsuspend them. Retrying changes nothing.
      */
     const val GUIDE_SUSPENDED = "GUIDE_SUSPENDED"
+
+    /**
+     * CONFLICT (since MG-B2): the guide is asked for or working another date at that time, or marked the day unavailable
+     * (`acceptGuideAssignment`). "Not available on these dates"; nothing names the other date.
+     */
+    const val GUIDE_NOT_AVAILABLE = "GUIDE_NOT_AVAILABLE"
+
+    /** CONFLICT (since MG-B2): a guide's request was not answered in time and no longer counts; the host may ask again. */
+    const val ASSIGNMENT_EXPIRED = "ASSIGNMENT_EXPIRED"
+
+    /** CONFLICT (since MG-B2): the assignment is not in a state the action applies to (answered, withdrawn, removed). Reload. */
+    const val ASSIGNMENT_CLOSED = "ASSIGNMENT_CLOSED"
+
+    /** CONFLICT (since MG-B2): too close to the trip for the guide to withdraw; ask the host. */
+    const val WITHDRAW_TOO_LATE = "WITHDRAW_TOO_LATE"
+
+    /**
+     * FORBIDDEN (since MG-B3): the guide has no ACCEPTED assignment on this date (any more). Leave the date's screen and
+     * reload the assignments.
+     */
+    const val GUIDE_NOT_ASSIGNED = "GUIDE_NOT_ASSIGNED"
 }

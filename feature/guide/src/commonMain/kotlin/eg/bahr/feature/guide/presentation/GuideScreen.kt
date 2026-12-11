@@ -73,6 +73,8 @@ import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.action_retry
 import eg.bahr.core.localization.generated.resources.action_share
+import eg.bahr.core.localization.generated.resources.guide_assignments_entry_sub
+import eg.bahr.core.localization.generated.resources.guide_assignments_title
 import eg.bahr.core.localization.generated.resources.guide_code_body
 import eg.bahr.core.localization.generated.resources.guide_code_copied
 import eg.bahr.core.localization.generated.resources.guide_code_copy
@@ -105,14 +107,14 @@ import eg.bahr.core.localization.generated.resources.guide_rotate_confirm
 import eg.bahr.core.localization.generated.resources.guide_rotate_keep
 import eg.bahr.core.localization.generated.resources.guide_rotate_title
 import eg.bahr.core.localization.generated.resources.guide_rotated_notice
-import eg.bahr.core.localization.generated.resources.guide_suspended_body
-import eg.bahr.core.localization.generated.resources.guide_suspended_title
 import eg.bahr.core.localization.generated.resources.guide_title
 import eg.bahr.core.localization.generated.resources.profile_saved
 import eg.bahr.core.localization.isOffline
 import eg.bahr.core.localization.isRetryable
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.guide.model.GuideProfileDto
+import eg.bahr.feature.guide.presentation.components.GUIDE_SUSPENDED_TAG
+import eg.bahr.feature.guide.presentation.components.GuideSuspendedView
 import eg.bahr.feature.guide.presentation.components.GuideTopBar
 import eg.bahr.feature.guide.presentation.components.daysCountText
 import eg.bahr.feature.guide.presentation.components.languageName
@@ -123,13 +125,14 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Work as a trip guide (MG-M1), pushed from Profile. [onEdit] opens the profile's form: creating one when the account
- * has none, editing it otherwise. [onDays] opens the days calendar.
+ * has none, editing it otherwise. [onDays] opens the days calendar; [onAssignments] guide mode's Assignments (MG-M2).
  */
 @Composable
 internal fun GuideScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDays: () -> Unit,
+    onAssignments: () -> Unit,
     viewModel: GuideViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -164,6 +167,7 @@ internal fun GuideScreen(
                 onShare = { anchor -> shareText?.let { sharer.shareText(it, anchor) } },
                 onNewCode = { rotateOpen = true },
                 onMessageShown = viewModel::messageShown,
+                onAssignments = onAssignments,
             ),
     )
     if (rotateOpen) {
@@ -221,6 +225,8 @@ internal class GuideActions(
     val onShare: (anchor: Rect?) -> Unit = {},
     val onNewCode: () -> Unit = {},
     val onMessageShown: () -> Unit = {},
+    /** Guide mode's Assignments (MG-M2). */
+    val onAssignments: () -> Unit = {},
 )
 
 /** Stateless, for the screenshot tests. A white (`surface`) page, as Profile's settings pages. */
@@ -246,7 +252,7 @@ internal fun GuideContent(
             GuideTopBar(stringResource(Res.string.guide_title), actions.onBack)
             val loadError = state.loadError
             when {
-                state.suspended -> Suspended(actions.onRetry, Modifier.weight(1f))
+                state.suspended -> GuideSuspendedView(actions.onRetry, Modifier.weight(1f))
                 state.loading -> ProfileSkeleton(Modifier.weight(1f))
                 loadError?.isOffline == true -> BahrNoConnectionView(onRetry = actions.onRetry, modifier = Modifier.weight(1f))
                 loadError != null ->
@@ -369,6 +375,8 @@ private fun Profile(
         verticalArrangement = Arrangement.spacedBy(BahrSpacing.lg),
     ) {
         Header(state, profile, actions)
+        // Guide mode (MG-M2): first under the name, the reason a guide opens this page on a trip day.
+        AssignmentsRow(actions.onAssignments)
         InviteCard(profile.inviteCode, state.rotating, actions)
         // The days before the details: they change week to week, the details hardly ever.
         DaysRow(profile, actions.onDays)
@@ -639,37 +647,45 @@ private fun DaysRow(
     }
 }
 
-/** Staff suspended the guide: say so and who to contact; nothing else works until they lift it (openapi `GUIDE_SUSPENDED`). */
+/** Guide mode's way in (MG-M2): the hosts' requests, the accepted dates and their scanner. */
 @Composable
-private fun Suspended(
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth().testTag(SUSPENDED_TAG)) {
-        BahrErrorView(
-            title = stringResource(Res.string.guide_suspended_title),
-            message = stringResource(Res.string.guide_suspended_body),
-            retryLabel = stringResource(Res.string.action_retry),
-            onRetry = onRetry,
-            art = {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(
-                                BahrSize.stateDisc,
-                            ).clip(BahrTheme.shapes.full)
-                            .background(MaterialTheme.colorScheme.errorContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        BahrIcons.Block.outlined(),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.size(BahrSize.iconState),
-                    )
-                }
-            },
-        )
+private fun AssignmentsRow(onAssignments: () -> Unit) {
+    val title = stringResource(Res.string.guide_assignments_title)
+    val sub = stringResource(Res.string.guide_assignments_entry_sub)
+    Group {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = BahrSize.touchTarget)
+                    .clickable(onClick = onAssignments)
+                    .semantics(mergeDescendants = true) { contentDescription = "$title, $sub" }
+                    .testTag(ASSIGNMENTS_ROW_TAG)
+                    .padding(horizontal = BahrSpacing.lg, vertical = BahrSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(BahrSpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                BahrIcons.QrCodeScanner.outlined(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(BahrSize.iconLarge),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(sub, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(
+                BahrIcons.ChevronForward.outlined(),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(BahrSize.iconLarge),
+            )
+        }
     }
 }
 
@@ -708,6 +724,7 @@ private const val SKELETON_NAME_FRACTION = .6f
 private const val SKELETON_CITY_FRACTION = .4f
 
 internal const val GUIDE_CREATE_TAG = "guide_create"
+internal const val ASSIGNMENTS_ROW_TAG = "guide_assignments_row"
 internal const val GUIDE_EDIT_TAG = "guide_edit"
 internal const val INVITE_CODE_TAG = "guide_invite_code"
 internal const val COPY_TAG = "guide_copy"
@@ -717,4 +734,4 @@ internal const val ROTATE_CONFIRM_TAG = "guide_rotate_confirm"
 internal const val PHOTO_PICK_TAG = "guide_photo_pick"
 internal const val PHOTO_REMOVE_TAG = "guide_photo_remove"
 internal const val DAYS_ROW_TAG = "guide_days"
-internal const val SUSPENDED_TAG = "guide_suspended"
+internal const val SUSPENDED_TAG = GUIDE_SUSPENDED_TAG

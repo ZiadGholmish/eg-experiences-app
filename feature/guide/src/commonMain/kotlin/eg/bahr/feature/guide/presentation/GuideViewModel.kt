@@ -90,7 +90,9 @@ internal class GuideViewModel(
         _uiState.update { it.copy(loading = it.profile == null && !it.suspended, loadError = null) }
         viewModelScope.launch {
             when (val result = repository.load()) {
-                is AppResult.Success -> _uiState.update { it.copy(loading = false, suspended = false, profile = result.data) }
+                // The repository's sign-in-keyed copy, not the answer itself (MG-M1 review #9): an answer that lands after
+                // a sign-out was not kept there, so it can't bring the last account's profile back.
+                is AppResult.Success -> _uiState.update { it.copy(loading = false, suspended = false, profile = repository.current) }
                 is AppResult.Failure -> failedToLoad(result.error)
             }
         }
@@ -145,7 +147,7 @@ internal class GuideViewModel(
         _uiState.update { it.busy(true) }
         viewModelScope.launch {
             when (val result = call()) {
-                is AppResult.Success -> _uiState.update { it.busy(false).copy(profile = result.data, message = success) }
+                is AppResult.Success -> _uiState.update { it.busy(false).copy(profile = repository.current, message = success) }
                 is AppResult.Failure -> {
                     val error = result.error
                     _uiState.update {

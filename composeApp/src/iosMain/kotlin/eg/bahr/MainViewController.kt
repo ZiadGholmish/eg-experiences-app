@@ -29,6 +29,7 @@ import eg.bahr.feature.notifications.navigation.UnreadAlerts
 import eg.bahr.navigation.AppTab
 import eg.bahr.navigation.AppTabsState
 import eg.bahr.push.AppPushChannel
+import eg.bahr.push.assignmentToOpen
 import eg.bahr.push.openPush
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -232,8 +233,10 @@ fun onPushOpened(
     link: String?,
     type: String?,
     ref: String?,
+    assignmentId: String?,
 ) {
-    openPush(link, type, ref)
+    // A guide's `guide_assignment` push (MG-M2) carries `assignmentId` and no link or ref.
+    openPush(link, type, ref, assignmentToOpen(type, assignmentId))
 }
 
 /**
@@ -318,6 +321,8 @@ internal object IosTabs {
         scope.launch { AppDeepLinkInbox.pendingHold.filterNotNull().collect { state.select(AppTab.Home) } }
         // And a tapped booking push (M6-M1): its details open in Home's stack.
         scope.launch { AppDeepLinkInbox.pendingBooking.filterNotNull().collect { state.select(AppTab.Home) } }
+        // And a tapped `guide_assignment` push (MG-M2): guide mode's Assignments open in Home's stack.
+        scope.launch { AppDeepLinkInbox.pendingAssignment.filterNotNull().collect { state.select(AppTab.Home) } }
     }
 
     /**

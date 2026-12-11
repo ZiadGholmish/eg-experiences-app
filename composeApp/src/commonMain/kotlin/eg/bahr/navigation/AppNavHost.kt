@@ -45,12 +45,19 @@ import eg.bahr.feature.booking.navigation.navigateToPaidBooking
 import eg.bahr.feature.booking.navigation.openHeldSeats
 import eg.bahr.feature.booking.navigation.openHoldScreen
 import eg.bahr.feature.booking.navigation.returnToDateSelection
+import eg.bahr.feature.guide.navigation.guideAssignmentsScreen
 import eg.bahr.feature.guide.navigation.guideDaysScreen
+import eg.bahr.feature.guide.navigation.guideDepartureScreen
 import eg.bahr.feature.guide.navigation.guideFormScreen
+import eg.bahr.feature.guide.navigation.guideScanScreen
 import eg.bahr.feature.guide.navigation.guideScreen
+import eg.bahr.feature.guide.navigation.leaveGuideMode
 import eg.bahr.feature.guide.navigation.navigateToGuide
+import eg.bahr.feature.guide.navigation.navigateToGuideAssignments
 import eg.bahr.feature.guide.navigation.navigateToGuideDays
+import eg.bahr.feature.guide.navigation.navigateToGuideDeparture
 import eg.bahr.feature.guide.navigation.navigateToGuideForm
+import eg.bahr.feature.guide.navigation.navigateToGuideScan
 import eg.bahr.feature.guide.navigation.popToGuide
 import eg.bahr.feature.home.navigation.HomeAction
 import eg.bahr.feature.home.navigation.TripListRoute
@@ -207,6 +214,11 @@ internal fun AppNavHost(
         LaunchedEffect(pendingBooking, pastSplash) {
             if (pastSplash) inbox.takeBooking()?.let(navController::navigateToBookingByRef)
         }
+        // A tapped `guide_assignment` push (MG-M2): guide mode's Assignments, on that request.
+        val pendingAssignment by inbox.pendingAssignment.collectAsStateWithLifecycle()
+        LaunchedEffect(pendingAssignment, pastSplash) {
+            if (pastSplash) inbox.takeAssignment()?.let { navController.navigateToGuideAssignments(it) }
+        }
     }
 
     // Shared elements (M4-M6): a Home chip or row title morphs into the page it opens.
@@ -314,6 +326,23 @@ internal fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onEdit = navController::navigateToGuideForm,
                     onDays = navController::navigateToGuideDays,
+                    onAssignments = { navController.navigateToGuideAssignments() },
+                )
+                // Guide mode (MG-M2): Assignments over the guide page (or over Home, from a tapped `guide_assignment`
+                // push), an accepted date over it, and its scanner on top. A sign-out leaves all three.
+                guideAssignmentsScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenDeparture = navController::navigateToGuideDeparture,
+                    onSignedOut = navController::leaveGuideMode,
+                )
+                guideDepartureScreen(
+                    onBack = { navController.popBackStack() },
+                    onScan = navController::navigateToGuideScan,
+                    onSignedOut = navController::leaveGuideMode,
+                )
+                guideScanScreen(
+                    onBack = { navController.popBackStack() },
+                    onSignedOut = navController::leaveGuideMode,
                 )
                 guideFormScreen(onBack = { navController.popBackStack() }, onDone = { navController.popToGuide() })
                 guideDaysScreen(onBack = { navController.popBackStack() }, onDone = { navController.popToGuide() })

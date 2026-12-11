@@ -8,14 +8,22 @@ import eg.bahr.feature.booking.di.HoldReminder
  * push's string data (openapi `registerDevice`, "Push payload"): its `link` opens like any App Link / Universal Link,
  * in the Home tab; a `waitlist_seat_opened` push also says a place opened on the date, once the page has checked it is
  * still open; a hold reminder ([ref], M3-M7) opens that hold's seats; a booking's push (cancelled, changed, a host's
- * message: [BOOKING_PUSH_TYPES], M6-M1) opens that booking's details by [ref]. A push without a `link` (a broadcast that
- * points nowhere) just opens the app.
+ * message: [BOOKING_PUSH_TYPES], M6-M1) opens that booking's details by [ref]; a guide's `guide_assignment` push
+ * (MG-M2) opens guide mode's Assignments on [assignmentId]. A push without a `link` (a broadcast that points nowhere)
+ * just opens the app.
  */
 internal fun openPush(
     link: String?,
     type: String?,
     ref: String? = null,
+    assignmentId: String? = null,
 ) {
+    // A host asked the guide to work a date (MG-B2 `guide_assignment`, MG-M2): guide mode's Assignments, on that
+    // request. The push has no link (the web has no such page).
+    if (type == TYPE_GUIDE_ASSIGNMENT && !assignmentId.isNullOrBlank()) {
+        AppDeepLinkInbox.offerAssignment(assignmentId)
+        return
+    }
     // The hold reminder (M3-M7; the phone's own, or a server `hold_expiring` push carrying the same keys): its held
     // seats, by reference, ahead of any link.
     if (type == HoldReminder.TYPE && !ref.isNullOrBlank()) {
@@ -30,6 +38,18 @@ internal fun openPush(
     if (link.isNullOrBlank()) return
     AppDeepLinkInbox.offer(link, placeOpened = type == TYPE_SEAT_OPENED)
 }
+
+/** openapi `registerDevice`'s push `type` for "a host asked you to guide a date" (MG-B2), with `assignmentId`. */
+internal const val TYPE_GUIDE_ASSIGNMENT = "guide_assignment"
+
+/**
+ * The push's `assignmentId` when its [type] is `guide_assignment`; null otherwise, so an id on any other push is never
+ * passed on. Android keeps it on the tap's intent with this.
+ */
+internal fun assignmentToOpen(
+    type: String?,
+    assignmentId: String?,
+): String? = assignmentId?.takeIf { type == TYPE_GUIDE_ASSIGNMENT }
 
 /** openapi `registerDevice`'s push `type` for "a place opened". */
 internal const val TYPE_SEAT_OPENED = "waitlist_seat_opened"
@@ -52,6 +72,9 @@ internal fun refToOpen(
 /** The push data keys a tap reads (openapi `registerDevice`, "Push payload"). */
 internal const val PUSH_LINK = "link"
 internal const val PUSH_TYPE = "type"
+
+/** A `guide_assignment` push's assignment id (MG-B2). */
+internal const val PUSH_ASSIGNMENT_ID = "assignmentId"
 
 /** A hold reminder's booking reference (M3-M7). */
 internal const val PUSH_REF = HoldReminder.REF_KEY

@@ -1,0 +1,534 @@
+package eg.bahr.feature.guide.presentation
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eg.bahr.core.designsystem.components.BahrBadge
+import eg.bahr.core.designsystem.components.BahrBottomSheet
+import eg.bahr.core.designsystem.components.BahrCard
+import eg.bahr.core.designsystem.components.BahrEmptyView
+import eg.bahr.core.designsystem.components.BahrErrorView
+import eg.bahr.core.designsystem.components.BahrNoConnectionView
+import eg.bahr.core.designsystem.components.BahrPrimaryButton
+import eg.bahr.core.designsystem.components.BahrSecondaryButton
+import eg.bahr.core.designsystem.components.BahrSkeleton
+import eg.bahr.core.designsystem.components.BahrSkeletonBlock
+import eg.bahr.core.designsystem.components.Overline
+import eg.bahr.core.designsystem.format.BahrFormat
+import eg.bahr.core.designsystem.lifecycle.RefreshesOnReturn
+import eg.bahr.core.designsystem.theme.BahrAlpha
+import eg.bahr.core.designsystem.theme.BahrBorder
+import eg.bahr.core.designsystem.theme.BahrSize
+import eg.bahr.core.designsystem.theme.BahrSpacing
+import eg.bahr.core.designsystem.theme.BahrTheme
+import eg.bahr.core.localization.generated.resources.Res
+import eg.bahr.core.localization.generated.resources.action_retry
+import eg.bahr.core.localization.generated.resources.guide_accept
+import eg.bahr.core.localization.generated.resources.guide_accepted_notice
+import eg.bahr.core.localization.generated.resources.guide_assignment_answer_by
+import eg.bahr.core.localization.generated.resources.guide_assignment_host
+import eg.bahr.core.localization.generated.resources.guide_assignment_lapsed
+import eg.bahr.core.localization.generated.resources.guide_assignment_when
+import eg.bahr.core.localization.generated.resources.guide_assignments_empty_body
+import eg.bahr.core.localization.generated.resources.guide_assignments_empty_title
+import eg.bahr.core.localization.generated.resources.guide_assignments_past
+import eg.bahr.core.localization.generated.resources.guide_assignments_pending
+import eg.bahr.core.localization.generated.resources.guide_assignments_title
+import eg.bahr.core.localization.generated.resources.guide_assignments_upcoming
+import eg.bahr.core.localization.generated.resources.guide_call_host
+import eg.bahr.core.localization.generated.resources.guide_decline
+import eg.bahr.core.localization.generated.resources.guide_decline_body
+import eg.bahr.core.localization.generated.resources.guide_decline_title
+import eg.bahr.core.localization.generated.resources.guide_declined_notice
+import eg.bahr.core.localization.generated.resources.guide_departure_closed
+import eg.bahr.core.localization.generated.resources.guide_keep
+import eg.bahr.core.localization.generated.resources.guide_not_available
+import eg.bahr.core.localization.generated.resources.guide_open_trip
+import eg.bahr.core.localization.generated.resources.guide_request_closed
+import eg.bahr.core.localization.generated.resources.guide_request_expired
+import eg.bahr.core.localization.generated.resources.guide_status_called_off
+import eg.bahr.core.localization.generated.resources.guide_status_closed
+import eg.bahr.core.localization.generated.resources.guide_status_declined
+import eg.bahr.core.localization.generated.resources.guide_status_done
+import eg.bahr.core.localization.generated.resources.guide_status_expired
+import eg.bahr.core.localization.generated.resources.guide_status_removed
+import eg.bahr.core.localization.generated.resources.guide_status_withdrawn
+import eg.bahr.core.localization.generated.resources.guide_withdraw
+import eg.bahr.core.localization.generated.resources.guide_withdraw_body
+import eg.bahr.core.localization.generated.resources.guide_withdraw_closed
+import eg.bahr.core.localization.generated.resources.guide_withdraw_title
+import eg.bahr.core.localization.generated.resources.guide_withdrawn_notice
+import eg.bahr.core.localization.isOffline
+import eg.bahr.core.localization.isRetryable
+import eg.bahr.core.localization.localizedMessage
+import eg.bahr.feature.guide.model.GuideAssignmentDto
+import eg.bahr.feature.guide.presentation.components.CallButton
+import eg.bahr.feature.guide.presentation.components.GuideSnackbarHost
+import eg.bahr.feature.guide.presentation.components.GuideSuspendedView
+import eg.bahr.feature.guide.presentation.components.GuideTopBar
+import eg.bahr.feature.guide.presentation.components.cairoDate
+import eg.bahr.feature.guide.presentation.components.cairoTime
+import kotlinx.datetime.LocalDate
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+/**
+ * Guide mode's Assignments (MG-M2), pushed from the guide page (or opened by a `guide_assignment` push, [focusId]
+ * naming the request). The handoff has no guide screens: this follows host mode's dates list (M5-M1) in the guide
+ * pages' look. [onOpenDeparture] opens an accepted date; [onSignedOut] leaves when the sign-in ends.
+ */
+@Composable
+internal fun GuideAssignmentsScreen(
+    focusId: String?,
+    onBack: () -> Unit,
+    onOpenDeparture: (departureId: String) -> Unit,
+    onSignedOut: () -> Unit,
+    viewModel: GuideAssignmentsViewModel = koinViewModel(key = "guide_assignments_$focusId") { parametersOf(focusId) },
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val signedOut by rememberUpdatedState(onSignedOut)
+    LaunchedEffect(state.signedOut) { if (state.signedOut) signedOut() }
+    // Back from a date (a withdrawal there, a host removing the guide meanwhile), or the app brought forward.
+    RefreshesOnReturn(viewModel::load)
+    val uriHandler = LocalUriHandler.current
+    GuideAssignmentsContent(
+        state = state,
+        actions =
+            AssignmentsActions(
+                onBack = onBack,
+                onRetry = viewModel::load,
+                onAccept = viewModel::accept,
+                onDecline = viewModel::askDecline,
+                onWithdraw = viewModel::askWithdraw,
+                onOpen = onOpenDeparture,
+                onCall = { phone -> runCatching { uriHandler.openUri("tel:$phone") } },
+                onMessageShown = viewModel::messageShown,
+                onFocusShown = viewModel::focusShown,
+            ),
+    )
+    state.confirm?.let { confirm ->
+        BahrBottomSheet(props = confirmSheetProps(confirm, onConfirm = viewModel::confirm, onDismiss = viewModel::dismissConfirm)) {
+            ConfirmSheetBody(confirm)
+        }
+    }
+}
+
+internal class AssignmentsActions(
+    val onBack: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onAccept: (id: String) -> Unit = {},
+    val onDecline: (id: String) -> Unit = {},
+    val onWithdraw: (id: String) -> Unit = {},
+    val onOpen: (departureId: String) -> Unit = {},
+    val onCall: (phone: String) -> Unit = {},
+    val onMessageShown: () -> Unit = {},
+    val onFocusShown: () -> Unit = {},
+)
+
+/** Decline or withdraw, asked first: neither can be taken back. Shared with the screenshot test (content only). */
+@Composable
+internal fun confirmSheetProps(
+    confirm: AssignmentConfirm,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+): BahrBottomSheet.Props {
+    val decline = confirm is AssignmentConfirm.Decline
+    return BahrBottomSheet.Props(
+        title = stringResource(if (decline) Res.string.guide_decline_title else Res.string.guide_withdraw_title),
+        onDismiss = onDismiss,
+        actions =
+            listOf(
+                BahrBottomSheet.Action(
+                    text = stringResource(if (decline) Res.string.guide_decline else Res.string.guide_withdraw),
+                    onClick = onConfirm,
+                    testTag = CONFIRM_TAG,
+                ),
+            ),
+        cancel = BahrBottomSheet.Action(text = stringResource(Res.string.guide_keep), onClick = onDismiss),
+    )
+}
+
+@Composable
+internal fun ConfirmSheetBody(confirm: AssignmentConfirm) {
+    Text(
+        text = stringResource(if (confirm is AssignmentConfirm.Decline) Res.string.guide_decline_body else Res.string.guide_withdraw_body),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Stateless, for the screenshot tests. */
+@Composable
+internal fun GuideAssignmentsContent(
+    state: GuideAssignmentsUiState,
+    actions: AssignmentsActions,
+) {
+    val snackbar = remember { SnackbarHostState() }
+    val message = state.message?.let { messageText(it) }
+    // Cleared once the snackbar has gone (Profile's rule, M3-M0b review #1): clearing it first would cancel it.
+    LaunchedEffect(message) {
+        if (message != null) {
+            try {
+                snackbar.showSnackbar(message)
+            } finally {
+                actions.onMessageShown()
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
+            GuideTopBar(stringResource(Res.string.guide_assignments_title), actions.onBack)
+            val loadError = state.loadError
+            when {
+                state.suspended -> GuideSuspendedView(actions.onRetry, Modifier.weight(1f))
+                state.loading -> ListSkeleton(Modifier.weight(1f))
+                loadError?.isOffline == true -> BahrNoConnectionView(onRetry = actions.onRetry, modifier = Modifier.weight(1f))
+                loadError != null ->
+                    Box(Modifier.weight(1f)) {
+                        BahrErrorView(
+                            message = loadError.localizedMessage(),
+                            retryLabel = stringResource(Res.string.action_retry),
+                            onRetry = if (loadError.isRetryable) actions.onRetry else null,
+                        )
+                    }
+                state.assignments.isEmpty() ->
+                    Box(Modifier.weight(1f).testTag(EMPTY_TAG)) {
+                        BahrEmptyView(
+                            message =
+                                stringResource(Res.string.guide_assignments_empty_title) + "\n" +
+                                    stringResource(Res.string.guide_assignments_empty_body),
+                        )
+                    }
+                else -> AssignmentList(state, actions, Modifier.weight(1f))
+            }
+        }
+        GuideSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun messageText(message: AssignmentMessage): String =
+    when (message) {
+        AssignmentMessage.Accepted -> stringResource(Res.string.guide_accepted_notice)
+        AssignmentMessage.Declined -> stringResource(Res.string.guide_declined_notice)
+        AssignmentMessage.Withdrawn -> stringResource(Res.string.guide_withdrawn_notice)
+        AssignmentMessage.NotAvailable -> stringResource(Res.string.guide_not_available)
+        AssignmentMessage.Expired -> stringResource(Res.string.guide_request_expired)
+        AssignmentMessage.Closed -> stringResource(Res.string.guide_request_closed)
+        AssignmentMessage.DepartureClosed -> stringResource(Res.string.guide_departure_closed)
+        AssignmentMessage.TooLate -> stringResource(Res.string.guide_withdraw_closed)
+        is AssignmentMessage.Failed -> message.error.localizedMessage()
+    }
+
+/** The three groups, each under its overline; a group with nothing in it is left out. */
+@Composable
+private fun AssignmentList(
+    state: GuideAssignmentsUiState,
+    actions: AssignmentsActions,
+    modifier: Modifier = Modifier,
+) {
+    val groups =
+        listOf(
+            Res.string.guide_assignments_pending to state.pending,
+            Res.string.guide_assignments_upcoming to state.upcoming,
+            Res.string.guide_assignments_past to state.past,
+        ).filter { it.second.isNotEmpty() }
+    val listState = rememberLazyListState()
+    // A tapped push names a request: scroll it into view once the list has it, then forget it (a reload stays put).
+    val focusIndex =
+        state.focusId?.let { id ->
+            var index = 0
+            groups.forEach { (_, rows) ->
+                index++ // the group's overline
+                val at = rows.indexOfFirst { it.assignment.id == id }
+                if (at >= 0) return@let index + at
+                index += rows.size
+            }
+            null
+        }
+    val focusShown by rememberUpdatedState(actions.onFocusShown)
+    LaunchedEffect(focusIndex) {
+        if (focusIndex != null) {
+            listState.scrollToItem(focusIndex)
+            focusShown()
+        }
+    }
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxWidth(),
+        contentPadding =
+            PaddingValues(start = BahrSpacing.gutter, end = BahrSpacing.gutter, top = BahrSpacing.xs, bottom = BahrSpacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(BahrSpacing.md),
+    ) {
+        groups.forEach { (title, rows) ->
+            item(key = "group_${title.key}", contentType = GROUP_TYPE) {
+                Overline(stringResource(title), modifier = Modifier.padding(top = BahrSpacing.md).semantics { heading() })
+            }
+            items(rows, key = { it.assignment.id }, contentType = { ROW_TYPE }) { row ->
+                AssignmentCard(
+                    row = row,
+                    busy = state.acting != null,
+                    acting = state.acting == row.assignment.id,
+                    focused = row.assignment.id == state.focusId,
+                    actions = actions,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssignmentCard(
+    row: AssignmentRow,
+    busy: Boolean,
+    acting: Boolean,
+    focused: Boolean,
+    actions: AssignmentsActions,
+) {
+    val assignment = row.assignment
+    val outline =
+        if (focused) Modifier.border(BahrBorder.selected, MaterialTheme.colorScheme.primary, BahrTheme.shapes.card) else Modifier
+    BahrCard(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .then(outline)
+                // A lapsed request is still listed, greyed: it no longer counts (MG-B2 open point).
+                .then(if (row.lapsed) Modifier.alpha(BahrAlpha.stale) else Modifier)
+                .testTag(assignmentTag(assignment.id)),
+        onClick = if (row.canOpen) ({ actions.onOpen(assignment.departure.id) }) else null,
+    ) {
+        Column(Modifier.padding(BahrSpacing.lg), verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+            statusBadge(row)?.let { BahrBadge(props = it) }
+            Text(
+                text = assignment.trip.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = whenLine(assignment),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.guide_assignment_host, assignment.host.name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                CallButton(
+                    phone = assignment.host.phone,
+                    label = stringResource(Res.string.guide_call_host, assignment.host.name),
+                    onCall = actions.onCall,
+                )
+            }
+            when (row.group) {
+                AssignmentGroup.Pending -> PendingFooter(row, busy, acting, actions)
+                AssignmentGroup.Upcoming -> UpcomingFooter(row, busy, acting, actions)
+                AssignmentGroup.Past -> Unit
+            }
+        }
+    }
+}
+
+/** "Sat 20 Dec · 05:00" (Cairo). */
+@Composable
+private fun whenLine(assignment: GuideAssignmentDto): String {
+    val day =
+        runCatching { LocalDate.parse(assignment.departure.date) }.getOrNull()?.let { BahrFormat.date(it) } ?: assignment.departure.date
+    val time = parseInstant(assignment.departure.startsAt)?.let { BahrFormat.ltr(cairoTime(it)) }
+    return time?.let { stringResource(Res.string.guide_assignment_when, day, it) } ?: day
+}
+
+/** Answer by a time, then Accept (the step forward, coral) and Decline; a lapsed one says so instead. */
+@Composable
+private fun PendingFooter(
+    row: AssignmentRow,
+    busy: Boolean,
+    acting: Boolean,
+    actions: AssignmentsActions,
+) {
+    // The card's own rhythm: one source at the top level (Compose rules), the same gaps as before.
+    Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+        if (row.lapsed) {
+            Text(
+                text = stringResource(Res.string.guide_assignment_lapsed),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            return@Column
+        }
+        val id = row.assignment.id
+        parseInstant(row.assignment.expiresAt)?.let { by ->
+            val day = BahrFormat.date(cairoDate(by))
+            Text(
+                text = stringResource(Res.string.guide_assignment_answer_by, "$day ${BahrFormat.ltr(cairoTime(by))}"),
+                style = MaterialTheme.typography.labelLarge,
+                color = BahrTheme.colors.onSurfaceSecondary,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = BahrSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BahrSecondaryButton(
+                modifier = Modifier.weight(1f),
+                props =
+                    BahrSecondaryButton.Props(
+                        text = stringResource(Res.string.guide_decline),
+                        onClick = { actions.onDecline(id) },
+                        enabled = !busy,
+                        testTag = declineTag(id),
+                    ),
+            )
+            BahrPrimaryButton(
+                text = stringResource(Res.string.guide_accept),
+                onClick = { actions.onAccept(id) },
+                enabled = !busy,
+                loading = acting,
+                textStyle = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.weight(1f).testTag(acceptTag(id)),
+            )
+        }
+    }
+}
+
+/** Open the date, and withdraw while there is time; later, the way out is the host. */
+@Composable
+private fun UpcomingFooter(
+    row: AssignmentRow,
+    busy: Boolean,
+    acting: Boolean,
+    actions: AssignmentsActions,
+) {
+    // The card's own rhythm: one source at the top level (Compose rules), the same gaps as before.
+    Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.xs)) {
+        val id = row.assignment.id
+        if (!row.canWithdraw) {
+            Text(
+                text = stringResource(Res.string.guide_withdraw_closed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = BahrSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+        ) {
+            if (row.canWithdraw) {
+                BahrSecondaryButton(
+                    modifier = Modifier.weight(1f),
+                    props =
+                        BahrSecondaryButton.Props(
+                            text = stringResource(Res.string.guide_withdraw),
+                            onClick = { actions.onWithdraw(id) },
+                            enabled = !busy && !acting,
+                            testTag = withdrawTag(id),
+                        ),
+                )
+            }
+            BahrSecondaryButton(
+                modifier = Modifier.weight(1f),
+                props =
+                    BahrSecondaryButton.Props(
+                        text = stringResource(Res.string.guide_open_trip),
+                        onClick = { actions.onOpen(row.assignment.departure.id) },
+                        testTag = openTag(id),
+                    ),
+            )
+        }
+    }
+}
+
+/** What happened to it, in the guide's words; an upcoming or pending one needs no badge beyond its group. */
+@Composable
+private fun statusBadge(row: AssignmentRow): BahrBadge.Props? {
+    val assignment = row.assignment
+    if (row.lapsed) return BahrBadge.Props(stringResource(Res.string.guide_status_expired), BahrBadge.Tone.Secondary)
+    if (row.group != AssignmentGroup.Past) return null
+    val (text, tone) =
+        when {
+            assignment.departure.calledOff -> Res.string.guide_status_called_off to BahrBadge.Tone.Tertiary
+            assignment.status == GuideAssignmentDto.ACCEPTED -> Res.string.guide_status_done to BahrBadge.Tone.Success
+            assignment.status == GuideAssignmentDto.DECLINED -> Res.string.guide_status_declined to BahrBadge.Tone.Secondary
+            assignment.status == GuideAssignmentDto.WITHDRAWN -> Res.string.guide_status_withdrawn to BahrBadge.Tone.Secondary
+            assignment.status == GuideAssignmentDto.REMOVED -> Res.string.guide_status_removed to BahrBadge.Tone.Tertiary
+            assignment.status == GuideAssignmentDto.EXPIRED -> Res.string.guide_status_expired to BahrBadge.Tone.Secondary
+            else -> Res.string.guide_status_closed to BahrBadge.Tone.Secondary
+        }
+    return BahrBadge.Props(stringResource(text), tone)
+}
+
+/** The list while it loads: the title is known, the cards shimmer in their shape. */
+@Composable
+private fun ListSkeleton(modifier: Modifier = Modifier) {
+    BahrSkeleton(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(start = BahrSpacing.gutter, end = BahrSpacing.gutter, top = BahrSpacing.md),
+    ) {
+        repeat(SKELETON_CARDS) {
+            BahrSkeletonBlock(
+                modifier = Modifier.fillMaxWidth().height(BahrSize.stateDisc + BahrSize.stateDisc).clip(BahrTheme.shapes.card),
+                props = BahrSkeletonBlock.Props(shape = BahrTheme.shapes.card),
+            )
+        }
+    }
+}
+
+private const val SKELETON_CARDS = 3
+private const val GROUP_TYPE = "group"
+private const val ROW_TYPE = "assignment"
+
+internal const val CONFIRM_TAG = "guide_assignment_confirm"
+internal const val EMPTY_TAG = "guide_assignments_empty"
+
+internal fun assignmentTag(id: String) = "guide_assignment_$id"
+
+internal fun acceptTag(id: String) = "guide_accept_$id"
+
+internal fun declineTag(id: String) = "guide_decline_$id"
+
+internal fun withdrawTag(id: String) = "guide_withdraw_$id"
+
+internal fun openTag(id: String) = "guide_open_$id"

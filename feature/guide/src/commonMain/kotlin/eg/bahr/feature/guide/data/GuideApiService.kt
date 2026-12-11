@@ -3,6 +3,10 @@ package eg.bahr.feature.guide.data
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.callApi
 import eg.bahr.feature.guide.model.CreateGuideProfileRequest
+import eg.bahr.feature.guide.model.GuideAssignmentDto
+import eg.bahr.feature.guide.model.GuideBoardRequest
+import eg.bahr.feature.guide.model.GuideBoardingDto
+import eg.bahr.feature.guide.model.GuideDepartureDto
 import eg.bahr.feature.guide.model.GuideProfileDto
 import eg.bahr.feature.guide.model.GuideUnavailableDaysRequest
 import eg.bahr.feature.guide.model.UpdateGuideProfileRequest
@@ -12,6 +16,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -19,6 +24,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.encodeURLPathPart
 
 /**
  * The guide's own routes (MG-B1, openapi tag `guide`), signed in (core:network's session adds the token). None needs
@@ -72,7 +78,50 @@ internal class GuideApiService(
     /** `rotateMyGuideInviteCode`. */
     suspend fun rotateInviteCode(): AppResult<GuideProfileDto> = callApi { client.post("$PATH/invite-code") }
 
+    // ---------- guide mode (MG-M2): needs a token with the GUIDE role ----------
+
+    /** `listGuideAssignments`: every assignment, any host's, ordered by when the trip starts. */
+    suspend fun assignments(): AppResult<List<GuideAssignmentDto>> = callApi { client.get(ASSIGNMENTS) }
+
+    /** `acceptGuideAssignment`. */
+    suspend fun accept(assignmentId: String): AppResult<GuideAssignmentDto> =
+        callApi { client.post("$ASSIGNMENTS/${assignmentId.encodeURLPathPart()}/accept") }
+
+    /** `declineGuideAssignment`. */
+    suspend fun decline(assignmentId: String): AppResult<GuideAssignmentDto> =
+        callApi { client.post("$ASSIGNMENTS/${assignmentId.encodeURLPathPart()}/decline") }
+
+    /** `withdrawGuideAssignment`. */
+    suspend fun withdraw(assignmentId: String): AppResult<GuideAssignmentDto> =
+        callApi { client.post("$ASSIGNMENTS/${assignmentId.encodeURLPathPart()}/withdraw") }
+
+    /** `getGuideDeparture`: an accepted date's manifest-lite. Online only (offline is M5-M6), so no `If-None-Match`. */
+    suspend fun departure(departureId: String): AppResult<GuideDepartureDto> =
+        callApi { client.get("$DEPARTURES/${departureId.encodeURLPathPart()}") }
+
+    /** `boardTravellerAsGuide`. [idempotencyKey]: one per scan, the same on a retry of that scan (GuideScanViewModel). */
+    suspend fun board(
+        departureId: String,
+        idempotencyKey: String,
+        request: GuideBoardRequest,
+    ): AppResult<GuideBoardingDto> =
+        callApi {
+            client.post("$DEPARTURES/${departureId.encodeURLPathPart()}/board") {
+                header(IDEMPOTENCY_KEY, idempotencyKey)
+                setBody(request)
+            }
+        }
+
+    /** `undoBoardingAsGuide`: 204 whether or not it was boarded. [ref] comes from the server's answer, escaped all the same. */
+    suspend fun undoBoarding(
+        departureId: String,
+        ref: String,
+    ): AppResult<Unit> = callApi { client.delete("$DEPARTURES/${departureId.encodeURLPathPart()}/board/${ref.encodeURLPathPart()}") }
+
     companion object {
+        const val ASSIGNMENTS = "guide/assignments"
+        const val DEPARTURES = "guide/departures"
+        const val IDEMPOTENCY_KEY = "Idempotency-Key"
         const val PATH = "me/guide"
         const val PHOTO_PART = "photo"
         const val PHOTO_FILE = "photo.jpg"

@@ -1181,4 +1181,57 @@
         <item>س</item>
         <item>ح</item>
     </string-array>
+    <!-- Guide mode (MG-M2): assignments, an accepted date, its scanner -->
+    <string name="guide_assignments_title">رحلاتك كمرشد</string>
+    <string name="guide_assignments_entry_sub">طلبات المضيفين ورحلاتك وماسح التذاكر</string>
+    <string name="guide_assignments_pending">مستنية ردك</string>
+    <string name="guide_assignments_upcoming">الرحلات الجاية</string>
+    <string name="guide_assignments_past">رحلات فاتت</string>
+    <string name="guide_assignments_empty_title">لسه مفيش رحلات</string>
+    <string name="guide_assignments_empty_body">لما مضيف يضيفك على رحلة بكود الدعوة بتاعك، الطلب هيظهر هنا.</string>
+    <string name="guide_assignment_when">%1$s · %2$s</string>
+    <string name="guide_assignment_host">مع %1$s</string>
+    <string name="guide_assignment_answer_by">رد قبل %1$s</string>
+    <string name="guide_assignment_lapsed">الطلب ده انتهى قبل ما ترد.</string>
+    <string name="guide_accept">موافق</string>
+    <string name="guide_decline">اعتذر</string>
+    <string name="guide_withdraw">انسحب</string>
+    <string name="guide_open_trip">افتح الرحلة</string>
+    <string name="guide_call_host">كلّم %1$s</string>
+    <string name="guide_withdraw_closed">فاضل أقل من يوم على الرحلة ومينفعش تنسحب. كلّم المضيف لو مش هتقدر.</string>
+    <string name="guide_status_done">خلصت</string>
+    <string name="guide_status_declined">اعتذرت</string>
+    <string name="guide_status_withdrawn">انسحبت</string>
+    <string name="guide_status_removed">المضيف شالك من الرحلة</string>
+    <string name="guide_status_expired">انتهى</string>
+    <string name="guide_status_called_off">اتلغت</string>
+    <string name="guide_status_closed">مقفولة</string>
+    <string name="guide_decline_title">هتعتذر عن الرحلة دي؟</string>
+    <string name="guide_decline_body">المضيف هيعرف، وممكن يطلبك تاني بعدين.</string>
+    <string name="guide_withdraw_title">هتنسحب من الرحلة دي؟</string>
+    <string name="guide_withdraw_body">المضيف هيعرف وهيدور على مرشد تاني. مش هتقدر ترجع في ده.</string>
+    <string name="guide_keep">سيبها</string>
+    <string name="guide_accepted_notice">تمام، إنت على الرحلة دي</string>
+    <string name="guide_declined_notice">اعتذرت عن الرحلة</string>
+    <string name="guide_withdrawn_notice">انسحبت من الرحلة</string>
+    <string name="guide_not_available">مش فاضي في الأيام دي: عندك رحلة تانية أو يوم معلّم إنك مش شغال فيه.</string>
+    <string name="guide_request_expired">الطلب ده انتهى، والمضيف ممكن يطلبك تاني.</string>
+    <string name="guide_request_closed">الطلب ده اتغير، ودي آخر حالة ليه.</string>
+    <string name="guide_departure_closed">الميعاد ده اتلغى أو الرحلة بدأت.</string>
+    <string name="guide_trip_leaves">التحرك %1$s</string>
+    <string name="guide_trip_leaves_back">التحرك %1$s · الرجوع %2$s</string>
+    <string name="guide_meeting_title">مكان التجمع</string>
+    <string name="guide_meeting_arrive">خليك هناك قبل %1$s</string>
+    <string name="guide_meeting_none">المضيف لسه محددش مكان التجمع.</string>
+    <string name="guide_host_title">المضيف</string>
+    <string name="guide_group_title">جروب الواتساب</string>
+    <string name="guide_group_open">افتح الجروب</string>
+    <string name="guide_manifest_title">اللي راكبين</string>
+    <string name="guide_manifest_empty">لسه مفيش حجوزات على الميعاد ده.</string>
+    <string name="guide_phones_hidden">أرقام تليفونات المسافرين بتظهر من اليوم اللي قبل الرحلة لحد ما تخلص.</string>
+    <string name="guide_boarded_by_host">ركب %1$s · المضيف</string>
+    <string name="guide_boarded_by_guide">ركب %1$s · %2$s</string>
+    <string name="guide_boarded_by_a_guide">ركب %1$s · مرشد</string>
+    <string name="guide_not_assigned_title">إنت مش على الرحلة دي دلوقتي</string>
+    <string name="guide_not_assigned_body">المضيف شالك منها أو إنت انسحبت. ارجع لرحلاتك.</string>
 </resources>

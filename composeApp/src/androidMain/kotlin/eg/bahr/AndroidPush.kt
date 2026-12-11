@@ -16,9 +16,11 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import eg.bahr.feature.booking.di.HoldReminder
 import eg.bahr.push.AppPushChannel
+import eg.bahr.push.PUSH_ASSIGNMENT_ID
 import eg.bahr.push.PUSH_LINK
 import eg.bahr.push.PUSH_REF
 import eg.bahr.push.PUSH_TYPE
+import eg.bahr.push.assignmentToOpen
 import eg.bahr.push.openPush
 import eg.bahr.push.refToOpen
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +119,8 @@ internal object AndroidPush {
                 data[PUSH_LINK]?.let { putExtra(PUSH_LINK, it) }
                 data[PUSH_TYPE]?.let { putExtra(PUSH_TYPE, it) }
                 openRef?.let { putExtra(PUSH_REF, it) }
+                // A guide's `guide_assignment` push (MG-M2) opens by its assignment id; any other keeps none.
+                assignmentToOpen(data[PUSH_TYPE], data[PUSH_ASSIGNMENT_ID])?.let { putExtra(PUSH_ASSIGNMENT_ID, it) }
             } ?: return
         val tap =
             PendingIntent.getActivity(
@@ -150,8 +154,10 @@ internal object AndroidPush {
         // The hold reminder (M3-M7) carries the hold's reference and no link; a booking's push (M6-M1) its reference too.
         val ref = refToOpen(type, intent.getStringExtra(PUSH_REF))
         val link = intent.getStringExtra(PUSH_LINK)
-        if (ref == null && link == null) return false
-        openPush(link, type, ref)
+        // A guide's `guide_assignment` push (MG-M2) carries only its assignment id.
+        val assignmentId = assignmentToOpen(type, intent.getStringExtra(PUSH_ASSIGNMENT_ID))
+        if (ref == null && link == null && assignmentId == null) return false
+        openPush(link, type, ref, assignmentId)
         return true
     }
 
