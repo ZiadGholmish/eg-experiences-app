@@ -11,6 +11,8 @@ kotlin {
             // The contract's `Image` (ImageDto) and the round avatar with the photo over the initial (InitialAvatar). An
             // allowed edge (feature → core:*), as feature:settings and feature:host have.
             implementation(projects.core.catalog)
+            // The ticket scanner's state machine, shared with host mode (MG-M3): an allowed feature → core:* edge.
+            implementation(projects.core.boarding)
         }
         commonTest.dependencies {
             // The ApiService and Koin graph tests run the real client (core:network's apiHttpClient) on a MockEngine.

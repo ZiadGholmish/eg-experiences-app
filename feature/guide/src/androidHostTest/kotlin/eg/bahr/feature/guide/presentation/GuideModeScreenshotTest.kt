@@ -10,6 +10,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import eg.bahr.core.boarding.RefForm
+import eg.bahr.core.boarding.RefProblem
+import eg.bahr.core.boarding.ScanOutcome
+import eg.bahr.core.boarding.ScanPhase
+import eg.bahr.core.boarding.ScanProblem
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.designsystem.components.BahrBottomSheetContent
@@ -165,7 +170,7 @@ class GuideModeScreenshotTest {
 
     @Test
     fun scanNotAssignedEnglish() =
-        scan("guide_scan_not_assigned", AppLanguage.ENGLISH, GuideScanUiState(phase = ScanPhase.Failed(ScanProblem.NotAssigned)))
+        scan("guide_scan_not_assigned", AppLanguage.ENGLISH, GuideScanUiState(phase = ScanPhase.Failed(ScanProblem.NotAvailable)))
 
     @Test
     fun scanCameraDeniedArabic() = scan("guide_scan_camera_denied", AppLanguage.ARABIC, GuideScanUiState(), CameraAccess.Denied)

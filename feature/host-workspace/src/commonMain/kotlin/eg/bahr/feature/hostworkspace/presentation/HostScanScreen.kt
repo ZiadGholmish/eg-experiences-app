@@ -6,6 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eg.bahr.core.boarding.NotValidReason
+import eg.bahr.core.boarding.RefForm
+import eg.bahr.core.boarding.RefProblem
+import eg.bahr.core.boarding.ScanOutcome
+import eg.bahr.core.boarding.ScanPhase
+import eg.bahr.core.boarding.ScanProblem
+import eg.bahr.core.boarding.UndoProblem
 import eg.bahr.core.designsystem.components.TicketRefSheet
 import eg.bahr.core.designsystem.components.TicketScanner
 import eg.bahr.core.designsystem.components.TicketScannerContent
@@ -146,7 +153,7 @@ private fun scannerProps(
 
 /** The result panel of [phase] in the host's words; null while the camera is looking. */
 @Composable
-private fun scanPanel(phase: ScanPhase): TicketScanner.Panel? {
+private fun scanPanel(phase: ScanPhase<BoardedBookingDto>): TicketScanner.Panel? {
     val result = phase as? ScanPhase.Result
     // Only with someone to undo: a result without its booking (a server breaking the contract) has nothing to send.
     val canUndo =

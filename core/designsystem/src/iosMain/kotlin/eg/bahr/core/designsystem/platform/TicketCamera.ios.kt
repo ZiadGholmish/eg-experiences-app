@@ -136,7 +136,7 @@ private class QrCaptureSession(
      * main thread, and a start and the stop that follows a quick open-and-back run in that order, never overlapping, so
      * the session is never left running with no screen.
      */
-    private val sessionQueue = dispatch_queue_create("eg.bahr.hostworkspace.camera", null)
+    private val sessionQueue = dispatch_queue_create("eg.bahr.designsystem.ticketcamera", null)
 
     fun start() = dispatch_async(sessionQueue) { session.startRunning() }
 

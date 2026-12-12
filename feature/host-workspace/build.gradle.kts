@@ -9,6 +9,8 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            // The ticket scanner's state machine, shared with guide mode (MG-M3): an allowed feature → core:* edge.
+            implementation(projects.core.boarding)
             implementation(libs.kermit)
             // The host's payouts on the Earnings tab, paged (M6-M2), as the other paged lists.
             implementation(libs.androidx.paging.common)

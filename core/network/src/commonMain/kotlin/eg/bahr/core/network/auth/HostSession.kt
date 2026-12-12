@@ -28,6 +28,12 @@ class HostSession(
     /** Unknown until the secure item is read; then signed in or out. [SessionState.SignedIn.accountName] is the host's name. */
     val state: StateFlow<SessionState> get() = session.state
 
+    /**
+     * Which host sign-in this is right now ([AuthSession.currentSignIn]): changes with every sign-in and sign-out, never
+     * with a refresh. The scanner drops an answer that comes back under another one (MG-M3, MG-M2 review #4).
+     */
+    val currentSignIn: Long get() = session.currentSignIn
+
     /** Reads the secure item once; later calls return at once. */
     suspend fun load(): SessionState = session.load()
 

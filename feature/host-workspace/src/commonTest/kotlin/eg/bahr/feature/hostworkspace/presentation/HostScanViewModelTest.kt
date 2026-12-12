@@ -1,16 +1,24 @@
 package eg.bahr.feature.hostworkspace.presentation
 
+import eg.bahr.core.boarding.BoardingScan
+import eg.bahr.core.boarding.NotValidReason
+import eg.bahr.core.boarding.RefForm
+import eg.bahr.core.boarding.RefProblem
+import eg.bahr.core.boarding.ScanOutcome
+import eg.bahr.core.boarding.ScanPhase
+import eg.bahr.core.boarding.ScanProblem
+import eg.bahr.core.boarding.UndoProblem
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.runViewModelTest
-import eg.bahr.feature.hostworkspace.data.BoardingScan
 import eg.bahr.feature.hostworkspace.data.FakeHostWorkspaceRepository
 import eg.bahr.feature.hostworkspace.data.apiError
 import eg.bahr.feature.hostworkspace.data.sampleBoardedBooking
 import eg.bahr.feature.hostworkspace.data.sampleBoarding
+import eg.bahr.feature.hostworkspace.model.BoardedBookingDto
 import eg.bahr.feature.hostworkspace.model.BoardingDto
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -50,7 +58,7 @@ class HostScanViewModelTest {
         onCode(code)
     }
 
-    private fun HostScanViewModel.outcome() = assertIs<ScanPhase.Result>(uiState.value.phase).outcome
+    private fun HostScanViewModel.outcome() = assertIs<ScanPhase.Result<BoardedBookingDto>>(uiState.value.phase).outcome
 
     @Test
     fun `a valid ticket boards - green with who and how many`() =
@@ -61,7 +69,7 @@ class HostScanViewModelTest {
             assertEquals(ScanPhase.Checking, vm.uiState.value.phase)
             runCurrent()
 
-            val boarded = assertIs<ScanOutcome.Boarded>(vm.outcome())
+            val boarded = assertIs<ScanOutcome.Boarded<BoardedBookingDto>>(vm.outcome())
             assertEquals(sampleBoardedBooking(), boarded.booking)
             assertEquals(Instant.parse("2026-11-21T05:12:40+02:00"), boarded.at)
             assertEquals(listOf<Pair<String, BoardingScan>>("key-1" to BoardingScan.Code(CODE)), repository.boardings)
@@ -82,7 +90,7 @@ class HostScanViewModelTest {
                 )
             vm.scan()
             runCurrent()
-            val already = assertIs<ScanOutcome.AlreadyBoarded>(vm.outcome())
+            val already = assertIs<ScanOutcome.AlreadyBoarded<BoardedBookingDto>>(vm.outcome())
             assertEquals(Instant.parse("2026-11-21T05:12:40+02:00"), already.at)
             assertEquals("BAHR-7K2M9QXA", already.booking?.ref)
         }
@@ -189,7 +197,7 @@ class HostScanViewModelTest {
             answer = AppResult.Success(sampleBoarding())
             vm.retry()
             runCurrent()
-            assertIs<ScanOutcome.Boarded>(vm.outcome())
+            assertIs<ScanOutcome.Boarded<BoardedBookingDto>>(vm.outcome())
             assertEquals(
                 listOf<Pair<String, BoardingScan>>("key-1" to BoardingScan.Code(CODE), "key-1" to BoardingScan.Code(CODE)),
                 repository.boardings,
@@ -288,7 +296,7 @@ class HostScanViewModelTest {
             vm.submitRef()
             assertNull(vm.uiState.value.ref)
             runCurrent()
-            assertIs<ScanOutcome.Boarded>(vm.outcome())
+            assertIs<ScanOutcome.Boarded<BoardedBookingDto>>(vm.outcome())
             assertEquals<Pair<String, BoardingScan>>("key-2" to BoardingScan.Typed("brl-7k4m2x9p"), repository.boardings.last())
         }
 
@@ -312,7 +320,7 @@ class HostScanViewModelTest {
             vm.scan()
             runCurrent()
             vm.undo()
-            assertTrue(assertIs<ScanPhase.Result>(vm.uiState.value.phase).undoing)
+            assertTrue(assertIs<ScanPhase.Result<BoardedBookingDto>>(vm.uiState.value.phase).undoing)
             runCurrent()
             assertEquals(ScanPhase.Undone("ندى حسن"), vm.uiState.value.phase)
             assertEquals(listOf("BAHR-7K2M9QXA"), repository.undone)
@@ -330,10 +338,10 @@ class HostScanViewModelTest {
                 runCurrent()
                 vm.undo()
                 runCurrent()
-                val result = assertIs<ScanPhase.Result>(vm.uiState.value.phase)
+                val result = assertIs<ScanPhase.Result<BoardedBookingDto>>(vm.uiState.value.phase)
                 assertEquals(problem, result.undoProblem)
                 assertFalse(result.undoing)
-                assertIs<ScanOutcome.Boarded>(result.outcome)
+                assertIs<ScanOutcome.Boarded<BoardedBookingDto>>(result.outcome)
             }
         }
 
@@ -347,7 +355,10 @@ class HostScanViewModelTest {
             runCurrent()
             vm.undo()
             runCurrent()
-            assertEquals(UndoProblem.Other(AppError.Network), assertIs<ScanPhase.Result>(vm.uiState.value.phase).undoProblem)
+            assertEquals(
+                UndoProblem.Other(AppError.Network),
+                assertIs<ScanPhase.Result<BoardedBookingDto>>(vm.uiState.value.phase).undoProblem,
+            )
             answer = AppResult.Success(Unit)
             vm.undo()
             runCurrent()
@@ -369,7 +380,7 @@ class HostScanViewModelTest {
             assertNull(vm.uiState.value.ref, "the reference form waits for the undo's answer")
             vm.next()
             vm.scan("the next traveller")
-            assertTrue(assertIs<ScanPhase.Result>(vm.uiState.value.phase).undoing)
+            assertTrue(assertIs<ScanPhase.Result<BoardedBookingDto>>(vm.uiState.value.phase).undoing)
             assertEquals(1, repository.boardings.size)
 
             runCurrent()
@@ -405,6 +416,21 @@ class HostScanViewModelTest {
             assertTrue(vm.uiState.value.torchOn)
             vm.torchOff()
             assertFalse(vm.uiState.value.torchOn)
+        }
+
+    @Test
+    fun `an answer that comes back under another host sign-in is dropped`() =
+        runViewModelTest {
+            val repository = FakeHostWorkspaceRepository()
+            // Another host signs in while the scan is out (MG-M2 review #4, MG-M3: the engine checks the port's sign-in).
+            repository.board = { _, _, _ ->
+                repository.currentSignIn = 2L
+                AppResult.Success(sampleBoarding())
+            }
+            val vm = viewModel(repository)
+            vm.scan()
+            runCurrent()
+            assertEquals(ScanPhase.Looking, vm.uiState.value.phase)
         }
 
     @Test

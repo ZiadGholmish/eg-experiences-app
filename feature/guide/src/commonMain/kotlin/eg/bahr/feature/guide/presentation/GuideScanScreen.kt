@@ -6,6 +6,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eg.bahr.core.boarding.NotValidReason
+import eg.bahr.core.boarding.RefForm
+import eg.bahr.core.boarding.RefProblem
+import eg.bahr.core.boarding.ScanOutcome
+import eg.bahr.core.boarding.ScanPhase
+import eg.bahr.core.boarding.ScanProblem
+import eg.bahr.core.boarding.UndoProblem
 import eg.bahr.core.designsystem.components.TicketRefSheet
 import eg.bahr.core.designsystem.components.TicketScanner
 import eg.bahr.core.designsystem.components.TicketScannerContent
@@ -155,7 +162,7 @@ private fun scannerProps(
 
 /** The result panel of [phase]; null while the camera is looking. */
 @Composable
-private fun scanPanel(phase: ScanPhase): TicketScanner.Panel? {
+private fun scanPanel(phase: ScanPhase<GuideBoardedBookingDto>): TicketScanner.Panel? {
     val result = phase as? ScanPhase.Result
     val canUndo =
         when (val outcome = result?.outcome) {
@@ -244,7 +251,7 @@ private fun problemText(problem: ScanProblem): String =
         is ScanProblem.TooMany ->
             problem.at?.let { stringResource(Res.string.host_scan_too_many, BahrFormat.ltr(cairoTime(it))) }
                 ?: stringResource(Res.string.host_scan_too_many_unknown)
-        ScanProblem.NotAssigned -> stringResource(Res.string.guide_not_assigned_title)
+        ScanProblem.NotAvailable -> stringResource(Res.string.guide_not_assigned_title)
         ScanProblem.Suspended -> stringResource(Res.string.guide_suspended_body)
         is ScanProblem.Other -> problem.error.localizedMessage()
     }

@@ -1,5 +1,6 @@
 package eg.bahr.feature.hostworkspace.data
 
+import eg.bahr.core.boarding.BoardingScan
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.auth.SessionState
@@ -64,6 +65,9 @@ internal class FakeHostWorkspaceRepository(
 ) : HostWorkspaceRepository {
     val sessionFlow = MutableStateFlow(initial)
     override val session: StateFlow<SessionState> get() = sessionFlow
+
+    /** Bumped by a test to stand for another host signing in while a request was out. */
+    override var currentSignIn: Long = 1L
 
     val signIns = mutableListOf<Pair<String, String>>()
     val changes = mutableListOf<Pair<String, String>>()

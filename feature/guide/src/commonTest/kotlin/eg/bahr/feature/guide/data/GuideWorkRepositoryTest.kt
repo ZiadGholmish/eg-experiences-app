@@ -1,10 +1,10 @@
 package eg.bahr.feature.guide.data
 
+import eg.bahr.core.boarding.BoardingScan
 import eg.bahr.core.common.auth.AuthTokens
 import eg.bahr.core.common.auth.DeviceIdSource
 import eg.bahr.core.common.auth.SessionStore
 import eg.bahr.core.common.auth.StoredSession
-import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.ApiErrorCodes
@@ -126,9 +126,9 @@ class GuideWorkRepositoryTest {
 
             val boarding =
                 assertIs<AppResult.Success<GuideBoardingDto>>(
-                    repository.board(DEPARTURE_ID, "key-1", GuideScan.Code("v1.abc")),
+                    repository.board(DEPARTURE_ID, "key-1", BoardingScan.Code("v1.abc")),
                 ).data
-            repository.board(DEPARTURE_ID, "key-2", GuideScan.Typed("BRL-7K4M2X9P"))
+            repository.board(DEPARTURE_ID, "key-2", BoardingScan.Typed("BRL-7K4M2X9P"))
             assertIs<AppResult.Success<*>>(repository.undoBoarding(DEPARTURE_ID, "BRL-7K4M2X9P"))
 
             assertEquals(GuideBoardingDto.BOARDED, boarding.result)
@@ -171,6 +171,34 @@ class GuideWorkRepositoryTest {
         }
 
     @Test
+    fun `a scan refused for a token without GUIDE - one refresh - then the same scan with the same key`() =
+        runTest {
+            var refreshed = false
+            val (repository, _) =
+                setUp { request ->
+                    when {
+                        request.path == "auth/refresh" -> {
+                            refreshed = true
+                            HttpStatusCode.OK to REFRESHED
+                        }
+                        !refreshed -> HttpStatusCode.Forbidden to error(ApiErrorCodes.FORBIDDEN)
+                        else -> HttpStatusCode.OK to BOARDED
+                    }
+                }
+
+            val boarding =
+                assertIs<AppResult.Success<GuideBoardingDto>>(repository.board(DEPARTURE_ID, "key-1", BoardingScan.Code("v1.abc"))).data
+
+            assertEquals(GuideBoardingDto.BOARDED, boarding.result)
+            val board = "guide/departures/$DEPARTURE_ID/board"
+            assertEquals(listOf(board, "auth/refresh", board), requests.map { it.path })
+            // MG-M2 review #5: the retry is the same scan, so it carries the same key (the server answers it once).
+            assertEquals(listOf("key-1", "key-1"), requests.filter { it.path == board }.map { it.headers["Idempotency-Key"] })
+            assertEquals(bodies[0], bodies[2])
+            assertEquals("Bearer at2", requests.last().headers[HttpHeaders.Authorization])
+        }
+
+    @Test
     fun `a named FORBIDDEN is the answer - no refresh`() =
         runTest {
             val (repository, _) = setUp { HttpStatusCode.Forbidden to error(ApiErrorCodes.FORBIDDEN, ApiErrorReasons.GUIDE_NOT_ASSIGNED) }
@@ -188,7 +216,6 @@ class GuideWorkRepositoryTest {
             assertFalse(repository.signedOut.first())
             session.clear()
             assertTrue(repository.signedOut.first())
-            assertTrue(AppError.Network.outcomeUnclear())
         }
 
     private fun error(

@@ -1,5 +1,7 @@
 package eg.bahr.feature.hostworkspace.model
 
+import eg.bahr.core.boarding.BoardedTraveller
+import eg.bahr.core.boarding.BoardingAnswer
 import kotlinx.serialization.Serializable
 
 /*
@@ -246,33 +248,34 @@ internal data class BoardRequest(
 /** openapi `Boarding`: a scan's result. [booking] and [boardedAt] only with BOARDED / ALREADY_BOARDED. */
 @Serializable
 internal data class BoardingDto(
-    val result: String,
-    val booking: BoardedBookingDto? = null,
-    val boardedAt: String? = null,
-    val reason: String? = null,
-) {
+    override val result: String,
+    override val booking: BoardedBookingDto? = null,
+    override val boardedAt: String? = null,
+    override val reason: String? = null,
+) : BoardingAnswer<BoardedBookingDto> {
+    // The contract's values, read by core:boarding's scan engine (MG-M3); named here too for this module's tests.
     companion object {
-        const val BOARDED = "BOARDED"
-        const val ALREADY_BOARDED = "ALREADY_BOARDED"
-        const val WRONG_DEPARTURE = "WRONG_DEPARTURE"
-        const val NOT_VALID = "NOT_VALID"
+        const val BOARDED = BoardingAnswer.BOARDED
+        const val ALREADY_BOARDED = BoardingAnswer.ALREADY_BOARDED
+        const val WRONG_DEPARTURE = BoardingAnswer.WRONG_DEPARTURE
+        const val NOT_VALID = BoardingAnswer.NOT_VALID
 
-        const val REASON_UNREADABLE = "UNREADABLE"
-        const val REASON_REVOKED = "REVOKED"
-        const val REASON_NOT_TODAY = "NOT_TODAY"
+        const val REASON_UNREADABLE = BoardingAnswer.REASON_UNREADABLE
+        const val REASON_REVOKED = BoardingAnswer.REASON_REVOKED
+        const val REASON_NOT_TODAY = BoardingAnswer.REASON_NOT_TODAY
     }
 }
 
 /** openapi `BoardedBooking`: who boarded, as the manifest shows them (never the phone). */
 @Serializable
 internal data class BoardedBookingDto(
-    val ref: String,
-    val name: String,
+    override val ref: String,
+    override val name: String,
     val partySize: Int,
     val paid: Boolean,
     val date: String,
     val trip: BoardedTripDto,
-)
+) : BoardedTraveller
 
 @Serializable
 internal data class BoardedTripDto(

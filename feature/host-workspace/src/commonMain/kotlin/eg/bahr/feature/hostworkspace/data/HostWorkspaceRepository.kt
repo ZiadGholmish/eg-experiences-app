@@ -1,5 +1,6 @@
 package eg.bahr.feature.hostworkspace.data
 
+import eg.bahr.core.boarding.BoardingScan
 import eg.bahr.core.common.auth.AuthTokens
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
@@ -49,6 +50,9 @@ internal data class ManualBooking(
 internal interface HostWorkspaceRepository {
     val session: StateFlow<SessionState>
 
+    /** Which host sign-in an answer belongs to (HostSession.currentSignIn): the scanner drops one from an ended sign-in. */
+    val currentSignIn: Long
+
     suspend fun loadSession(): SessionState
 
     suspend fun signIn(
@@ -91,7 +95,7 @@ internal interface HostWorkspaceRepository {
     ): AppResult<HostDepartureDto>
 
     /**
-     * One scan (M5-B6): [scan] is a scanned code or a typed reference. Never retried here: the caller sends the same
+     * One scan (M5-B6): [scan] is a scanned code or a typed reference (core:boarding's). Never retried here: the caller sends the same
      * [idempotencyKey] again only when the host asks, and a new one for every new scan.
      */
     suspend fun board(
@@ -134,25 +138,13 @@ internal interface HostWorkspaceRepository {
     ): AppResult<HostPayoutPageDto>
 }
 
-/** What the host gave the scanner: a QR code's text as read, or a reference typed by hand. */
-internal sealed interface BoardingScan {
-    data class Code(
-        val payload: String,
-    ) : BoardingScan {
-        // The code is a ticket: never in a log line.
-        override fun toString(): String = "Code(…)"
-    }
-
-    data class Typed(
-        val ref: String,
-    ) : BoardingScan
-}
-
 internal class DefaultHostWorkspaceRepository(
     private val api: HostWorkspaceApiService,
     private val hostSession: HostSession,
 ) : HostWorkspaceRepository {
     override val session: StateFlow<SessionState> get() = hostSession.state
+
+    override val currentSignIn: Long get() = hostSession.currentSignIn
 
     override suspend fun loadSession(): SessionState = hostSession.load()
 

@@ -1,5 +1,6 @@
 package eg.bahr.feature.guide.data
 
+import eg.bahr.core.boarding.BoardingScan
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiErrorCodes
@@ -12,20 +13,6 @@ import eg.bahr.feature.guide.model.GuideBoardingDto
 import eg.bahr.feature.guide.model.GuideDepartureDto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-
-/** One scan sent to the server: a code the camera read, or a reference typed by hand. */
-internal sealed interface GuideScan {
-    data class Code(
-        val payload: String,
-    ) : GuideScan {
-        // A ticket code is a bearer credential for the day: never in a log line.
-        override fun toString(): String = "Code(…)"
-    }
-
-    data class Typed(
-        val ref: String,
-    ) : GuideScan
-}
 
 /**
  * Guide mode's routes (MG-B2 assignments, MG-B3 the date and its scans), on the traveller's own sign-in: a guide is an app
@@ -52,7 +39,7 @@ internal interface GuideWorkRepository {
     suspend fun board(
         departureId: String,
         idempotencyKey: String,
-        scan: GuideScan,
+        scan: BoardingScan,
     ): AppResult<GuideBoardingDto>
 
     suspend fun undoBoarding(
@@ -82,15 +69,15 @@ internal class DefaultGuideWorkRepository(
     override suspend fun board(
         departureId: String,
         idempotencyKey: String,
-        scan: GuideScan,
+        scan: BoardingScan,
     ): AppResult<GuideBoardingDto> =
         withGuideRole {
             api.board(
                 departureId,
                 idempotencyKey,
                 when (scan) {
-                    is GuideScan.Code -> GuideBoardRequest(qrPayload = scan.payload)
-                    is GuideScan.Typed -> GuideBoardRequest(ref = scan.ref)
+                    is BoardingScan.Code -> GuideBoardRequest(qrPayload = scan.payload)
+                    is BoardingScan.Typed -> GuideBoardRequest(ref = scan.ref)
                 },
             )
         }
@@ -136,18 +123,3 @@ internal fun AppError.guideRefusal(): GuideRefusal =
         code == ApiErrorCodes.NOT_FOUND -> GuideRefusal.NotAssigned
         else -> GuideRefusal.Other
     }
-
-/**
- * Whether a scan ended without saying whether it was recorded: no answer (network, timeout), a server error (5xx, a body
- * that is not the contract's). "Try again" sends the same scan with the same key, which the server answers as before.
- */
-internal fun AppError.outcomeUnclear(): Boolean =
-    when (this) {
-        AppError.Network, AppError.Timeout, is AppError.Serialization, is AppError.Unknown -> true
-        is AppError.Api ->
-            (httpStatus ?: 0) >= SERVER_ERROR_FLOOR ||
-                code == ApiErrorCodes.NON_JSON_RESPONSE ||
-                code == ApiErrorCodes.UNKNOWN
-    }
-
-private const val SERVER_ERROR_FLOOR = 500

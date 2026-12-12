@@ -1,5 +1,6 @@
 package eg.bahr.feature.hostworkspace.data
 
+import eg.bahr.core.boarding.BoardingScan
 import eg.bahr.core.common.auth.AuthTokens
 import eg.bahr.core.common.auth.SessionStore
 import eg.bahr.core.common.auth.StoredSession

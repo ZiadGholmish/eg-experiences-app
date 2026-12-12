@@ -1,5 +1,6 @@
 package eg.bahr.feature.guide.data
 
+import eg.bahr.core.boarding.BoardingScan
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.feature.guide.model.BoardedByDto
@@ -25,7 +26,7 @@ internal class FakeGuideWorkRepository(
         String,
     ) -> AppResult<GuideAssignmentDto> = { AppResult.Success(sampleAssignment(id = it, status = "WITHDRAWN")) },
     var departure: suspend (String) -> AppResult<GuideDepartureDto> = { AppResult.Success(sampleDeparture()) },
-    var board: suspend (String, String, GuideScan) -> AppResult<GuideBoardingDto> = { _, _, _ -> AppResult.Success(sampleBoarding()) },
+    var board: suspend (String, String, BoardingScan) -> AppResult<GuideBoardingDto> = { _, _, _ -> AppResult.Success(sampleBoarding()) },
     var undo: suspend (String, String) -> AppResult<Unit> = { _, _ -> AppResult.Success(Unit) },
 ) : GuideWorkRepository {
     val signedOutState = MutableStateFlow(false)
@@ -33,7 +34,7 @@ internal class FakeGuideWorkRepository(
     override var currentSignIn: Long = 1L
 
     val calls = mutableListOf<String>()
-    val boardCalls = mutableListOf<Triple<String, String, GuideScan>>()
+    val boardCalls = mutableListOf<Triple<String, String, BoardingScan>>()
 
     override suspend fun assignments() = assignments.invoke().also { calls += "assignments" }
 
@@ -48,7 +49,7 @@ internal class FakeGuideWorkRepository(
     override suspend fun board(
         departureId: String,
         idempotencyKey: String,
-        scan: GuideScan,
+        scan: BoardingScan,
     ): AppResult<GuideBoardingDto> {
         boardCalls += Triple(departureId, idempotencyKey, scan)
         return board.invoke(departureId, idempotencyKey, scan)

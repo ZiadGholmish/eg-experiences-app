@@ -9,6 +9,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performScrollToKey
+import eg.bahr.core.boarding.NotValidReason
+import eg.bahr.core.boarding.RefForm
+import eg.bahr.core.boarding.RefProblem
+import eg.bahr.core.boarding.ScanOutcome
+import eg.bahr.core.boarding.ScanPhase
+import eg.bahr.core.boarding.ScanProblem
+import eg.bahr.core.boarding.UndoProblem
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.designsystem.platform.CameraAccess
 import eg.bahr.core.designsystem.theme.BahrLocale

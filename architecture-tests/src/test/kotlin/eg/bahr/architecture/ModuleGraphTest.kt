@@ -218,6 +218,9 @@ class ModuleGraphTest {
                 // The traveller's bookings kept for offline use (MO-M1, PLAN names the module): Room 3, no project edges.
                 // Features (mytrips, booking) and :composeApp reach it under the generic feature → core:* rule.
                 ":core:database" to emptySet(),
+                // The scan state machine host mode and guide mode share (MG-M3, user 2026-12-11): no screens, no Compose.
+                // core:localization is approved but not used yet.
+                ":core:boarding" to setOf(":core:common", ":core:network", ":core:localization"),
                 // Test-only module: its main code is consumed by other modules' test source sets. Its
                 // datastore edge carries the shared waiting-list fakes (M4-M7, user-approved test-only edge).
                 CORE_TESTING to setOf(":core:common", ":core:datastore"),

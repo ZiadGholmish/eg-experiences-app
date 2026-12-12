@@ -1,14 +1,20 @@
 package eg.bahr.feature.guide.presentation
 
+import eg.bahr.core.boarding.BoardingScan
+import eg.bahr.core.boarding.NotValidReason
+import eg.bahr.core.boarding.ScanOutcome
+import eg.bahr.core.boarding.ScanPhase
+import eg.bahr.core.boarding.ScanProblem
+import eg.bahr.core.boarding.UndoProblem
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.testing.runViewModelTest
 import eg.bahr.feature.guide.data.FakeGuideWorkRepository
-import eg.bahr.feature.guide.data.GuideScan
 import eg.bahr.feature.guide.data.apiError
 import eg.bahr.feature.guide.data.sampleBoarding
+import eg.bahr.feature.guide.model.GuideBoardedBookingDto
 import eg.bahr.feature.guide.model.GuideBoardingDto
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -38,7 +44,7 @@ class GuideScanViewModelTest {
         return GuideScanViewModel("d1", repository, clock, newKey = { "key-${++keys}" }).also { runCurrent() }
     }
 
-    private fun GuideScanViewModel.outcome() = assertIs<ScanPhase.Result>(uiState.value.phase).outcome
+    private fun GuideScanViewModel.outcome() = assertIs<ScanPhase.Result<GuideBoardedBookingDto>>(uiState.value.phase).outcome
 
     @Test
     fun `a valid ticket boards - green with who`() =
@@ -48,9 +54,9 @@ class GuideScanViewModelTest {
             vm.onCode(CODE)
             runCurrent()
 
-            val boarded = assertIs<ScanOutcome.Boarded>(vm.outcome())
+            val boarded = assertIs<ScanOutcome.Boarded<GuideBoardedBookingDto>>(vm.outcome())
             assertEquals("Mona Saeed", boarded.booking?.name)
-            assertEquals(GuideScan.Code(CODE), repository.boardCalls.single().third)
+            assertEquals(BoardingScan.Code(CODE), repository.boardCalls.single().third)
             assertEquals("key-1", repository.boardCalls.single().second)
         }
 
@@ -73,7 +79,7 @@ class GuideScanViewModelTest {
 
             vm.onCode("one")
             runCurrent()
-            assertIs<ScanOutcome.AlreadyBoarded>(vm.outcome())
+            assertIs<ScanOutcome.AlreadyBoarded<GuideBoardedBookingDto>>(vm.outcome())
             vm.next()
             vm.onCode("two")
             runCurrent()
@@ -106,7 +112,7 @@ class GuideScanViewModelTest {
             runCurrent()
 
             assertEquals(listOf("key-1", "key-1"), repository.boardCalls.map { it.second })
-            assertIs<ScanOutcome.Boarded>(vm.outcome())
+            assertIs<ScanOutcome.Boarded<GuideBoardedBookingDto>>(vm.outcome())
         }
 
     @Test
@@ -124,7 +130,7 @@ class GuideScanViewModelTest {
                 )
             notAssigned.onCode(CODE)
             runCurrent()
-            assertEquals(ScanPhase.Failed(ScanProblem.NotAssigned), notAssigned.uiState.value.phase)
+            assertEquals(ScanPhase.Failed(ScanProblem.NotAvailable), notAssigned.uiState.value.phase)
 
             val suspended =
                 viewModel(
@@ -183,7 +189,7 @@ class GuideScanViewModelTest {
             runCurrent()
             vm.undo()
             runCurrent()
-            assertEquals(UndoProblem.Closed, assertIs<ScanPhase.Result>(vm.uiState.value.phase).undoProblem)
+            assertEquals(UndoProblem.Closed, assertIs<ScanPhase.Result<GuideBoardedBookingDto>>(vm.uiState.value.phase).undoProblem)
         }
 
     @Test
@@ -195,7 +201,32 @@ class GuideScanViewModelTest {
             vm.onRefText(" BRL-7K4M 2X9P ")
             vm.submitRef()
             runCurrent()
-            assertEquals(GuideScan.Typed("BRL-7K4M2X9P"), repository.boardCalls.single().third)
+            assertEquals(BoardingScan.Typed("BRL-7K4M2X9P"), repository.boardCalls.single().third)
+        }
+
+    @Test
+    fun `an answer that comes back under another sign-in is dropped - scan and undo`() =
+        runViewModelTest {
+            val repository = FakeGuideWorkRepository()
+            val vm = viewModel(repository)
+            vm.onCode(CODE)
+            runCurrent()
+            // The account changes while the undo is out (MG-M2 review #4, MG-M3: the engine checks the port's sign-in).
+            repository.undo = { _, _ ->
+                repository.currentSignIn = 2L
+                AppResult.Success(Unit)
+            }
+            vm.undo()
+            runCurrent()
+            assertEquals(ScanPhase.Looking, vm.uiState.value.phase)
+
+            repository.board = { _, _, _ ->
+                repository.currentSignIn = 3L
+                AppResult.Success(sampleBoarding())
+            }
+            vm.onCode("another ticket")
+            runCurrent()
+            assertEquals(ScanPhase.Looking, vm.uiState.value.phase)
         }
 
     @Test

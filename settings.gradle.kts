@@ -45,6 +45,8 @@ include(":core:datastore")
 include(":core:catalog")
 // The traveller's bookings kept for offline use (MO-M1): Room 3, no project edges.
 include(":core:database")
+// Scanning tickets onto a departure (MG-M3): the scan state machine host mode and guide mode share. No screens.
+include(":core:boarding")
 
 // Test-only: helpers for other modules' test source sets (bahr-modularization: core:testing → core:common).
 include(":core:testing")
