@@ -17,6 +17,7 @@ import eg.bahr.core.network.auth.HostSession
 import eg.bahr.core.network.auth.HttpSessionRemote
 import eg.bahr.core.network.install.InstallRegistrar
 import eg.bahr.core.network.install.InstallSecrets
+import eg.bahr.core.network.version.UpgradeRequiredSignal
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import org.koin.dsl.module
@@ -40,6 +41,8 @@ val networkModule =
         // The install secret over core:datastore's secure store (bound there; a graph without one keeps it in memory),
         // shared by the client and the registration so both tell a failed read from none kept (M3-M5 review #1).
         single { InstallSecrets(getOrNull<InstallSecretStore>()) }
+        // A 426 from any client (MU-B1), for the app's update gate.
+        single { UpgradeRequiredSignal() }
         single<HttpClient> {
             val config = get<ApiConfig>()
             val language = get<LanguageTagProvider>()
@@ -49,8 +52,8 @@ val networkModule =
             val installSecrets = get<InstallSecrets>()
             // An engine bound in Koin is a test's MockEngine; the app binds none and Ktor picks the platform's.
             when (val engine = getOrNull<HttpClientEngine>()) {
-                null -> HttpClientFactory.create(config, language, session, deviceIds, installSecrets)
-                else -> HttpClientFactory.create(engine, config, language, session, deviceIds, installSecrets)
+                null -> HttpClientFactory.create(config, language, session, deviceIds, installSecrets, get())
+                else -> HttpClientFactory.create(engine, config, language, session, deviceIds, installSecrets, get())
             }
         }
         // Host mode's sign-in and client (M5-M1): a second session over its own secure item, and a second client whose
@@ -70,8 +73,8 @@ val networkModule =
             val deviceIds = get<DeviceIdSource>()
             HostHttpClient(
                 when (val engine = getOrNull<HttpClientEngine>()) {
-                    null -> HttpClientFactory.create(config, language, session, deviceIds, installSecrets = null)
-                    else -> HttpClientFactory.createWith(engine, config, language, session, deviceIds)
+                    null -> HttpClientFactory.create(config, language, session, deviceIds, installSecrets = null, upgrades = get())
+                    else -> HttpClientFactory.createWith(engine, config, language, session, deviceIds, upgrades = get())
                 },
             )
         }

@@ -21,10 +21,12 @@ import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.network.auth.HostHttpClient
 import eg.bahr.core.network.auth.HostSession
 import eg.bahr.core.network.install.InstallRegistrar
+import eg.bahr.core.network.version.UpgradeRequiredSignal
 import eg.bahr.core.testing.TEST_BASE_URL
 import eg.bahr.core.testing.runKoinGraphTest
 import eg.bahr.deeplink.DeepLinkParser
 import eg.bahr.feature.auth.di.AuthConfig
+import eg.bahr.feature.settings.navigation.AppUpdates
 import io.ktor.client.HttpClient
 import org.koin.core.Koin
 import org.koin.core.error.DefinitionOverrideException
@@ -51,8 +53,7 @@ import kotlin.test.assertSame
 class AppKoinGraphTest {
     private fun modules() =
         appModules(
-            baseUrl = TEST_BASE_URL,
-            isDebug = false,
+            api = ApiConfig(baseUrl = TEST_BASE_URL, isDebug = false, appVersion = "1.4.0"),
             appLinks = AppLinkConfig(host = "bahr.eg", allowsHttp = false),
             auth = AuthConfig(googleServerClientId = "", allowFakeSignIn = false),
             // Never opened: nothing here reads the store.
@@ -79,6 +80,9 @@ class AppKoinGraphTest {
             assertNotSame(koin.get<HttpClient>(), koin.get<HostHttpClient>().client, "host mode has its own client")
             koin.get<HostSessionStore>()
             koin.get<HostHttpClient>().client.close()
+            // MU-M1: one refusal signal for both clients, and one app-level update state.
+            assertSame(koin.get<UpgradeRequiredSignal>(), koin.get<UpgradeRequiredSignal>(), "one 426 signal for every client")
+            assertSame(koin.get<AppUpdates>(), koin.get<AppUpdates>(), "one update state for every Compose root")
         }
 
     /** Proves the check above can fail: one more binding of a type the graph already has. */

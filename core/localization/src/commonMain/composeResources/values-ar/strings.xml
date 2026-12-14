@@ -371,6 +371,7 @@
     <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
     <string name="ticket_qr_description">كود الركوب (QR) للحجز %1$s</string>
     <string name="ticket_qr_saved">إنت مش متصل دلوقتي. ده كود الركوب المحفوظ على موبايلك.</string>
+    <string name="ticket_qr_saved_update">حدّث بحر علشان التذكرة تتحدّث. ده كود الركوب المتسجل على موبايلك.</string>
     <string name="ticket_qr_valid_on">صالح للركوب يوم %1$s</string>
     <string name="ticket_qr_failed">معرفناش نحمّل كود الركوب.</string>
     <string name="ticket_qr_unavailable">الحجز ده مبقاش ليه كود ركوب.</string>
@@ -1234,4 +1235,19 @@
     <string name="guide_boarded_by_a_guide">ركب %1$s · مرشد</string>
     <string name="guide_not_assigned_title">إنت مش على الرحلة دي دلوقتي</string>
     <string name="guide_not_assigned_body">المضيف شالك منها أو إنت انسحبت. ارجع لرحلاتك.</string>
+
+    <!-- MU-M1: forced and offered app updates (no design in the handoff; copy written for this step). -->
+    <string name="error_upgrade_required">حدّث بحر علشان تشوف الجديد هنا.</string>
+    <string name="update_required_title">لازم تحدّث بحر</string>
+    <string name="update_required_body">النسخة دي من بحر مبقتش شغالة. حدّث التطبيق علشان تكمّل تتفرج على الرحلات وتحجز.</string>
+    <string name="update_required_action">حدّث بحر</string>
+    <string name="update_required_tickets">تذاكري</string>
+    <string name="update_required_tickets_hint">تذاكرك المتسجلة على موبايلك بتفتح من غير تحديث.</string>
+    <string name="update_offer_title">فيه نسخة جديدة من بحر</string>
+    <string name="update_offer_body">حدّث علشان توصلك آخر التصليحات والتحسينات.</string>
+    <string name="update_offer_action">حدّث</string>
+    <string name="update_offer_dismiss">مش دلوقتي</string>
+    <string name="update_ready_title">التحديث جاهز</string>
+    <string name="update_ready_body">افتح بحر من جديد علشان التحديث يخلص.</string>
+    <string name="update_ready_action">افتح من جديد</string>
 </resources>

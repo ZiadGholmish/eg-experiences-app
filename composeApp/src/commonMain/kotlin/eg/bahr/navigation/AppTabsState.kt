@@ -24,6 +24,10 @@ import kotlinx.coroutines.flow.update
  *   on its root from outside, and when that landed after a trip page had opened, the bar stayed over it).
  *   Splash is not a root.
  *
+ * - While the app is blocked (MU-M1: below the server's minimum version) the update screen covers every tab, bar
+ *   included, except My trips after the screen's "My tickets" ([openTickets]), so the offline tickets stay reachable.
+ *   Selecting any other tab ends that ([select]); the screen is back over it.
+ *
  * (Home's search entry no longer switches tabs: since M3-M0b search is a page pushed in the tab that
  * opened it, Home or Map.)
  */
@@ -49,7 +53,14 @@ class AppTabsState(
         val stacks: Map<AppTab, StackReport> = emptyMap(),
         /** The tabs whose full-screen photo and video viewer (MV-M3) is open, closing fade included. */
         val viewerOpen: Set<AppTab> = emptySet(),
+        /** This build is below the server's minimum (MU-M1): the update screen covers the app. */
+        val blocked: Boolean = false,
+        /** The update screen's "My tickets" was tapped: My trips shows under it until another tab is selected. */
+        val ticketsOpen: Boolean = false,
     ) {
+        /** The update screen covers [tab] (MU-M1): blocked, unless it is My trips opened for its tickets. */
+        fun gateShown(tab: AppTab): Boolean = blocked && !(tab == AppTab.MyTrips && ticketsOpen)
+
         /**
          * Whether [tab]'s root is on top. A tab that has not reported yet, or reported in an earlier language
          * (its NavHost is rebuilt at its root as soon as it draws again), counts as on its root, so a first visit
@@ -61,8 +72,8 @@ class AppTabsState(
             return if (current) report.atRoot else tab != AppTab.Home || splashDone
         }
 
-        /** The bar over [tab]: on its root only, and never under its open viewer. */
-        fun barVisible(tab: AppTab): Boolean = atRoot(tab) && tab !in viewerOpen
+        /** The bar over [tab]: on its root only, never under its open viewer, nor under the update screen (MU-M1). */
+        fun barVisible(tab: AppTab): Boolean = atRoot(tab) && tab !in viewerOpen && !gateShown(tab)
 
         /** The bar shows on the selected tab's root only (hidden on the trip page, booking, hold, confirmation, the viewer). */
         val barVisible: Boolean get() = barVisible(selected)
@@ -74,7 +85,7 @@ class AppTabsState(
          * Android's Back on the root of a tab other than Home goes to Home rather than leaving the app
          * (user decision 2026-10-11); on Home's root, or off any root, Back does what it always did.
          */
-        val backGoesHome: Boolean get() = selected != AppTab.Home && atRoot(selected)
+        val backGoesHome: Boolean get() = selected != AppTab.Home && atRoot(selected) && !gateShown(selected)
     }
 
     private val _state = MutableStateFlow(Snapshot(selected = initial, splashDone = splashDone))
@@ -94,9 +105,19 @@ class AppTabsState(
         if (tab == selected) _reselected.tryEmit(tab) else select(tab)
     }
 
-    /** Shows [tab] without it counting as a tap: Home's Map pill, a deep link (Home). */
+    /** Shows [tab] without it counting as a tap: Home's Map pill, a deep link (Home). Any tab but My trips ends [openTickets]. */
     fun select(tab: AppTab) {
-        _state.update { it.copy(selected = tab) }
+        _state.update { it.copy(selected = tab, ticketsOpen = it.ticketsOpen && tab == AppTab.MyTrips) }
+    }
+
+    /** The app is blocked or not any more (MU-M1, the app's update state); unblocked, "My tickets" has nothing to open past. */
+    fun onBlocked(blocked: Boolean) {
+        _state.update { it.copy(blocked = blocked, ticketsOpen = it.ticketsOpen && blocked) }
+    }
+
+    /** The update screen's "My tickets" (MU-M1): My trips, its offline tickets, shown under no update screen. */
+    fun openTickets() {
+        _state.update { it.copy(selected = AppTab.MyTrips, ticketsOpen = it.blocked) }
     }
 
     /**

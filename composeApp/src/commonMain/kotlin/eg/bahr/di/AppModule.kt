@@ -35,6 +35,7 @@ import eg.bahr.feature.notifications.navigation.UnreadAlerts
 import eg.bahr.feature.reviews.di.reviewsModule
 import eg.bahr.feature.search.di.searchModule
 import eg.bahr.feature.settings.di.settingsModule
+import eg.bahr.feature.settings.navigation.AppUpdates
 import eg.bahr.feature.tripdetails.di.tripDetailsModule
 import eg.bahr.feature.triplisting.di.tripListingModule
 import kotlinx.coroutines.CoroutineScope
@@ -60,17 +61,17 @@ data class AppLinkConfig(
 
 /**
  * Bindings only the app module can make: the API base URL and the share-link host live in the build
- * config, and the preferences file path is platform-specific.
+ * config, and the preferences file path is platform-specific. [api] carries the build's store version (MU-M1: sent
+ * with every call, compared with the server's minimum and newest).
  */
 fun appModule(
-    baseUrl: String,
-    isDebug: Boolean,
+    api: ApiConfig,
     appLinks: AppLinkConfig,
     auth: AuthConfig,
     preferencesPath: () -> String,
     imageCachePath: () -> String,
 ) = module {
-    single { ApiConfig(baseUrl = baseUrl, isDebug = isDebug) }
+    single { api }
     // Sign-in client ids and whether fake sign-in is allowed (M3-M0), from the build config.
     single { auth }
     single { DeepLinkParser(host = appLinks.host, allowsHttp = appLinks.allowsHttp) }
@@ -123,8 +124,7 @@ fun appModule(
  * whole (M4-M7), so a type two modules both bind is caught before it reaches a device.
  */
 fun appModules(
-    baseUrl: String,
-    isDebug: Boolean,
+    api: ApiConfig,
     appLinks: AppLinkConfig,
     auth: AuthConfig,
     preferencesPath: () -> String,
@@ -132,7 +132,7 @@ fun appModules(
     imageCachePath: () -> String,
 ): List<Module> =
     listOf(
-        appModule(baseUrl, isDebug, appLinks, auth, preferencesPath, imageCachePath),
+        appModule(api, appLinks, auth, preferencesPath, imageCachePath),
         networkModule,
         dataStoreModule,
         // The traveller's bookings kept for offline use (MO-M1), opened on first use.
@@ -160,8 +160,7 @@ fun appModules(
     )
 
 fun initKoin(
-    baseUrl: String,
-    isDebug: Boolean,
+    api: ApiConfig,
     appLinks: AppLinkConfig,
     auth: AuthConfig,
     preferencesPath: () -> String,
@@ -171,7 +170,7 @@ fun initKoin(
 ): KoinApplication =
     startKoin {
         appDeclaration()
-        modules(appModules(baseUrl, isDebug, appLinks, auth, preferencesPath, databasePath, imageCachePath))
+        modules(appModules(api, appLinks, auth, preferencesPath, databasePath, imageCachePath))
     }.also { it.koin.useAppImageLoader() }
 
 /**
@@ -196,9 +195,12 @@ fun Koin.startInstallRegistration(scope: CoroutineScope) {
 /**
  * The app came to the front (both platforms' entry points): the notification permission is read again (M3-M5), a
  * registration that did not land (an offline first launch) is tried again on [scope] (M3-M5 review #2), the bell's
- * unread count is read again (M3-M6, handoff §1: on app foreground), and so is My trips' badge (MV-M15).
+ * unread count is read again (M3-M6, handoff §1: on app foreground), and so is My trips' badge (MV-M15). The server's
+ * app versions are asked for (MU-M1: launch and resume, at most hourly unless the app is blocked); both platforms call
+ * this on launch too, so it is also the launch check.
  */
 fun Koin.onAppForeground(scope: CoroutineScope) {
+    getOrNull<AppUpdates>()?.check()
     getOrNull<PushChannel>()?.refresh()
     getOrNull<InstallRegistrar>()?.onForeground(scope)
     getOrNull<UnreadAlerts>()?.refresh()

@@ -15,13 +15,21 @@ internal fun boardingAt(
     code: TicketCodeDto,
     saved: Boolean,
     serverNow: Instant,
+    // MU-M1: a kept code shown because this build was refused keeps saying so as its window moves on.
+    updateRequired: Boolean = false,
 ): BoardingCode {
     val from = parse(code.validFrom)
     val until = parse(code.validUntil)
     return when {
         until != null && serverNow >= until -> BoardingCode.Unavailable
-        from != null && serverNow < from -> BoardingCode.Shown(code, saved, validOn = from.toLocalDateTime(CAIRO).date)
-        else -> BoardingCode.Shown(code, saved)
+        from != null && serverNow < from ->
+            BoardingCode.Shown(
+                code,
+                saved,
+                validOn = from.toLocalDateTime(CAIRO).date,
+                updateRequired = updateRequired,
+            )
+        else -> BoardingCode.Shown(code, saved, updateRequired = updateRequired)
     }
 }
 

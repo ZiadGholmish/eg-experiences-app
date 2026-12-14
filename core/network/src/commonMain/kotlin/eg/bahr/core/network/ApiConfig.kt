@@ -9,6 +9,12 @@ package eg.bahr.core.network
 data class ApiConfig(
     val baseUrl: String,
     val isDebug: Boolean,
+    /**
+     * The build's store version (MU-B1: Android's `versionName`, iOS's `CFBundleShortVersionString`), sent as
+     * `X-App-Version` with `X-App-Platform` on every call. Null or unreadable: neither header is sent, and the server
+     * never gates such a call.
+     */
+    val appVersion: String? = null,
 )
 
 /**

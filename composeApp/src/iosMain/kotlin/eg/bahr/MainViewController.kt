@@ -8,6 +8,7 @@ import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.push.PushChannel
 import eg.bahr.core.database.di.BAHR_DATABASE_FILE
 import eg.bahr.core.datastore.APP_PREFERENCES_FILE
+import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.connectivity.IosConnectivity
 import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.di.AppAppearanceState
@@ -26,6 +27,7 @@ import eg.bahr.feature.booking.di.HoldReminders
 import eg.bahr.feature.map.di.TripMapNativeViews
 import eg.bahr.feature.mytrips.navigation.UpcomingTrips
 import eg.bahr.feature.notifications.navigation.UnreadAlerts
+import eg.bahr.feature.settings.navigation.AppUpdates
 import eg.bahr.navigation.AppTab
 import eg.bahr.navigation.AppTabsState
 import eg.bahr.push.AppPushChannel
@@ -148,8 +150,8 @@ fun startApp(
     if (IosTabs.started) return
     val push = iosPushChannel(pushAvailable, IosPushState.scope).also { IosPushState.channel = it }
     initKoin(
-        baseUrl = baseUrl,
-        isDebug = isDebug,
+        // The App Store version (MU-M1: `X-App-Version`), read here so Swift's call stays as it is.
+        api = ApiConfig(baseUrl = baseUrl, isDebug = isDebug, appVersion = appVersion()),
         appLinks = AppLinkConfig(host = appLinkHost, allowsHttp = false),
         // iOS's Google client id lives in Info.plist (Google Sign-In reads it), so none is passed here.
         // Fake sign-in is a debug-build feature whatever the xcconfig says (M3-M0 review #8): a Release build
@@ -315,6 +317,9 @@ internal object IosTabs {
         val appearance: AppAppearanceState = KoinPlatform.getKoin().get()
         tabBar.applyAppearance(appearance.appearance.value.tag)
         scope.launch { appearance.appearance.drop(1).collect { tabBar.applyAppearance(it.tag) } }
+        // Below the server's minimum version (MU-M1): the update screen covers the tabs, their bar hidden under it.
+        val updates: AppUpdates = KoinPlatform.getKoin().get()
+        scope.launch { updates.blocked.collect(state::onBlocked) }
         // A link from outside opens in the Home tab's stack: show Home so its NavHost can open it.
         scope.launch { AppDeepLinkInbox.pending.filterNotNull().collect { state.select(AppTab.Home) } }
         // As does a tapped hold reminder (M3-M7).

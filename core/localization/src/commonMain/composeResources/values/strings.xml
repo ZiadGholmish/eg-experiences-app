@@ -341,6 +341,7 @@
     <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
     <string name="ticket_qr_description">Boarding QR code for booking %1$s</string>
     <string name="ticket_qr_saved">You’re offline. This is the boarding code saved on your phone.</string>
+    <string name="ticket_qr_saved_update">Update Bahr to refresh this ticket. This is the boarding code saved on your phone.</string>
     <string name="ticket_qr_valid_on">Valid for boarding on %1$s</string>
     <string name="ticket_qr_failed">We couldn’t load your boarding code.</string>
     <string name="ticket_qr_unavailable">This booking has no boarding code any more.</string>
@@ -1189,4 +1190,19 @@
     <string name="guide_boarded_by_a_guide">Boarded %1$s · a guide</string>
     <string name="guide_not_assigned_title">You’re not on this trip any more</string>
     <string name="guide_not_assigned_body">The host took you off it, or you withdrew. Go back to your assignments.</string>
+
+    <!-- MU-M1: forced and offered app updates (no design in the handoff; copy written for this step). -->
+    <string name="error_upgrade_required">Update Bahr to see what’s new here.</string>
+    <string name="update_required_title">Time to update Bahr</string>
+    <string name="update_required_body">This version of Bahr no longer works. Update the app to keep browsing and booking trips.</string>
+    <string name="update_required_action">Update Bahr</string>
+    <string name="update_required_tickets">My tickets</string>
+    <string name="update_required_tickets_hint">Your saved tickets still open without updating.</string>
+    <string name="update_offer_title">A new version of Bahr is out</string>
+    <string name="update_offer_body">Update for the latest fixes and improvements.</string>
+    <string name="update_offer_action">Update</string>
+    <string name="update_offer_dismiss">Not now</string>
+    <string name="update_ready_title">The update is ready</string>
+    <string name="update_ready_body">Restart Bahr to finish updating.</string>
+    <string name="update_ready_action">Restart</string>
 </resources>

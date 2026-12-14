@@ -102,6 +102,7 @@ import eg.bahr.core.localization.generated.resources.ticket_qr_none_completed
 import eg.bahr.core.localization.generated.resources.ticket_qr_none_expired
 import eg.bahr.core.localization.generated.resources.ticket_qr_none_unpaid
 import eg.bahr.core.localization.generated.resources.ticket_qr_saved
+import eg.bahr.core.localization.generated.resources.ticket_qr_saved_update
 import eg.bahr.core.localization.generated.resources.ticket_qr_unavailable
 import eg.bahr.core.localization.generated.resources.ticket_qr_valid_on
 import eg.bahr.core.localization.generated.resources.ticket_row_date
@@ -441,14 +442,15 @@ private fun BoardingCard(shown: BoardingCode.Shown) {
                 modifier = Modifier.testTag(TICKET_QR_SAVED_TAG),
             ) {
                 Icon(
-                    imageVector = BahrIcons.CloudOff.outlined(),
+                    // Refused for its version (MU-M1), the phone is online: no cloud-off there.
+                    imageVector = if (shown.updateRequired) BahrIcons.Smartphone.outlined() else BahrIcons.CloudOff.outlined(),
                     // The line next to it says it.
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(BahrSize.iconMedium),
                 )
                 Text(
-                    text = stringResource(Res.string.ticket_qr_saved),
+                    text = stringResource(if (shown.updateRequired) Res.string.ticket_qr_saved_update else Res.string.ticket_qr_saved),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

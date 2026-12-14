@@ -7,6 +7,11 @@ import eg.bahr.core.network.auth.AuthSession
 import eg.bahr.core.network.auth.HostSession
 import eg.bahr.core.network.auth.HttpSessionRemote
 import eg.bahr.core.network.auth.bahrAuth
+import eg.bahr.core.network.version.AppVersionHeaders
+import eg.bahr.core.network.version.StoreVersion
+import eg.bahr.core.network.version.UpgradeRequiredSignal
+import eg.bahr.core.network.version.appPlatform
+import eg.bahr.core.network.version.upgradeRequiredObserver
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
@@ -52,7 +57,8 @@ internal object HttpClientFactory {
         session: AuthSession,
         deviceIds: DeviceIdSource,
         installSecrets: InstallSecretStore?,
-    ): HttpClient = HttpClient { configure(config, languageTagProvider, session, deviceIds, installSecrets) }
+        upgrades: UpgradeRequiredSignal?,
+    ): HttpClient = HttpClient { configure(config, languageTagProvider, session, deviceIds, installSecrets, upgrades) }
 
     fun create(
         engine: HttpClientEngine,
@@ -61,8 +67,9 @@ internal object HttpClientFactory {
         session: AuthSession?,
         deviceIds: DeviceIdSource?,
         installSecrets: InstallSecretStore? = null,
+        upgrades: UpgradeRequiredSignal? = null,
     ): HttpClient =
-        HttpClient(engine) { configure(config, languageTagProvider, session, deviceIds, installSecrets) }
+        HttpClient(engine) { configure(config, languageTagProvider, session, deviceIds, installSecrets, upgrades) }
             // Tests build the client directly; it is the session's way to the server then.
             .also { client -> session?.remote = HttpSessionRemote { client } }
 
@@ -73,7 +80,8 @@ internal object HttpClientFactory {
         languageTagProvider: LanguageTagProvider,
         session: AuthSession,
         deviceIds: DeviceIdSource,
-    ): HttpClient = HttpClient(engine) { configure(config, languageTagProvider, session, deviceIds, installSecrets = null) }
+        upgrades: UpgradeRequiredSignal? = null,
+    ): HttpClient = HttpClient(engine) { configure(config, languageTagProvider, session, deviceIds, installSecrets = null, upgrades) }
 
     private fun HttpClientConfig<*>.configure(
         config: ApiConfig,
@@ -81,9 +89,15 @@ internal object HttpClientFactory {
         session: AuthSession?,
         deviceIds: DeviceIdSource?,
         installSecrets: InstallSecretStore?,
+        upgrades: UpgradeRequiredSignal?,
     ) {
         expectSuccess = false
         platformHttp()
+
+        // A 426 on any call reaches the app's update gate (MU-B1), whichever client and screen made it.
+        if (upgrades != null) install(upgradeRequiredObserver(upgrades, json))
+        // Read once: the build's version does not change while the process runs.
+        val version = StoreVersion.parse(config.appVersion)
 
         // Signed-in requests (M3-M0). Without a session (most ApiService tests) requests go anonymous.
         if (session != null) install(bahrAuth(session, deviceIds ?: DeviceIdSource { error("no device id source") }, installSecrets))
@@ -116,6 +130,11 @@ internal object HttpClientFactory {
                 NetworkConstants.HEADER_ACCEPT_LANGUAGE,
                 languageTagProvider.currentLanguageTag(),
             )
+            // Both or neither (MU-B1): the server gates a call only on the pair, and a version it cannot read is not sent.
+            if (version != null) {
+                header(AppVersionHeaders.PLATFORM, appPlatform)
+                header(AppVersionHeaders.VERSION, version.toString())
+            }
         }
     }
 }
@@ -133,9 +152,10 @@ fun apiHttpClient(
     session: AuthSession? = null,
     deviceIds: DeviceIdSource? = null,
     installSecrets: InstallSecretStore? = null,
+    upgrades: UpgradeRequiredSignal? = null,
     // Last, so the tests' trailing `{ "ar" }` still means the language.
     languageTagProvider: LanguageTagProvider,
-): HttpClient = HttpClientFactory.create(engine, config, languageTagProvider, session, deviceIds, installSecrets)
+): HttpClient = HttpClientFactory.create(engine, config, languageTagProvider, session, deviceIds, installSecrets, upgrades)
 
 /**
  * Host mode's client (M5-M1) on a given engine, signed in through [session]: for feature:host-workspace's tests, as
@@ -145,5 +165,6 @@ fun hostApiHttpClient(
     engine: HttpClientEngine,
     config: ApiConfig,
     session: HostSession,
+    upgrades: UpgradeRequiredSignal? = null,
     languageTagProvider: LanguageTagProvider,
-): HttpClient = HttpClientFactory.create(engine, config, languageTagProvider, session.session, deviceIds = null)
+): HttpClient = HttpClientFactory.create(engine, config, languageTagProvider, session.session, deviceIds = null, upgrades = upgrades)

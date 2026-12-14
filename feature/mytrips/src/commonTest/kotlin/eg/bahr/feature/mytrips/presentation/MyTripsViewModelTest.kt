@@ -3,6 +3,7 @@ package eg.bahr.feature.mytrips.presentation
 import androidx.paging.testing.asSnapshot
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
+import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.PageDto
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.runViewModelTest
@@ -432,6 +433,26 @@ class MyTripsViewModelTest {
             vm.retryUpcoming()
             advanceUntilIdle()
             assertEquals(null, vm.uiState.value.keptSince)
+        }
+
+    /** MU-M1: the app below the server's minimum (426 on the revalidation): the kept rows stay, as with no signal. */
+    @Test
+    fun `a 426 refusing this build keeps the kept rows on screen`() =
+        runViewModelTest {
+            val refused = AppError.Api(code = ApiErrorCodes.UPGRADE_REQUIRED, message = null, httpStatus = 426)
+            val kept = KeptBookings(MyTripsFixtures.upcoming(), KEPT_AT, totalItems = 2)
+            val repository =
+                FakeMyTripsRepository(
+                    session = signedIn,
+                    kept = mutableMapOf(BookingList.Upcoming to kept),
+                    bookings = { _, _ -> AppResult.Failure(refused) },
+                    waitlist = { AppResult.Failure(refused) },
+                )
+            val vm = MyTripsViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(2, (vm.uiState.value.upcoming as SectionLoad.Loaded).items.size)
+            assertEquals(KEPT_AT, vm.uiState.value.upcomingKeptSince)
         }
 
     /** MO-M1: nothing kept and no signal is the section's error, as before. */

@@ -6,6 +6,7 @@ import eg.bahr.core.common.network.Connectivity
 import eg.bahr.core.common.result.AppError
 import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.localization.unreachable
+import eg.bahr.core.localization.upgradeRequired
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.feature.booking.data.BookingRepository
@@ -67,12 +68,14 @@ internal sealed interface BoardingCode {
     /**
      * The code to draw; [saved] when it is the one kept on the phone because the server was not reached. [validOn] is its
      * day while that is still ahead by the server's clock (MO-M2: fetched ahead): the ticket says the day it boards, never
-     * that it boards now. Null inside the window.
+     * that it boards now. Null inside the window. [updateRequired] (MU-M1): the server was reached but refuses this build
+     * (426), so the kept code says "update Bahr", not "you're offline".
      */
     data class Shown(
         val code: TicketCodeDto,
         val saved: Boolean = false,
         val validOn: LocalDate? = null,
+        val updateRequired: Boolean = false,
     ) : BoardingCode
 
     /** A confirmed booking the server has no code for (409 `TICKET_NOT_AVAILABLE`: its date has passed, say). */
@@ -164,7 +167,7 @@ internal class BookingConfirmedViewModel(
                 while (true) {
                     delay((change - before).coerceAtMost(WINDOW_RECHECK))
                     val after = repository.ticketClock(ref)
-                    val now = boardingAt(shown.code, shown.saved, after)
+                    val now = boardingAt(shown.code, shown.saved, after, shown.updateRequired)
                     if (now != shown) {
                         _uiState.update { if (it.boarding == shown) it.copy(boarding = now) else it }
                         return@collectLatest
@@ -184,7 +187,7 @@ internal class BookingConfirmedViewModel(
      */
     private suspend fun rejudgeShownCode() {
         val shown = _uiState.value.boarding as? BoardingCode.Shown ?: return
-        val now = shownAt(shown.code, shown.saved)
+        val now = shownAt(shown.code, shown.saved, shown.updateRequired)
         if (now != shown) _uiState.update { if (it.boarding == shown) it.copy(boarding = now) else it }
     }
 
@@ -192,7 +195,14 @@ internal class BookingConfirmedViewModel(
     private suspend fun shownAt(
         code: TicketCodeDto,
         saved: Boolean = false,
-    ): BoardingCode = boardingAt(code, saved, repository.ticketClock(ref))
+        updateRequired: Boolean = false,
+    ): BoardingCode = boardingAt(code, saved, repository.ticketClock(ref), updateRequired)
+
+    /** The code kept on the phone, shown because the read failed with [error]: offline, or (MU-M1) this build refused. */
+    private suspend fun savedShownAt(
+        code: TicketCodeDto,
+        error: AppError,
+    ): BoardingCode.Shown? = shownAt(code, saved = true, updateRequired = error.upgradeRequired) as? BoardingCode.Shown
 
     private var refreshJob: Job? = null
     private var quoteJob: Job? = null
@@ -270,7 +280,7 @@ internal class BookingConfirmedViewModel(
         }
         // No signal at the bus: the code kept from an earlier visit still shows, with the reference.
         val saved = if (error.unreachable) repository.savedTicket(ref) else null
-        val boarding = saved?.let { shownAt(it, saved = true) } as? BoardingCode.Shown ?: BoardingCode.None
+        val boarding = saved?.let { savedShownAt(it, error) } ?: BoardingCode.None
         _uiState.update {
             it.copy(
                 isLoading = false,
@@ -570,7 +580,7 @@ internal class BookingConfirmedViewModel(
         error: AppError,
         shown: BoardingCode.Shown?,
     ): BoardingCode {
-        val saved = if (error.unreachable) repository.savedTicket(ref)?.let { shownAt(it, saved = true) as? BoardingCode.Shown } else null
+        val saved = if (error.unreachable) repository.savedTicket(ref)?.let { savedShownAt(it, error) } else null
         return saved ?: shown ?: BoardingCode.Failed(error)
     }
 }

@@ -447,6 +447,30 @@ class BookingConfirmedScreenshotTest {
     @Test
     fun offlineDarkEnglish() = shootOffline(AppLanguage.ENGLISH, BahrThemeName.Dark)
 
+    /**
+     * MU-M1: the app below the server's minimum, online. Every read answers 426; the ticket kept on the phone shows, and its
+     * saved code says to update Bahr, never "you're offline".
+     */
+    @Test
+    fun updateRequiredArabic() = shootUpdateRequired(AppLanguage.ARABIC)
+
+    @Test
+    fun updateRequiredEnglish() = shootUpdateRequired(AppLanguage.ENGLISH)
+
+    private fun shootUpdateRequired(language: AppLanguage) {
+        val refused = AppError.Api(code = ApiErrorCodes.UPGRADE_REQUIRED, message = null, httpStatus = 426)
+        val repository =
+            FakeBookingRepository(
+                bookingByRef = { AppResult.Failure(refused) },
+                ticket = { AppResult.Failure(refused) },
+                savedTicket = { BookingFixtures.ticketCode() },
+                keptBooking = { KeptBooking(BookingFixtures.heldBooking(status = "CONFIRMED", method = "card"), UPDATE_KEPT_AT) },
+            )
+        setScreen(language, BahrThemeName.LakeBurullus, BookingConfirmedViewModel(REF, repository), TicketEntry.Details)
+        compose.onNodeWithTag(TICKET_QR_SAVED_TAG).assertExists()
+        compose.captureScreenshot("ticket_qr_update_required_${language.tag}")
+    }
+
     /** The booking read, its code not, and none kept: a line and "Try again" where the code goes. */
     @Test
     fun codeFailedArabic() = shootCode(AppLanguage.ARABIC, "ticket_qr_failed") { AppResult.Failure(AppError.Network) }
@@ -1026,6 +1050,9 @@ class BookingConfirmedScreenshotTest {
 
     private companion object {
         const val REF = "BRL-7K4M2X9P"
+
+        // When the ticket under the update gate was last confirmed by the server (MU-M1).
+        val UPDATE_KEPT_AT: Instant = Instant.parse("2026-11-19T08:42:00Z")
         const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
         const val GROUP_LINK = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv"
         const val NOTE_EN = "Two kids, one is 4.\nVegetarian food if possible."

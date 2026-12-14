@@ -45,6 +45,12 @@ object ApiErrorCodes {
      * new hold until `retryAfter` seconds have passed. Waiting lists and browsing stay open.
      */
     const val HOLD_BLOCKED = "HOLD_BLOCKED"
+
+    /**
+     * 426 (since MU-B1), any call but `getAppConfig`: this build is below its platform's minimum version. The update
+     * gate takes over the app (`UpgradeRequiredSignal`); a screen with a stored answer (an offline ticket) keeps it.
+     */
+    const val UPGRADE_REQUIRED = "UPGRADE_REQUIRED"
     const val INTERNAL_ERROR = "INTERNAL_ERROR"
 
     // ---- Client-side only: never sent by the backend ----

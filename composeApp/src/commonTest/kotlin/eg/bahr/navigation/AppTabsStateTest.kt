@@ -264,4 +264,50 @@ class AppTabsStateTest {
 
             assertEquals(listOf(true, false, true), seen)
         }
+
+    @Test
+    fun `blocked - the update screen covers every tab and hides the bar`() {
+        val tabs = AppTabsState(splashDone = true)
+        tabs.onBlocked(true)
+
+        AppTab.entries.forEach { tab ->
+            assertTrue(tabs.state.value.gateShown(tab), "$tab is covered")
+            assertFalse(tabs.state.value.barVisible(tab), "no bar over $tab")
+        }
+        // Back on the screen does not switch tabs under it.
+        tabs.select(AppTab.Profile)
+        assertFalse(tabs.state.value.backGoesHome)
+    }
+
+    @Test
+    fun `My tickets opens My trips under no update screen - until another tab is selected`() {
+        val tabs = AppTabsState(splashDone = true)
+        tabs.onBlocked(true)
+
+        tabs.openTickets()
+        assertEquals(AppTab.MyTrips, tabs.selected)
+        assertFalse(tabs.state.value.gateShown(AppTab.MyTrips))
+        assertTrue(tabs.state.value.barVisible(AppTab.MyTrips), "My trips' root keeps its bar")
+        // Host and guide mode open in Profile's stack: still covered.
+        assertTrue(tabs.state.value.gateShown(AppTab.Profile))
+
+        tabs.onTabTapped(AppTab.Profile)
+        assertTrue(tabs.state.value.gateShown(AppTab.Profile))
+        tabs.select(AppTab.MyTrips)
+        assertTrue(tabs.state.value.gateShown(AppTab.MyTrips), "back on My trips by the bar: covered again")
+    }
+
+    @Test
+    fun `unblocked - nothing is covered and My tickets is forgotten`() {
+        val tabs = AppTabsState(splashDone = true)
+        tabs.onBlocked(true)
+        tabs.openTickets()
+
+        tabs.onBlocked(false)
+        assertFalse(tabs.state.value.ticketsOpen)
+        AppTab.entries.forEach { assertFalse(tabs.state.value.gateShown(it)) }
+        // Not blocked, "My tickets" is only a tab switch.
+        tabs.openTickets()
+        assertFalse(tabs.state.value.ticketsOpen)
+    }
 }

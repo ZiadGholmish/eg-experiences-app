@@ -12,6 +12,7 @@ import eg.bahr.core.common.theme.AppAppearance
 import eg.bahr.core.database.di.BAHR_DATABASE_FILE
 import eg.bahr.core.datastore.APP_PREFERENCES_FILE
 import eg.bahr.core.datastore.AppSettingsStore
+import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.connectivity.AndroidConnectivity
 import eg.bahr.deeplink.AppDeepLinkInbox
 import eg.bahr.deeplink.isPaymentReturn
@@ -50,11 +51,13 @@ import org.koin.dsl.module
  * Starts Koin with the per-flavor values ([appLinkHost]/[appLinkAllowsHttp]: the same values as the manifest's App
  * Links intent filter; [googleServerClientId] and [allowFakeSignIn]: Sign in with Google, fake sign-in on the local
  * flavor only, M3-M0), then follows the stored appearance. [paymentReturnUrl] is where the hosted checkout returns
- * (M3-M1; the manifest's `<application id>://checkout` filter); empty sends none.
+ * (M3-M1; the manifest's `<application id>://checkout` filter); empty sends none. [appVersion] is the build's
+ * `versionName` (MU-M1: `X-App-Version`; a flavor's `-local`/`-dev` suffix is ignored, as the server ignores it).
  */
 fun Application.startApp(
     baseUrl: String,
     isDebug: Boolean,
+    appVersion: String,
     appLinkHost: String,
     appLinkAllowsHttp: Boolean,
     googleServerClientId: String,
@@ -73,8 +76,7 @@ fun Application.startApp(
     val push = AndroidPush.start(this, appScope, pushChannelId, pushChannelName)
     val holdReminders = AndroidHoldReminders(this, holdReminderReceiver).also { holdRemindersInUse = it }
     initKoin(
-        baseUrl = baseUrl,
-        isDebug = isDebug,
+        api = ApiConfig(baseUrl = baseUrl, isDebug = isDebug, appVersion = appVersion),
         appLinks = AppLinkConfig(host = appLinkHost, allowsHttp = appLinkAllowsHttp),
         auth = AuthConfig(googleServerClientId = googleServerClientId, allowFakeSignIn = allowFakeSignIn),
         // filesDir is app-private and survives updates; DataStore appends

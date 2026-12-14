@@ -8,9 +8,16 @@ import eg.bahr.core.common.auth.StoredSession
 import eg.bahr.core.common.error.AppErrorController
 import eg.bahr.core.common.locale.AppLanguage
 import eg.bahr.core.datastore.AppSettingsStore
+import eg.bahr.core.datastore.PreferencesUpdateOfferStore
+import eg.bahr.core.datastore.UpdateOfferStore
+import eg.bahr.core.network.ApiConfig
 import eg.bahr.core.network.auth.AuthSession
+import eg.bahr.core.network.version.UpgradeRequiredSignal
+import eg.bahr.core.testing.TEST_BASE_URL
 import eg.bahr.core.testing.runKoinGraphTest
 import eg.bahr.feature.settings.data.SettingsRepository
+import eg.bahr.feature.settings.navigation.AppUpdates
+import eg.bahr.feature.settings.presentation.AppUpdateViewModel
 import eg.bahr.feature.settings.presentation.EditPersonalInfoViewModel
 import eg.bahr.feature.settings.presentation.ProfileViewModel
 import eg.bahr.feature.settings.presentation.PublicProfileSettingsViewModel
@@ -25,6 +32,7 @@ import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 /**
  * The Koin graph Profile (Settings before M3-M0b) runs on: `settingsModule` over the real [AppSettingsStore], with only what
@@ -44,6 +52,10 @@ class SettingsKoinGraphTest {
                     single { AuthSession(NoSessionStore) }
                     // Profile's `getMe` / `updateMe` (M3-M0b); never called here.
                     single { HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }) }
+                    // The app update (MU-M1): the build's version, the 426 signal (core:network) and the answered offer.
+                    single { ApiConfig(TEST_BASE_URL, isDebug = false, appVersion = "1.4.0") }
+                    single { UpgradeRequiredSignal() }
+                    single<UpdateOfferStore> { PreferencesUpdateOfferStore(get()) }
                 },
             ),
         ) { koin ->
@@ -52,6 +64,9 @@ class SettingsKoinGraphTest {
             // MP-M2: a traveller's profile (by its public id) and Account → Public profile.
             koin.get<TravellerProfileViewModel> { parametersOf("3f9c2a7e5b1d4c8e9a0f6b2d7c4e1a95") }
             koin.get<PublicProfileSettingsViewModel>()
+            // MU-M1: one update state for the app, and the view model the screen and banner draw from.
+            assertSame(koin.get<AppUpdates>(), koin.get<AppUpdates>())
+            koin.get<AppUpdateViewModel>()
             val repository = koin.get<SettingsRepository>()
             repository.setLanguage(AppLanguage.ENGLISH)
             assertEquals(AppLanguage.ENGLISH, koin.get<AppSettingsStore>().language.first())

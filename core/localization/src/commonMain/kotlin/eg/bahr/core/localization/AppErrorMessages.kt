@@ -13,6 +13,7 @@ import eg.bahr.core.localization.generated.resources.error_no_seats_available
 import eg.bahr.core.localization.generated.resources.error_payment_declined
 import eg.bahr.core.localization.generated.resources.error_rate_limited
 import eg.bahr.core.localization.generated.resources.error_timeout
+import eg.bahr.core.localization.generated.resources.error_upgrade_required
 import eg.bahr.core.localization.generated.resources.error_validation
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -50,6 +51,9 @@ fun AppError.messageRes(): StringResource =
                 HOLD_BLOCKED -> Res.string.error_hold_blocked
                 // A signed-in request the session could not keep alive (M3-M0): the tokens are dropped.
                 UNAUTHORIZED -> Res.string.error_account_unauthorized
+                // This build is below its platform's minimum (MU-B1): the update screen covers the app; a line that still
+                // shows (a pull over kept rows in My trips) says why nothing new came.
+                UPGRADE_REQUIRED -> Res.string.error_upgrade_required
                 else -> Res.string.error_generic
             }
         is AppError.Serialization -> Res.string.error_generic
@@ -66,6 +70,7 @@ private const val RATE_LIMITED = "RATE_LIMITED"
 private const val UNAUTHORIZED = "UNAUTHORIZED"
 private const val PAYMENT_DECLINED = "PAYMENT_DECLINED"
 private const val HOLD_BLOCKED = "HOLD_BLOCKED"
+private const val UPGRADE_REQUIRED = "UPGRADE_REQUIRED"
 
 /** [messageRes], resolved in the composition's language. */
 @Composable
@@ -86,9 +91,20 @@ val AppError.isOffline: Boolean
  * The server could not be reached in time: no route ([isOffline]) or a timeout (a line too weak to answer). What data
  * kept on the phone stands in for (MO-M1: My trips' rows, a booking's details, its saved boarding code). Unlike
  * [isOffline] it includes a timeout: the screen keeps what it has rather than saying "check your Wi-Fi".
+ *
+ * Also the server refusing this build (426 `UPGRADE_REQUIRED`, MU-B1): it answers nothing new until the app is updated,
+ * and the contract says a refused revalidation keeps the stored answer, so the offline ticket stays reachable while the
+ * update screen covers the rest of the app.
  */
 val AppError.unreachable: Boolean
-    get() = this == AppError.Network || this == AppError.Timeout
+    get() = this == AppError.Network || this == AppError.Timeout || upgradeRequired
+
+/**
+ * The server refused this build (426 `UPGRADE_REQUIRED`, MU-B1): a kept answer shown for it says "update Bahr", never
+ * "you're offline", which would send the traveller to check a connection that works.
+ */
+val AppError.upgradeRequired: Boolean
+    get() = this is AppError.Api && code == UPGRADE_REQUIRED
 
 /** Retrying a contract mismatch just fails again; retrying a dead network does not. */
 val AppError.isRetryable: Boolean

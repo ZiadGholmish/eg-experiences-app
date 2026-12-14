@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -25,6 +26,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import eg.bahr.core.designsystem.components.BahrNavigationBar
 import eg.bahr.core.designsystem.theme.BahrMotion
+import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.bahrTween
 import eg.bahr.feature.auth.navigation.CompleteProfileSheetSlot
 import org.jetbrains.compose.resources.stringResource
@@ -51,6 +53,8 @@ fun AppTabs(
     // What floats over every tab: "Complete your profile" (M3-M0b), after a sign-in without a name or
     // phone. A test leaves it out (it needs the Koin graph).
     overlay: @Composable () -> Unit = { CompleteProfileSheetSlot() },
+    // What floats at the bottom of a tab's root, above the bar: the offered app update (MU-M1). Placed by [modifier].
+    banner: @Composable (modifier: Modifier) -> Unit = {},
     // The tab's content; a test passes stand-in NavHosts to check what the host keeps.
     content: @Composable (tab: AppTab) -> Unit = { tab -> AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion) },
 ) {
@@ -113,6 +117,8 @@ fun AppTabs(
         val padding = if (state.barVisible) scaffoldPadding else NoPadding
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             holder.SaveableStateProvider(state.selected) { content(state.selected) }
+            // On a root only: a pushed screen's own bottom bar (a trip's "Continue") stays clear.
+            if (state.barVisible) banner(Modifier.align(Alignment.BottomCenter).padding(BahrSpacing.lg))
         }
     }
     overlay()

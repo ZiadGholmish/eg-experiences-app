@@ -9,8 +9,10 @@ import eg.bahr.core.localization.generated.resources.error_hold_expired
 import eg.bahr.core.localization.generated.resources.error_no_seats_available
 import eg.bahr.core.localization.generated.resources.error_payment_declined
 import eg.bahr.core.localization.generated.resources.error_rate_limited
+import eg.bahr.core.localization.generated.resources.error_upgrade_required
 import eg.bahr.core.localization.generated.resources.error_validation
 import eg.bahr.core.localization.messageRes
+import eg.bahr.core.localization.unreachable
 import eg.bahr.core.network.ApiErrorCodes
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,5 +36,13 @@ class ErrorCodeMessagesTest {
         assertEquals(Res.string.error_account_unauthorized, api(ApiErrorCodes.UNAUTHORIZED).messageRes())
         assertEquals(Res.string.error_payment_declined, api(ApiErrorCodes.PAYMENT_DECLINED).messageRes())
         assertEquals(Res.string.error_hold_blocked, api(ApiErrorCodes.HOLD_BLOCKED).messageRes())
+        assertEquals(Res.string.error_upgrade_required, api(ApiErrorCodes.UPGRADE_REQUIRED).messageRes())
+    }
+
+    @Test
+    fun `a refused build keeps the stored booking and ticket - as no signal does`() {
+        // MU-B1: a 426 on a revalidation is no new answer; the kept ticket stays reachable while the app is blocked.
+        assertEquals(true, api(ApiErrorCodes.UPGRADE_REQUIRED).unreachable)
+        assertEquals(false, api(ApiErrorCodes.NOT_FOUND).unreachable)
     }
 }

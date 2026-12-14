@@ -63,6 +63,10 @@ androidxCredentials = "1.5.0"
 # Custom Tabs for the hosted checkout (M3-M1). Android only: no Google multiplatform artifact opens a browser tab, and
 # iOS uses the system's ASWebAuthenticationSession.
 androidxBrowser = "1.8.0"
+# Google Play In-App Updates (MU-M1): the forced update (immediate) and the offered one (flexible). Android only: Google
+# publishes no multiplatform artifact (the Play Store is Android's); iOS opens the App Store page. 2.1.0 is the newest
+# on Google Maven (checked 2026-12-14).
+playAppUpdate = "2.1.0"
 googleId = "1.1.1"
 
 # Firebase config (M3-M19a): Google's Gradle plugin that turns androidApp/src/<flavor>/google-services.json into
@@ -215,6 +219,7 @@ androidx-paging-testing = { module = "androidx.paging:paging-testing", version.r
 
 # Sign-in (Android)
 androidx-browser = { module = "androidx.browser:browser", version.ref = "androidxBrowser" }
+play-app-update-ktx = { module = "com.google.android.play:app-update-ktx", version.ref = "playAppUpdate" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
 androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "androidxCredentials" }
 androidx-credentials-playServicesAuth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidxCredentials" }

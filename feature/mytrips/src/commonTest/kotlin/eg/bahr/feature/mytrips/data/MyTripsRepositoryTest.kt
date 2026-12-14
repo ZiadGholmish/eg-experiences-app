@@ -222,6 +222,28 @@ class MyTripsRepositoryTest {
         }
 
     @Test
+    fun `a 426 refusing this build keeps Past's kept rows - as no signal does`() =
+        runTest {
+            repository { page(PAST_PAGE) }.bookings(BookingList.Past, page = 0)
+            val source =
+                MyBookingsPagingSource(
+                    repository {
+                        respond(
+                            UPGRADE_REQUIRED,
+                            HttpStatusCode.UpgradeRequired,
+                            headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                        )
+                    },
+                    BookingList.Past,
+                )
+
+            val loaded = source.load(PagingSource.LoadParams.Refresh(null, loadSize = 20, placeholdersEnabled = false))
+
+            // MU-B1: a refused revalidation is no new answer; the stored one stays (offline tickets while blocked).
+            assertEquals(1, assertIs<PagingSource.LoadResult.Page<Int, *>>(loaded).data.size)
+        }
+
+    @Test
     fun `a server error on Past is an error - kept rows stand in for no signal only`() =
         runTest {
             repository { page(PAST_PAGE) }.bookings(BookingList.Past, page = 0)
@@ -235,6 +257,11 @@ class MyTripsRepositoryTest {
     private companion object {
         const val TAG = "W/\"Xq3b6l0pV8m2c9Q1rT7kZw\""
         const val DATE = "Thu, 19 Nov 2026 10:42:07 GMT"
+
+        // openapi components.responses.UpgradeRequired's example.
+        const val UPGRADE_REQUIRED =
+            """{"success":false,"data":null,"error":{"code":"UPGRADE_REQUIRED","message":"Update the app to continue.",""" +
+                """"storeUrl":"https://play.google.com/store/apps/details?id=eg.bahr.app"}}"""
         const val LATER = "Thu, 19 Nov 2026 11:00:00 GMT"
 
         /** openapi `listMyBookings` with one `Booking` as getBooking would carry it (meeting point, host). */

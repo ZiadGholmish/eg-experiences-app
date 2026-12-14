@@ -3,7 +3,11 @@ package eg.bahr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,8 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.bahr.core.common.error.AppErrorController
 import eg.bahr.core.common.locale.AppLanguage
@@ -22,6 +28,7 @@ import eg.bahr.core.designsystem.components.bahrNavigationSpokenLabel
 import eg.bahr.core.designsystem.error.BahrErrorHost
 import eg.bahr.core.designsystem.error.BahrErrorMessage
 import eg.bahr.core.designsystem.theme.BahrLocale
+import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
@@ -31,6 +38,9 @@ import eg.bahr.di.AppAppearanceState
 import eg.bahr.di.AppLanguageState
 import eg.bahr.feature.auth.navigation.CompleteProfileSheetSlot
 import eg.bahr.feature.mytrips.navigation.UpcomingTrips
+import eg.bahr.feature.settings.navigation.AppUpdates
+import eg.bahr.feature.settings.navigation.UpdateOfferSlot
+import eg.bahr.feature.settings.navigation.UpdateRequiredSlot
 import eg.bahr.navigation.AppNavHost
 import eg.bahr.navigation.AppTab
 import eg.bahr.navigation.AppTabs
@@ -50,7 +60,10 @@ import org.koin.compose.koinInject
  * `Accept-Language`), but the reader stays on the tab they switched from: Profile.
  */
 @Composable
-fun App(appVersion: String) {
+fun App(
+    appVersion: String,
+    modifier: Modifier = Modifier,
+) {
     val tabs = rememberSaveable(saver = TabsSaver) { AppTabsState() }
 
     // A link from outside opens in the Home tab's stack (its NavHost opens it).
@@ -74,7 +87,25 @@ fun App(appVersion: String) {
     // My trips' badge (MV-M15): one count per app, kept up by feature:mytrips.
     val upcomingTrips by koinInject<UpcomingTrips>().count.collectAsStateWithLifecycle()
 
-    App { AppTabs(tabs = tabs, appVersion = appVersion, upcomingTrips = upcomingTrips) }
+    // Below the server's minimum version (MU-M1): the tab state decides what the update screen covers.
+    val updates: AppUpdates = koinInject()
+    LaunchedEffect(updates, tabs) { updates.blocked.collect(tabs::onBlocked) }
+    val tabState by tabs.state.collectAsStateWithLifecycle()
+
+    App(modifier) {
+        val gated = tabState.gateShown(tabState.selected)
+        AppTabs(
+            // Under the update screen nothing is reachable by touch (its Surface takes it), nor by a screen reader.
+            modifier = if (gated) Modifier.clearAndSetSemantics {} else Modifier,
+            tabs = tabs,
+            appVersion = appVersion,
+            upcomingTrips = upcomingTrips,
+            // The offered update (MU-M1), on a tab's root above the bar.
+            banner = { placement -> UpdateOfferSlot(placement) },
+        )
+        // The forced update over everything, the bar included; "My tickets" shows My trips under none.
+        if (gated) UpdateRequiredSlot(onMyTickets = tabs::openTickets)
+    }
 }
 
 /**
@@ -104,8 +135,9 @@ fun App(
     tabs: AppTabsState,
     appVersion: String,
     onBarContent: (IosBarContent) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    App {
+    App(modifier) {
         val language by koinInject<AppLanguageState>().language.collectAsStateWithLifecycle()
         // My trips' badge (MV-M15), on the native bar as on Android's.
         val upcomingTrips by koinInject<UpcomingTrips>().count.collectAsStateWithLifecycle()
@@ -126,9 +158,20 @@ fun App(
             )
         val barContent by rememberUpdatedState(onBarContent)
         LaunchedEffect(content) { barContent(content) }
-        AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion)
         val state by tabs.state.collectAsStateWithLifecycle()
+        // Under the update screen (MU-M1) the tab is out of reach of VoiceOver too, not only of touch.
+        Box(if (state.gateShown(tab)) Modifier.clearAndSetSemantics {} else Modifier) {
+            AppNavHost(tab = tab, tabs = tabs, appVersion = appVersion)
+        }
         if (state.selected == tab) CompleteProfileSheetSlot()
+        // The offered update (MU-M1), on this tab's root, above the native bar (the safe area includes it).
+        if (state.barVisible(tab)) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(BahrSpacing.lg)) {
+                UpdateOfferSlot(Modifier.align(Alignment.BottomCenter))
+            }
+        }
+        // The forced update over this tab; IosTabs hides the native bar under it (the tab state's barVisible).
+        if (state.gateShown(tab)) UpdateRequiredSlot(onMyTickets = tabs::openTickets)
     }
 }
 
@@ -141,7 +184,10 @@ fun App(
  * root at once.
  */
 @Composable
-private fun App(content: @Composable () -> Unit) {
+private fun App(
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val languages: AppLanguageState = koinInject()
     val language by languages.language.collectAsStateWithLifecycle()
     // Light unless the person picked Dark, or the phone's setting (System) in Profile (M3-M0b).
@@ -161,7 +207,7 @@ private fun App(content: @Composable () -> Unit) {
                 onDismissed = { shown -> errors.dismiss(shown.id) },
             ) {
                 // The page's off-white (M4-M12) under every screen, before the tab Scaffold paints it too.
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTagsAsResourceIds()) {
+                Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).testTagsAsResourceIds()) {
                     content()
                 }
             }

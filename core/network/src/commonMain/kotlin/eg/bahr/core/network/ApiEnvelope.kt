@@ -29,6 +29,8 @@ internal data class ApiErrorDto(
     val reason: String? = null,
     /** openapi `ApiError.retryAfter` (since M3-B13): whole seconds until the same request can succeed. */
     val retryAfter: Long? = null,
+    /** openapi `ApiError.storeUrl` (since MU-B1, on UPGRADE_REQUIRED only): the store page to update from. */
+    val storeUrl: String? = null,
 )
 
 @Serializable

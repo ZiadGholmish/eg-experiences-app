@@ -9,6 +9,7 @@ class EgApplication : Application() {
         startApp(
             baseUrl = BuildConfig.BASE_URL,
             isDebug = BuildConfig.DEBUG,
+            appVersion = BuildConfig.VERSION_NAME,
             appLinkHost = BuildConfig.APP_LINK_HOST,
             appLinkAllowsHttp = BuildConfig.APP_LINK_ALLOWS_HTTP,
             googleServerClientId = BuildConfig.GOOGLE_SERVER_CLIENT_ID,

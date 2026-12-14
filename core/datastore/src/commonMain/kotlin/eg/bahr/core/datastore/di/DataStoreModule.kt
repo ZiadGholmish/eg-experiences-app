@@ -12,9 +12,11 @@ import eg.bahr.core.datastore.PreferencesActiveHoldStore
 import eg.bahr.core.datastore.PreferencesDeviceIdStore
 import eg.bahr.core.datastore.PreferencesPushPromptStore
 import eg.bahr.core.datastore.PreferencesRecentSearchesStore
+import eg.bahr.core.datastore.PreferencesUpdateOfferStore
 import eg.bahr.core.datastore.PreferencesWaitlistJoinsStore
 import eg.bahr.core.datastore.PushPromptStore
 import eg.bahr.core.datastore.RecentSearchesStore
+import eg.bahr.core.datastore.UpdateOfferStore
 import eg.bahr.core.datastore.WaitlistJoinsStore
 import eg.bahr.core.datastore.secureHostSessionStore
 import eg.bahr.core.datastore.secureInstallSecretStore
@@ -44,4 +46,6 @@ val dataStoreModule =
         single<InstallSecretStore> { secureInstallSecretStore(get()) }
         // The push pre-prompt's "Not now" count (M3-M5).
         single<PushPromptStore> { PreferencesPushPromptStore(get()) }
+        // The offered update's banner, answered once per version (MU-M1).
+        single<UpdateOfferStore> { PreferencesUpdateOfferStore(get()) }
     }
