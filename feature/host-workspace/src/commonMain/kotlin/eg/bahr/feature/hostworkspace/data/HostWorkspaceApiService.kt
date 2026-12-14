@@ -70,8 +70,9 @@ internal class HostWorkspaceApiService(
     suspend fun broadcast(
         departureId: String,
         message: String,
+        pickupId: String? = null,
     ): AppResult<BroadcastReceiptDto> =
-        callApi { client.post("host/departures/$departureId/broadcast") { setBody(BroadcastRequest(message)) } }
+        callApi { client.post("host/departures/$departureId/broadcast") { setBody(BroadcastRequest(message, pickupId)) } }
 
     /** [idempotencyKey]: one per booking the host means to enter, the same on every retry of it (see the repository). */
     suspend fun createManualBooking(

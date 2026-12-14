@@ -86,6 +86,35 @@ internal data class GuideDepartureDto(
     /** The date's WhatsApp group (MW2-B1); null while the host has set none. */
     val groupLink: GuideGroupLinkDto? = null,
     val bookings: List<GuideTravellerDto> = emptyList(),
+    /**
+     * Since MK-B1: the bookings grouped by pickup point, in route order (this date's time at each, bookings and seats
+     * there; no money). Empty on a trip without pickups.
+     */
+    val pickups: List<GuideDeparturePickupDto> = emptyList(),
+)
+
+/** openapi `HostDeparturePickup` as `GuideDeparture.pickups` carries it (MK-B1): one pickup of the date and who boards there. */
+@Serializable
+internal data class GuideDeparturePickupDto(
+    val pickup: GuidePickupDto,
+    val bookings: Int,
+    val seats: Int,
+)
+
+/** openapi `Pickup` (MK-B1): where the bus stops and when on this date; [dayOffset] 1 when that time is the next day's. */
+@Serializable
+internal data class GuidePickupDto(
+    val id: String,
+    val placeName: String? = null,
+    val city: String? = null,
+    val governorate: String? = null,
+    val lat: Double,
+    val lng: Double,
+    val offsetMinutes: Int,
+    val timeLocal: String? = null,
+    val position: Int,
+    val removed: Boolean? = null,
+    val dayOffset: Int? = null,
 )
 
 @Serializable
@@ -130,6 +159,8 @@ internal data class GuideTravellerDto(
     val boardedAt: String? = null,
     val boardedBy: BoardedByDto? = null,
     val note: String? = null,
+    /** Since MK-B1: the pickup it boards at, one of [GuideDepartureDto.pickups]; null on a trip without pickups. */
+    val pickupId: String? = null,
 )
 
 /** openapi `BoardedBy`: [role] HOST or GUIDE (text: a new role reads as "someone"); [guideName] null for HOST and a gone guide. */
@@ -179,4 +210,6 @@ internal data class GuideBoardedBookingDto(
     val partySize: Int = 1,
     val date: String,
     val trip: GuideAssignmentTripDto,
+    /** Since MK-B1: where this party boards and the bus's time there that day, so a party at the wrong stop shows. */
+    val pickup: GuidePickupDto? = null,
 ) : BoardedTraveller

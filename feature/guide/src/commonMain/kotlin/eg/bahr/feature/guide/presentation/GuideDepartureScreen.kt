@@ -91,10 +91,13 @@ import eg.bahr.feature.guide.model.GuideDepartureDto
 import eg.bahr.feature.guide.model.GuideMeetingPointDto
 import eg.bahr.feature.guide.model.GuideTravellerDto
 import eg.bahr.feature.guide.presentation.components.CallButton
+import eg.bahr.feature.guide.presentation.components.GuidePickupHeader
 import eg.bahr.feature.guide.presentation.components.GuideStateView
 import eg.bahr.feature.guide.presentation.components.GuideSuspendedView
 import eg.bahr.feature.guide.presentation.components.GuideTopBar
 import eg.bahr.feature.guide.presentation.components.cairoTime
+import eg.bahr.feature.guide.presentation.components.pickupGroups
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -258,8 +261,20 @@ private fun Departure(
                 }
             }
         }
-        items(departure.bookings, key = { it.ref }, contentType = { TRAVELLER_TYPE }) { traveller ->
-            TravellerRow(traveller, actions.onCall)
+        val groups = departure.pickupGroups()
+        if (groups == null) {
+            items(departure.bookings, key = { it.ref }, contentType = { TRAVELLER_TYPE }) { traveller ->
+                TravellerRow(traveller, actions.onCall)
+            }
+        } else {
+            // MK-M1: who boards where, stop by stop in route order.
+            val date = runCatching { LocalDate.parse(departure.date) }.getOrNull()
+            groups.forEach { group ->
+                item(key = "$PICKUP_KEY:${group.pickup.pickup.id}", contentType = PICKUP_TYPE) { GuidePickupHeader(group.pickup, date) }
+                items(group.travellers, key = { it.ref }, contentType = { TRAVELLER_TYPE }) { traveller ->
+                    TravellerRow(traveller, actions.onCall)
+                }
+            }
         }
     }
 }
@@ -539,6 +554,8 @@ private const val GROUP_KEY = "group"
 private const val MANIFEST_KEY = "manifest"
 private const val SECTION_TYPE = "section"
 private const val TRAVELLER_TYPE = "traveller"
+private const val PICKUP_KEY = "pickup"
+private const val PICKUP_TYPE = "pickup"
 
 internal const val SCAN_TAG = "guide_scan"
 internal const val NOT_ASSIGNED_TAG = "guide_not_assigned"

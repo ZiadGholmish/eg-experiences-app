@@ -9,10 +9,15 @@ internal data class MeetingPoint(
     val lng: Double,
 )
 
-/** The booking's meeting point, or null when the server sent no place or no point for it. */
+/**
+ * The booking's meeting point, or null when the server sent no place or no point for it. Its own pickup's (MK-M1) when
+ * it names one; the server puts the same place in `departure`, which stands in for a booking without one.
+ */
 internal fun BookingDto.meetingPoint(): MeetingPoint? {
-    val place = departure ?: return null
-    return MeetingPoint(lat = place.lat ?: return null, lng = place.lng ?: return null)
+    pickup?.let { return MeetingPoint(lat = it.lat, lng = it.lng) }
+    val lat = departure?.lat
+    val lng = departure?.lng
+    return if (lat != null && lng != null) MeetingPoint(lat = lat, lng = lng) else null
 }
 
 /**

@@ -54,6 +54,8 @@ internal class FakeBookingRepository(
     /** The cancellation quote (M6-M1): not served by default, so a ticket shows no cancel unless a test asks. */
     var cancellationQuote: suspend (ref: String) -> AppResult<BookingCancellationQuoteDto> = { unset() },
     var cancel: suspend (ref: String, key: String) -> AppResult<BookingDto> = { _, _ -> unset() },
+    /** `changeMyBookingPickup` (MK-M1): not served unless a test asks. */
+    var changePickup: suspend (ref: String, pickupId: String) -> AppResult<BookingDto> = { _, _ -> unset() },
     /** The account's `getMe` (MP-M5): none by default, so "Your details" starts empty as before unless a test asks. */
     var accountContact: suspend () -> AccountContactDto? = { null },
     /** The booking kept on the phone (MO-M1): none by default, so the details wait on the server as before. */
@@ -127,6 +129,17 @@ internal class FakeBookingRepository(
     override suspend fun cancellationQuote(ref: String): AppResult<BookingCancellationQuoteDto> {
         quoteReads += ref
         return cancellationQuote.invoke(ref)
+    }
+
+    /** Every pickup change as `ref to pickupId`, in order (MK-M1). */
+    val pickupChanges = mutableListOf<Pair<String, String>>()
+
+    override suspend fun changePickup(
+        ref: String,
+        pickupId: String,
+    ): AppResult<BookingDto> {
+        pickupChanges += ref to pickupId
+        return changePickup.invoke(ref, pickupId)
     }
 
     override suspend fun cancel(

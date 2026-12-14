@@ -224,6 +224,12 @@ internal class HoldViewModel(
      */
     private var paymentGeneration = 0
 
+    /**
+     * What `startPayment` sends as `pickupId` (MK-M1): the route's (set only for a hold handed over, which did not take
+     * the pickup picked), until the server says it is not the trip's.
+     */
+    private var pickupToSend: String? = hold.pickupId
+
     private val _uiState =
         MutableStateFlow(
             HoldUiState(
@@ -565,6 +571,8 @@ internal class HoldViewModel(
                     guestPhone = hold.guestPhone,
                     // MN-M1: the note typed before this hold was handed over; null keeps the hold's own.
                     note = hold.note,
+                    // MK-M1: the pickup picked before this hold was handed over, until the server refuses it.
+                    pickupId = pickupToSend,
                 )
             when (val result = repository.startPayment(hold.ref, request)) {
                 is AppResult.Success -> onPaymentStarted(result.data)
@@ -605,6 +613,13 @@ internal class HoldViewModel(
         // and holding again goes on.
         if (code == ApiErrorCodes.CONFLICT && (error as AppError.Api).reason == ApiErrorReasons.PAYMENT_ATTEMPTS_EXHAUSTED) {
             _uiState.update { it.copy(payment = PaymentStep.Choosing, paymentError = error, attemptsExhausted = true) }
+            return
+        }
+        // MK-M1: the pickup picked is not the trip's any more. The hold keeps its own (staff move anyone on a pickup they
+        // take off), so the next tap sends none; the problem line says the pickup can be changed in My trips.
+        if (code == ApiErrorCodes.VALIDATION_FAILED && (error as AppError.Api).reason == ApiErrorReasons.PICKUP_UNKNOWN) {
+            pickupToSend = null
+            _uiState.update { it.copy(payment = PaymentStep.Choosing, paymentError = error) }
             return
         }
         when (code) {

@@ -144,4 +144,22 @@ object ApiErrorReasons {
      * reload the assignments.
      */
     const val GUIDE_NOT_ASSIGNED = "GUIDE_NOT_ASSIGNED"
+
+    /**
+     * VALIDATION_FAILED (since MK-B1): the trip has several pickup points and the request named none (`placeHold`,
+     * `createManualBooking`). Ask which, then send `pickupId`.
+     */
+    const val PICKUP_REQUIRED = "PICKUP_REQUIRED"
+
+    /**
+     * VALIDATION_FAILED (since MK-B1): `pickupId` is not one of the trip's pickup points now (`placeHold`, `startPayment`,
+     * `createManualBooking`, `changeMyBookingPickup`, `broadcastToDeparture`). Read the trip's pickups again.
+     */
+    const val PICKUP_UNKNOWN = "PICKUP_UNKNOWN"
+
+    /**
+     * CONFLICT (since MK-B1, `changeMyBookingPickup`): the date's booking cutoff has passed, the date is not open, or the
+     * booking no longer holds its seats. The pickup stays as it was; retrying will not help.
+     */
+    const val PICKUP_CHANGE_CLOSED = "PICKUP_CHANGE_CLOSED"
 }

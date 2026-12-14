@@ -1250,4 +1250,44 @@
     <string name="update_ready_title">التحديث جاهز</string>
     <string name="update_ready_body">افتح بحر من جديد علشان التحديث يخلص.</string>
     <string name="update_ready_action">افتح من جديد</string>
+    <!-- MK-M1: نقط الركوب -->
+    <string name="booking_pickup_title">هتركب منين</string>
+    <string name="booking_pickup_changed">نقط الركوب بتاعة الرحلة اتغيرت. اختار هتركب منين تاني.</string>
+    <string name="booking_pay_pickup_gone">نقطة الركوب اللي اخترتها مبقتش موجودة. الحجز هيفضل على نقطته، وتقدر تغيرها من رحلاتي بعد الدفع.</string>
+    <string name="pickup_time_next_day">%1$s (اليوم اللي بعده)</string>
+    <string name="ticket_row_pickup">الركوب</string>
+    <string name="ticket_change_pickup">غيّر نقطة الركوب</string>
+    <string name="pickup_sheet_title">غيّر نقطة الركوب</string>
+    <string name="pickup_sheet_body">نفس السعر من أي نقطة. تقدر تغيرها لحد ما الحجز يقفل للتاريخ ده.</string>
+    <string name="pickup_sheet_confirm">هركب من هنا</string>
+    <string name="pickup_sheet_keep">خليها زي ما هي</string>
+    <string name="pickup_sheet_closed">الحجز قفل للتاريخ ده، فمينفعش تغير نقطة الركوب خلاص. نقطتك زي ما هي على التذكرة.</string>
+    <string name="pickup_sheet_done">تمام</string>
+    <string name="pickup_sheet_gone">نقطة الركوب دي لسه متشالة من الرحلة. اختار نقطة تانية.</string>
+    <plurals name="host_pickup_counts">
+        <item quantity="zero">%1$d حجز · %2$s</item>
+        <item quantity="one">حجز واحد · %2$s</item>
+        <item quantity="two">حجزين · %2$s</item>
+        <item quantity="few">%1$d حجوزات · %2$s</item>
+        <item quantity="many">%1$d حجز · %2$s</item>
+        <item quantity="other">%1$d حجز · %2$s</item>
+    </plurals>
+    <plurals name="host_pickup_bookings">
+        <item quantity="zero">%1$d حجز</item>
+        <item quantity="one">حجز واحد</item>
+        <item quantity="two">حجزين</item>
+        <item quantity="few">%1$d حجوزات</item>
+        <item quantity="many">%1$d حجز</item>
+        <item quantity="other">%1$d حجز</item>
+    </plurals>
+    <string name="host_broadcast_to">ابعت لمين</string>
+    <string name="host_broadcast_everyone">كل اللي حاجزين في التاريخ ده</string>
+    <string name="host_broadcast_confirm_pickup">هتروح للمسافرين اللي راكبين من %1$s يوم %2$s. الحجوزات هناك: %3$d.</string>
+    <string name="host_pickup_gone">نقط الركوب بتاعة الرحلة اتغيرت. القايمة اتحدثت: اختار نقطة تاني.</string>
+    <string name="host_manual_pickup">نقطة الركوب</string>
+    <string name="host_manual_pickup_missing">اختار الضيف هيركب منين.</string>
+    <string name="scan_boards_at">بيركب من %1$s</string>
+    <string name="trip_pickups_title">نقط الركوب</string>
+    <string name="trip_pickups_note">الأتوبيس بيقف عند كل نقطة بالترتيب ده. نفس السعر من أي نقطة، والمواعيد بالظبط لكل تاريخ بتبان وانت بتحجز.</string>
+    <string name="trip_pickups_map">وريني %1$s على الخريطة</string>
 </resources>

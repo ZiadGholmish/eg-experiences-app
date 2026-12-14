@@ -25,9 +25,12 @@ import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.guide.data.GuideRefusal
+import eg.bahr.feature.guide.data.SIDI_GABER
+import eg.bahr.feature.guide.data.SMOUHA
 import eg.bahr.feature.guide.data.sampleAssignment
 import eg.bahr.feature.guide.data.sampleBoardedBooking
 import eg.bahr.feature.guide.data.sampleDeparture
+import eg.bahr.feature.guide.data.sampleDepartureWithPickups
 import eg.bahr.feature.guide.data.sampleTraveller
 import eg.bahr.feature.guide.model.BoardedByDto
 import eg.bahr.feature.guide.model.GuideAssignmentHostDto
@@ -179,6 +182,49 @@ class GuideModeScreenshotTest {
     fun scanRefEnglish() {
         compose.setContent { Themed(AppLanguage.ENGLISH) { GuideRefSheet(RefForm("BRL-7K4M", RefProblem.Rejected), inSheet = false) } }
         compose.captureScreenshot("guide_scan_ref_en")
+    }
+
+    // ---------- MK-M1: pickup points ----------
+
+    /** The manifest-lite grouped by pickup: each stop's time and counts over who boards there. */
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun departurePickupsArabic() = departure("guide_departure_pickups", AppLanguage.ARABIC, pickupState(arabic = true))
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun departurePickupsEnglish() = departure("guide_departure_pickups", AppLanguage.ENGLISH, pickupState(arabic = false))
+
+    /** A scan answers where the party boards, so one at the wrong stop shows. */
+    @Test
+    fun scanBoardsAtArabic() = scan("guide_scan_boards_at", AppLanguage.ARABIC, boardedAt(arabic = true))
+
+    @Test
+    fun scanBoardsAtEnglish() = scan("guide_scan_boards_at", AppLanguage.ENGLISH, boardedAt(arabic = false))
+
+    private fun pickupState(arabic: Boolean): GuideDepartureUiState {
+        val base = departureState(arabic).departure!!
+        val grouped = sampleDepartureWithPickups()
+        val bookings =
+            base.bookings.map { traveller ->
+                traveller.copy(pickupId = grouped.bookings.first { it.ref == traveller.ref }.pickupId)
+            }
+        val pickups =
+            if (!arabic) {
+                grouped.pickups
+            } else {
+                grouped.pickups.map {
+                    val place = if (it.pickup.id == SIDI_GABER.id) "محطة سيدي جابر" to "الإسكندرية" else "جرين بلازا" to "سموحة"
+                    it.copy(pickup = it.pickup.copy(placeName = place.first, city = place.second))
+                }
+            }
+        return GuideDepartureUiState(loading = false, departure = base.copy(bookings = bookings, pickups = pickups))
+    }
+
+    private fun boardedAt(arabic: Boolean): GuideScanUiState {
+        val pickup = if (arabic) SMOUHA.copy(placeName = "جرين بلازا", city = "سموحة") else SMOUHA
+        val booking = sampleBoardedBooking(if (arabic) "منى سعيد" else "Mona Saeed").copy(pickup = pickup)
+        return GuideScanUiState(phase = ScanPhase.Result(ScanOutcome.Boarded(booking, Instant.parse("2026-12-20T02:58:00Z"))))
     }
 
     // ---------- Taps ----------

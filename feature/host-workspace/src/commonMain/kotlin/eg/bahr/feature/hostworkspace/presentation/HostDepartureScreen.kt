@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -111,11 +112,14 @@ import eg.bahr.feature.hostworkspace.presentation.components.AVATAR_TONES
 import eg.bahr.feature.hostworkspace.presentation.components.GroupLinkCard
 import eg.bahr.feature.hostworkspace.presentation.components.GroupLinkCardActions
 import eg.bahr.feature.hostworkspace.presentation.components.HostTopBar
+import eg.bahr.feature.hostworkspace.presentation.components.PickupHeader
 import eg.bahr.feature.hostworkspace.presentation.components.SeatBar
 import eg.bahr.feature.hostworkspace.presentation.components.StatTile
 import eg.bahr.feature.hostworkspace.presentation.components.TravellerRow
 import eg.bahr.feature.hostworkspace.presentation.components.cairoMoment
 import eg.bahr.feature.hostworkspace.presentation.components.cairoTime
+import eg.bahr.feature.hostworkspace.presentation.components.pickupGroups
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -166,14 +170,25 @@ internal fun HostDepartureScreen(
             ),
     )
     val departure = state.departure
+    val sheetPickups =
+        remember(departure?.pickups, departure?.date) {
+            // The sheets offer only live pickups: one taken off the trip is listed for the bookings still naming it, and
+            // naming it in a broadcast or a booking would be PICKUP_UNKNOWN. The manifest still groups under it.
+            SheetPickups(
+                departure?.pickups.orEmpty().filter { it.pickup.removed != true },
+                departure?.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            )
+        }
     state.broadcast?.let { form ->
         BroadcastSheet(
             form = form,
             dayLabel = departure?.dayLabel.orEmpty(),
             bookings = departure?.bookings?.size ?: 0,
+            pickups = sheetPickups,
             actions =
                 BroadcastActions(
                     onMessage = viewModel::onBroadcastMessage,
+                    onPickup = viewModel::onBroadcastPickup,
                     onReview = viewModel::reviewBroadcast,
                     onEdit = viewModel::editBroadcast,
                     onSend = viewModel::sendBroadcast,
@@ -185,6 +200,7 @@ internal fun HostDepartureScreen(
         ManualBookingSheet(
             form = form,
             dayLabel = departure?.dayLabel.orEmpty(),
+            pickups = sheetPickups,
             actions =
                 ManualActions(
                     onName = viewModel::onManualName,
@@ -193,6 +209,7 @@ internal fun HostDepartureScreen(
                     onPaid = viewModel::onManualPaid,
                     onLocale = viewModel::onManualLocale,
                     onNote = viewModel::onManualNote,
+                    onPickup = viewModel::onManualPickup,
                     onReview = viewModel::reviewManual,
                     onEdit = viewModel::editManual,
                     onAdd = viewModel::addManualBooking,
@@ -291,6 +308,8 @@ private fun Manifest(
 ) {
     val arabic = currentAppLanguage == AppLanguage.ARABIC
     val canMarkPaid = state.open
+    val groups = remember(departure) { departure.pickupGroups() }
+    val date = remember(departure.date) { runCatching { LocalDate.parse(departure.date) }.getOrNull() }
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(start = BahrSpacing.gutter, end = BahrSpacing.gutter, bottom = BahrSpacing.xl),
@@ -373,15 +392,35 @@ private fun Manifest(
                 BahrEmptyView(message = stringResource(Res.string.host_list_empty), modifier = Modifier.padding(vertical = BahrSpacing.xl))
             }
         }
-        itemsIndexed(departure.bookings, key = { _, booking -> booking.ref }, contentType = { _, _ -> KEY_TRAVELLER }) { index, traveller ->
-            TravellerRow(
-                traveller = traveller,
-                tone = AVATAR_TONES[index % AVATAR_TONES.size],
-                canMarkPaid = canMarkPaid && traveller.manual && !traveller.paid && traveller.id != null,
-                onCall = actions.onCall,
-                onMarkPaid = { actions.onMarkPaid(traveller) },
-            )
+        if (groups == null) {
+            travellers(departure.bookings, canMarkPaid, actions)
+        } else {
+            // MK-M1: who boards where, stop by stop in route order, each under its time and the server's counts.
+            groups.forEach { group ->
+                val pickupId = group.pickup.pickup.id
+                item(key = "$KEY_PICKUP:$pickupId", contentType = KEY_PICKUP) {
+                    PickupHeader(group.pickup, date)
+                }
+                travellers(group.travellers, canMarkPaid, actions)
+            }
         }
+    }
+}
+
+/** The bookings of [list] as manifest rows, keyed by reference. */
+private fun LazyListScope.travellers(
+    list: List<HostTravellerDto>,
+    canMarkPaid: Boolean,
+    actions: HostDepartureActions,
+) {
+    itemsIndexed(list, key = { _, booking -> booking.ref }, contentType = { _, _ -> KEY_TRAVELLER }) { index, traveller ->
+        TravellerRow(
+            traveller = traveller,
+            tone = AVATAR_TONES[index % AVATAR_TONES.size],
+            canMarkPaid = canMarkPaid && traveller.manual && !traveller.paid && traveller.id != null,
+            onCall = actions.onCall,
+            onMarkPaid = { actions.onMarkPaid(traveller) },
+        )
     }
 }
 
@@ -700,3 +739,4 @@ private const val KEY_LIST_HEADER = "list_header"
 private const val KEY_GROUP = "group_link"
 private const val KEY_EMPTY = "empty"
 private const val KEY_TRAVELLER = "traveller"
+private const val KEY_PICKUP = "pickup"

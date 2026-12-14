@@ -12,6 +12,7 @@ import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingTripDto
 import eg.bahr.feature.booking.model.CancelMyBookingRequest
+import eg.bahr.feature.booking.model.ChangePickupRequest
 import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
@@ -22,6 +23,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import kotlinx.serialization.json.JsonObject
@@ -123,6 +125,20 @@ internal class BookingApiService(
                 header(IDEMPOTENCY_KEY, idempotencyKey)
                 phone?.let { setBody(CancelMyBookingRequest(phone = it)) }
             }
+        }
+
+    /**
+     * `changeMyBookingPickup` (MK-B1): moves the signed-in account's booking to another of its trip's pickups, until the
+     * date's booking cutoff; answers the booking as `getBooking` reads it, kept whole for offline use as [cancel]'s is.
+     * CONFLICT `PICKUP_CHANGE_CLOSED` once it can no longer change; VALIDATION_FAILED `PICKUP_UNKNOWN` for a pickup that
+     * is not the trip's now.
+     */
+    suspend fun changePickup(
+        ref: String,
+        pickupId: String,
+    ): AppResult<Conditional<JsonObject>> =
+        callApiConditional {
+            client.patch("me/bookings/$ref/pickup") { setBody(ChangePickupRequest(pickupId)) }
         }
 
     /**

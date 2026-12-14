@@ -100,6 +100,9 @@ internal sealed interface BroadcastProblem {
     /** VALIDATION_FAILED from the server: the message was refused as it is. */
     data object Rejected : BroadcastProblem
 
+    /** MK-M1, VALIDATION_FAILED `PICKUP_UNKNOWN`: the pickup picked is not the trip's any more; the list was read again. */
+    data object PickupGone : BroadcastProblem
+
     data class Other(
         val error: AppError,
     ) : BroadcastProblem
@@ -107,6 +110,8 @@ internal sealed interface BroadcastProblem {
 
 internal data class BroadcastForm(
     val message: String = "",
+    /** MK-M1: only the travellers boarding at this pickup; null for everyone on the date. */
+    val pickupId: String? = null,
     val step: BroadcastStep = BroadcastStep.Compose,
     val sending: Boolean = false,
     val problem: BroadcastProblem? = null,
@@ -128,6 +133,9 @@ internal sealed interface ManualProblem {
     /** The key was used with other details: nothing new added; the list was refreshed, Add is gone. */
     data object KeyReused : ManualProblem
 
+    /** MK-M1, `PICKUP_REQUIRED` / `PICKUP_UNKNOWN`: the trip's pickups changed; the list was read again, pick one anew. */
+    data object PickupGone : ManualProblem
+
     data class Other(
         val error: AppError,
     ) : ManualProblem
@@ -142,6 +150,10 @@ internal data class ManualForm(
     val locale: String,
     /** MN-M1: the host's note, as typed; never cut while typing, checked against [NOTE_MAX] (code points, trimmed). */
     val note: String = "",
+    /** MK-M1: where the guest boards; null until picked on a trip with several pickups, and on one with at most one. */
+    val pickupId: String? = null,
+    /** MK-M1: the date's trip has several pickups, so one must be picked (the server says `PICKUP_REQUIRED` otherwise). */
+    val pickupRequired: Boolean = false,
     val step: ManualStep = ManualStep.Edit,
     val checked: Boolean = false,
     val sending: Boolean = false,
@@ -160,7 +172,8 @@ internal data class ManualForm(
 
     /** The note sent: trimmed, null when nothing is left. */
     val cleanNote: String? get() = note.trim().takeIf { it.isNotEmpty() }
-    val valid: Boolean get() = !nameMissing && !nameTooLong && !phoneInvalid && partySize >= 1 && !noteTooLong
+    val pickupMissing: Boolean get() = pickupRequired && pickupId == null
+    val valid: Boolean get() = !nameMissing && !nameTooLong && !phoneInvalid && partySize >= 1 && !noteTooLong && !pickupMissing
 
     /** After IDEMPOTENCY_KEY_REUSED this opening's key may not add anything: only "Check the list" is offered. */
     val canAdd: Boolean get() = problem != ManualProblem.KeyReused
@@ -280,6 +293,9 @@ internal class HostDepartureViewModel(
 
     fun onBroadcastMessage(value: String) = updateBroadcast { it.copy(message = value, problem = null) }
 
+    /** MK-M1: who the message goes to, one pickup's travellers or (null) everyone on the date. */
+    fun onBroadcastPickup(pickupId: String?) = updateBroadcast { if (it.sending) it else it.copy(pickupId = pickupId, problem = null) }
+
     /** Compose → Confirm, once the message is fit to send. */
     fun reviewBroadcast() =
         updateBroadcast { form ->
@@ -303,7 +319,7 @@ internal class HostDepartureViewModel(
         if (form.sending || form.step != BroadcastStep.Confirm) return
         updateBroadcast { it.copy(sending = true, problem = null) }
         viewModelScope.launch {
-            when (val result = repository.broadcast(departureId, form.message.trim())) {
+            when (val result = repository.broadcast(departureId, form.message.trim(), form.pickupId)) {
                 is AppResult.Success -> {
                     val next = parseInstant(result.data.nextAllowedAt)
                     _uiState.update {
@@ -315,7 +331,12 @@ internal class HostDepartureViewModel(
                 is AppResult.Failure -> {
                     val problem = result.error.broadcastProblem()
                     if (problem is BroadcastProblem.TooSoon) lockBroadcastUntil(problem.at)
-                    updateBroadcast { it.copy(sending = false, problem = problem) }
+                    // A pickup taken off the trip: back to writing, to everyone, so the host picks again from the fresh list.
+                    if (problem == BroadcastProblem.PickupGone) {
+                        updateBroadcast { it.copy(sending = false, problem = problem, pickupId = null, step = BroadcastStep.Compose) }
+                    } else {
+                        updateBroadcast { it.copy(sending = false, problem = problem) }
+                    }
                     reload()
                 }
             }
@@ -328,7 +349,7 @@ internal class HostDepartureViewModel(
     fun openManualBooking(locale: String) {
         if (!_uiState.value.open) return
         manualKey = newKey()
-        _uiState.update { it.copy(manual = ManualForm(locale = locale)) }
+        _uiState.update { it.copy(manual = ManualForm(locale = locale).forPickups(it.departure)) }
     }
 
     fun onManualName(value: String) = editManualField { it.copy(name = value.take(NAME_INPUT_MAX)) }
@@ -342,6 +363,9 @@ internal class HostDepartureViewModel(
     fun onManualLocale(value: String) = editManualField { it.copy(locale = value) }
 
     fun onManualNote(value: String) = editManualField { it.copy(note = value) }
+
+    /** MK-M1: the pickup the guest boards at; part of what the opening's key stands for, as every other field. */
+    fun onManualPickup(value: String) = editManualField { it.copy(pickupId = value) }
 
     /** A field changed: an earlier refusal no longer applies, except a reused key, which holds for the whole opening. */
     private fun editManualField(change: (ManualForm) -> ManualForm) =
@@ -377,6 +401,7 @@ internal class HostDepartureViewModel(
                 paid = form.paid,
                 locale = form.locale,
                 note = form.cleanNote,
+                pickupId = form.pickupId,
             )
         viewModelScope.launch {
             when (val result = repository.createManualBooking(departureId, key, booking)) {
@@ -388,7 +413,17 @@ internal class HostDepartureViewModel(
                 is AppResult.Failure -> {
                     val error = result.error
                     val unclear = error.outcomeUnclear()
-                    updateManual { it.copy(sending = false, problem = error.manualProblem(), uncertain = it.uncertain || unclear) }
+                    val problem = error.manualProblem()
+                    updateManual {
+                        it.copy(
+                            sending = false,
+                            problem = problem,
+                            uncertain = it.uncertain || unclear,
+                            // The trip's pickups changed: the refused pick goes, and the fresh list decides whether one is needed.
+                            pickupId = if (problem == ManualProblem.PickupGone) null else it.pickupId,
+                            step = if (problem == ManualProblem.PickupGone) ManualStep.Edit else it.step,
+                        )
+                    }
                     // Every failure reads the list again: seats, the date's status, and a booking that went through after all.
                     reload()
                 }
@@ -452,8 +487,28 @@ internal class HostDepartureViewModel(
     // ---------- internals ----------
 
     private fun show(departure: HostDepartureDto) {
-        _uiState.update { it.copy(load = ManifestLoad.Loaded(departure), refreshing = false) }
+        // MK-M1: an open manual form follows the manifest's pickups as they are now (review #1), so a pickup taken off
+        // the trip, leaving one, never leaves the form asking for a pick it no longer shows.
+        _uiState.update {
+            it.copy(load = ManifestLoad.Loaded(departure), refreshing = false, manual = it.manual?.forPickups(departure))
+        }
         lockBroadcastUntil(departure.broadcast?.nextAllowedAt?.let(::parseInstant))
+    }
+
+    /**
+     * MK-M1: whether [departure]'s trip asks for a pickup (2+ live ones: with one the server takes it, so nothing is asked)
+     * and a pick that is not one of them any more dropped. A pickup taken off the trip is listed only for the bookings
+     * still naming it, never as a choice. Left alone while a booking is being sent.
+     */
+    private fun ManualForm.forPickups(departure: HostDepartureDto?): ManualForm {
+        if (sending) return this
+        val live =
+            departure
+                ?.pickups
+                .orEmpty()
+                .filter { it.pickup.removed != true }
+                .map { it.pickup.id }
+        return copy(pickupRequired = live.size > 1, pickupId = pickupId?.takeIf { it in live })
     }
 
     /** Locks the broadcast until [until] (the later of what is known), and unlocks it by itself when that time comes. */
@@ -492,6 +547,7 @@ internal class HostDepartureViewModel(
             api.code == ApiErrorCodes.RATE_LIMITED -> BroadcastProblem.TooSoon(api.retryAfterSeconds?.let { clock.now() + it.seconds })
             api.code == ApiErrorCodes.CONFLICT && api.reason == ApiErrorReasons.NO_RECIPIENTS -> BroadcastProblem.NoRecipients
             api.code == ApiErrorCodes.DEPARTURE_NOT_OPEN -> BroadcastProblem.NotOpen
+            api.code == ApiErrorCodes.VALIDATION_FAILED && api.reason == ApiErrorReasons.PICKUP_UNKNOWN -> BroadcastProblem.PickupGone
             api.code == ApiErrorCodes.VALIDATION_FAILED -> BroadcastProblem.Rejected
             else -> BroadcastProblem.Other(this)
         }
@@ -504,6 +560,8 @@ internal class HostDepartureViewModel(
             outcomeUnclear() -> ManualProblem.RetrySafe
             api?.code == ApiErrorCodes.NO_SEATS_AVAILABLE -> ManualProblem.NoSeats
             api?.code == ApiErrorCodes.DEPARTURE_NOT_OPEN -> ManualProblem.NotOpen
+            api?.code == ApiErrorCodes.VALIDATION_FAILED &&
+                (api.reason == ApiErrorReasons.PICKUP_UNKNOWN || api.reason == ApiErrorReasons.PICKUP_REQUIRED) -> ManualProblem.PickupGone
             api?.code == ApiErrorCodes.VALIDATION_FAILED -> ManualProblem.Rejected
             else -> ManualProblem.Other(this)
         }

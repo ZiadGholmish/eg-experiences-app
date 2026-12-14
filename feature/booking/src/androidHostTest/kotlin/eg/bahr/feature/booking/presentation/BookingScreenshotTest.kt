@@ -23,6 +23,7 @@ import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.BookingFixtures.SLUG
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
 import eg.bahr.feature.booking.data.FakeBookingRepository
+import eg.bahr.feature.booking.data.PickupFixtures
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.datetime.DateTimeUnit
@@ -153,6 +154,51 @@ class BookingScreenshotTest {
 
     @Test
     fun offlineEnglish() = snapOffline(AppLanguage.ENGLISH)
+
+    /** MK-M1: a trip with two pickup points, Nasr City picked, each with its time on the date picked. */
+    @Test
+    fun pickupsArabic() = snapPickups(AppLanguage.ARABIC, "الفجر على بحيرة البرلس", "ندى حسن")
+
+    @Test
+    fun pickupsEnglish() = snapPickups(AppLanguage.ENGLISH, "Dawn on Lake Burullus", "Nada Hassan")
+
+    /** MK-M1 edge: the server refused the pickup (taken off meanwhile); the trip read again, the bar asks for one anew. */
+    @Test
+    fun pickupChangedArabic() = snapPickups(AppLanguage.ARABIC, "الفجر على بحيرة البرلس", "ندى حسن", refused = true)
+
+    @Test
+    fun pickupChangedEnglish() = snapPickups(AppLanguage.ENGLISH, "Dawn on Lake Burullus", "Nada Hassan", refused = true)
+
+    private fun snapPickups(
+        language: AppLanguage,
+        title: String,
+        name: String,
+        refused: Boolean = false,
+    ) {
+        val english = language == AppLanguage.ENGLISH
+        val tahrir = PickupFixtures.TAHRIR.let { if (english) it.copy(placeName = "Tahrir Square", city = "Cairo") else it }
+        val nasr = PickupFixtures.NASR_CITY.let { if (english) it.copy(placeName = "City Stars", city = "Nasr City") else it }
+        val trip =
+            PickupFixtures.twoPickups(BookingFixtures.trip(title = title)).copy(pickups = listOf(tahrir, nasr))
+        val repo =
+            FakeBookingRepository(
+                tripBySlug = { AppResult.Success(trip) },
+                departuresFor = { AppResult.Success(BookingFixtures.saturdays()) },
+                placeHold = {
+                    AppResult.Failure(AppError.Api(ApiErrorCodes.VALIDATION_FAILED, null, BAD_REQUEST, reason = "PICKUP_UNKNOWN"))
+                },
+            )
+        val vm = BookingViewModel(SLUG, "dep-2", repo, FakeActiveHoldStore())
+        show(language, vm)
+        compose.runOnUiThread {
+            vm.increaseParty()
+            vm.setGuestName(name)
+            vm.setGuestPhone("010 1234 5678")
+            vm.selectPickup(nasr.id)
+            if (refused) vm.placeHold()
+        }
+        capture(if (refused) "booking_pickup_changed" else "booking_pickups", language)
+    }
 
     private fun snapOffline(language: AppLanguage) {
         reduceSystemMotion()
@@ -360,6 +406,7 @@ class BookingScreenshotTest {
     private companion object {
         const val SETTLE_MS = 1_000L
         const val CONFLICT = 409
+        const val BAD_REQUEST = 400
         const val FORBIDDEN = 403
         const val FIVE_HOURS_S = 5 * 3_600L
         const val NOTE_OVER = 501

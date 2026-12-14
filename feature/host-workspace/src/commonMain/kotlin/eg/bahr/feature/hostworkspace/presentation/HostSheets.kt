@@ -48,8 +48,10 @@ import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.generated.resources.Res
 import eg.bahr.core.localization.generated.resources.host_broadcast_confirm
+import eg.bahr.core.localization.generated.resources.host_broadcast_confirm_pickup
 import eg.bahr.core.localization.generated.resources.host_broadcast_confirm_title
 import eg.bahr.core.localization.generated.resources.host_broadcast_counter
+import eg.bahr.core.localization.generated.resources.host_broadcast_everyone
 import eg.bahr.core.localization.generated.resources.host_broadcast_how
 import eg.bahr.core.localization.generated.resources.host_broadcast_message
 import eg.bahr.core.localization.generated.resources.host_broadcast_no_recipients
@@ -59,6 +61,7 @@ import eg.bahr.core.localization.generated.resources.host_broadcast_rejected
 import eg.bahr.core.localization.generated.resources.host_broadcast_required
 import eg.bahr.core.localization.generated.resources.host_broadcast_send
 import eg.bahr.core.localization.generated.resources.host_broadcast_title
+import eg.bahr.core.localization.generated.resources.host_broadcast_to
 import eg.bahr.core.localization.generated.resources.host_broadcast_too_long
 import eg.bahr.core.localization.generated.resources.host_broadcast_too_soon
 import eg.bahr.core.localization.generated.resources.host_broadcast_too_soon_unknown
@@ -86,6 +89,8 @@ import eg.bahr.core.localization.generated.resources.host_manual_party
 import eg.bahr.core.localization.generated.resources.host_manual_phone
 import eg.bahr.core.localization.generated.resources.host_manual_phone_hint
 import eg.bahr.core.localization.generated.resources.host_manual_phone_invalid
+import eg.bahr.core.localization.generated.resources.host_manual_pickup
+import eg.bahr.core.localization.generated.resources.host_manual_pickup_missing
 import eg.bahr.core.localization.generated.resources.host_manual_rejected
 import eg.bahr.core.localization.generated.resources.host_manual_retry_safe
 import eg.bahr.core.localization.generated.resources.host_manual_review
@@ -95,6 +100,8 @@ import eg.bahr.core.localization.generated.resources.host_mark_paid
 import eg.bahr.core.localization.generated.resources.host_mark_paid_body
 import eg.bahr.core.localization.generated.resources.host_mark_paid_title
 import eg.bahr.core.localization.generated.resources.host_paid
+import eg.bahr.core.localization.generated.resources.host_pickup_bookings
+import eg.bahr.core.localization.generated.resources.host_pickup_gone
 import eg.bahr.core.localization.generated.resources.host_seats_count
 import eg.bahr.core.localization.generated.resources.host_unpaid
 import eg.bahr.core.localization.generated.resources.note_counter
@@ -102,7 +109,13 @@ import eg.bahr.core.localization.generated.resources.note_too_long
 import eg.bahr.core.localization.generated.resources.settings_language_arabic
 import eg.bahr.core.localization.generated.resources.settings_language_english
 import eg.bahr.core.localization.localizedMessage
+import eg.bahr.feature.hostworkspace.model.HostDeparturePickupDto
+import eg.bahr.feature.hostworkspace.presentation.components.PickupChoices
+import eg.bahr.feature.hostworkspace.presentation.components.PickupOption
 import eg.bahr.feature.hostworkspace.presentation.components.cairoTime
+import eg.bahr.feature.hostworkspace.presentation.components.pickupLine
+import eg.bahr.feature.hostworkspace.presentation.components.pickupPlace
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -119,8 +132,16 @@ internal fun HostSheet(
     if (inSheet) BahrBottomSheet(props = props, content = content) else BahrBottomSheetContent(props, content = content)
 }
 
+/** MK-M1: the date's pickups for a sheet (its manifest's `pickups`) and the date, for a time past midnight. */
+internal class SheetPickups(
+    val list: List<HostDeparturePickupDto> = emptyList(),
+    val date: LocalDate? = null,
+)
+
 internal class BroadcastActions(
     val onMessage: (String) -> Unit = {},
+    /** MK-M1: one pickup's travellers, or (null) everyone. */
+    val onPickup: (String?) -> Unit = {},
     val onReview: () -> Unit = {},
     val onEdit: () -> Unit = {},
     val onSend: () -> Unit = {},
@@ -138,6 +159,7 @@ internal fun BroadcastSheet(
     bookings: Int,
     actions: BroadcastActions,
     inSheet: Boolean = true,
+    pickups: SheetPickups = SheetPickups(),
 ) {
     val confirming = form.step == BroadcastStep.Confirm
     val props =
@@ -186,14 +208,58 @@ internal fun BroadcastSheet(
                         ).background(BahrTheme.colors.surfaceLow)
                         .padding(BahrSpacing.md),
             )
-            SheetLine(stringResource(Res.string.host_broadcast_confirm, dayLabel, bookings))
+            // MK-M1: to one pickup's travellers, the confirm names it and its own count.
+            val to = form.pickupId?.let { id -> pickups.list.firstOrNull { it.pickup.id == id } }
+            if (to != null) {
+                SheetLine(stringResource(Res.string.host_broadcast_confirm_pickup, pickupPlace(to.pickup), dayLabel, to.bookings))
+            } else {
+                SheetLine(stringResource(Res.string.host_broadcast_confirm, dayLabel, bookings))
+            }
             SheetLine(stringResource(Res.string.host_broadcast_once))
         } else {
             SheetLine(stringResource(Res.string.host_broadcast_how))
+            BroadcastAudience(form, bookings, pickups, actions.onPickup)
             MessageField(form, actions.onMessage)
         }
         form.problem?.let { SheetProblem(broadcastProblemText(it)) }
     }
+}
+
+/**
+ * MK-M1: who the message goes to on a trip with several pickups: everyone, or one pickup's travellers. A pickup nobody
+ * boards at is offered but disabled: the server would answer NO_RECIPIENTS.
+ */
+@Composable
+private fun BroadcastAudience(
+    form: BroadcastForm,
+    bookings: Int,
+    pickups: SheetPickups,
+    onPickup: (String?) -> Unit,
+) {
+    if (pickups.list.size < 2) return
+    val everyone =
+        PickupOption(
+            id = null,
+            title = stringResource(Res.string.host_broadcast_everyone),
+            detail = pluralStringResource(Res.plurals.host_pickup_bookings, bookings, bookings),
+        )
+    val options =
+        listOf(everyone) +
+            pickups.list.map {
+                PickupOption(
+                    id = it.pickup.id,
+                    title = pickupLine(it.pickup, pickups.date),
+                    detail = pluralStringResource(Res.plurals.host_pickup_bookings, it.bookings, it.bookings),
+                    enabled = it.bookings > 0,
+                )
+            }
+    PickupChoices(
+        label = stringResource(Res.string.host_broadcast_to),
+        options = options,
+        selectedId = form.pickupId,
+        onSelect = onPickup,
+        enabled = !form.sending,
+    )
 }
 
 /** A multi-line message box with its counter, drawn like the review page's text box. */
@@ -261,6 +327,7 @@ private fun broadcastProblemText(problem: BroadcastProblem): String =
         BroadcastProblem.NoRecipients -> stringResource(Res.string.host_broadcast_no_recipients)
         BroadcastProblem.NotOpen -> stringResource(Res.string.host_broadcast_not_open)
         BroadcastProblem.Rejected -> stringResource(Res.string.host_broadcast_rejected, HostDepartureViewModel.BROADCAST_MAX)
+        BroadcastProblem.PickupGone -> stringResource(Res.string.host_pickup_gone)
         is BroadcastProblem.Other -> problem.error.localizedMessage()
     }
 
@@ -271,6 +338,8 @@ internal class ManualActions(
     val onPaid: (Boolean) -> Unit = {},
     val onLocale: (String) -> Unit = {},
     val onNote: (String) -> Unit = {},
+    /** MK-M1: where the guest boards. */
+    val onPickup: (String) -> Unit = {},
     val onReview: () -> Unit = {},
     val onEdit: () -> Unit = {},
     val onAdd: () -> Unit = {},
@@ -287,6 +356,7 @@ internal fun ManualBookingSheet(
     dayLabel: String,
     actions: ManualActions,
     inSheet: Boolean = true,
+    pickups: SheetPickups = SheetPickups(),
 ) {
     val reviewing = form.step == ManualStep.Review
     val primary =
@@ -326,7 +396,7 @@ internal fun ManualBookingSheet(
             dismissible = !form.sending,
         )
     HostSheet(inSheet, props) {
-        if (reviewing) ManualReview(form) else ManualFields(form, dayLabel, actions)
+        if (reviewing) ManualReview(form, pickups) else ManualFields(form, dayLabel, actions, pickups)
         form.problem?.let { SheetProblem(manualProblemText(it)) }
     }
 }
@@ -336,6 +406,7 @@ private fun ColumnScope.ManualFields(
     form: ManualForm,
     dayLabel: String,
     actions: ManualActions,
+    pickups: SheetPickups,
 ) {
     SheetLine(stringResource(Res.string.host_manual_intro, dayLabel))
     BahrFormField(
@@ -392,6 +463,17 @@ private fun ColumnScope.ManualFields(
                     onDecrease = { actions.onParty(form.partySize - 1) },
                     onIncrease = { actions.onParty(form.partySize + 1) },
                 ),
+        )
+    }
+    // MK-M1: where the guest boards, on a trip with several pickups (the server takes an only one by itself).
+    if (pickups.list.size > 1) {
+        PickupChoices(
+            label = stringResource(Res.string.host_manual_pickup),
+            options = pickups.list.map { PickupOption(id = it.pickup.id, title = pickupLine(it.pickup, pickups.date)) },
+            selectedId = form.pickupId,
+            onSelect = { id -> id?.let(actions.onPickup) },
+            enabled = !form.sending,
+            error = if (form.checked && form.pickupMissing) stringResource(Res.string.host_manual_pickup_missing) else null,
         )
     }
     Row(
@@ -461,7 +543,10 @@ private fun ColumnScope.ManualFields(
 }
 
 @Composable
-private fun ColumnScope.ManualReview(form: ManualForm) {
+private fun ColumnScope.ManualReview(
+    form: ManualForm,
+    pickups: SheetPickups,
+) {
     Column(
         modifier =
             Modifier
@@ -477,6 +562,9 @@ private fun ColumnScope.ManualReview(form: ManualForm) {
             stringResource(Res.string.host_manual_party),
             pluralStringResource(Res.plurals.host_seats_count, form.partySize, form.partySize),
         )
+        form.pickupId
+            ?.let { id -> pickups.list.firstOrNull { it.pickup.id == id } }
+            ?.let { ReviewFact(stringResource(Res.string.host_manual_pickup), pickupLine(it.pickup, pickups.date)) }
         ReviewFact(
             stringResource(Res.string.host_manual_paid),
             stringResource(if (form.paid) Res.string.host_paid else Res.string.host_unpaid),
@@ -533,6 +621,7 @@ private fun manualProblemText(problem: ManualProblem): String =
         ManualProblem.Rejected -> stringResource(Res.string.host_manual_rejected)
         ManualProblem.RetrySafe -> stringResource(Res.string.host_manual_retry_safe)
         ManualProblem.KeyReused -> stringResource(Res.string.host_manual_key_reused)
+        ManualProblem.PickupGone -> stringResource(Res.string.host_pickup_gone)
         is ManualProblem.Other -> problem.error.localizedMessage()
     }
 

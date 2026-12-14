@@ -50,6 +50,7 @@ import eg.bahr.core.localization.generated.resources.booking_method_test_note
 import eg.bahr.core.localization.generated.resources.booking_method_vf
 import eg.bahr.core.localization.generated.resources.booking_method_vf_note
 import eg.bahr.core.localization.generated.resources.booking_pay_attempts_exhausted
+import eg.bahr.core.localization.generated.resources.booking_pay_pickup_gone
 import eg.bahr.core.localization.generated.resources.booking_pay_too_late
 import eg.bahr.core.localization.generated.resources.booking_pay_with
 import eg.bahr.core.localization.generated.resources.booking_payer_card_name
@@ -58,6 +59,7 @@ import eg.bahr.core.localization.generated.resources.booking_payer_vf_number
 import eg.bahr.core.localization.generated.resources.error_payment_declined
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.feature.booking.presentation.PayerForm
 import eg.bahr.feature.booking.presentation.PaymentMethod
 import org.jetbrains.compose.resources.stringResource
@@ -274,6 +276,7 @@ internal fun PaymentProblem(
             // Known from the refusal or from a HELD read without methods: said the same way either way.
             attemptsExhausted -> stringResource(Res.string.booking_pay_attempts_exhausted)
             error is AppError.Api && error.code == ApiErrorCodes.HOLD_EXPIRED -> stringResource(Res.string.booking_pay_too_late)
+            error is AppError.Api && error.reason == ApiErrorReasons.PICKUP_UNKNOWN -> stringResource(Res.string.booking_pay_pickup_gone)
             error != null -> error.localizedMessage()
             declined -> stringResource(Res.string.error_payment_declined)
             else -> return

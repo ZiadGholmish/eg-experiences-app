@@ -10,11 +10,13 @@ import eg.bahr.core.common.text.codePointLength
 import eg.bahr.core.datastore.ActiveHoldStore
 import eg.bahr.core.datastore.StoredHold
 import eg.bahr.core.network.ApiErrorCodes
+import eg.bahr.core.network.ApiErrorReasons
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingTripDto
 import eg.bahr.feature.booking.model.GuestRequest
+import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.NOTE_MAX_LENGTH
 import eg.bahr.feature.booking.model.PlaceHoldRequest
 import eg.bahr.feature.booking.navigation.HoldRoute
@@ -73,7 +75,26 @@ internal data class BookingUiState(
      * which any edit clears: no edit lifts a block. Gone once its time has passed, which brings the button back.
      */
     val holdBlock: HoldBlock? = null,
+    /** The pickup point picked (MK-M1); preselected when the trip has only one, null on a trip with none. */
+    val selectedPickupId: String? = null,
+    /**
+     * The server refused the pickup sent (`PICKUP_UNKNOWN`, `PICKUP_REQUIRED`): the trip's pickups were read again and the
+     * bar asks for one anew. Cleared by the next pick.
+     */
+    val pickupChanged: Boolean = false,
 ) {
+    /** The trip's pickup points (MK-M1), each with its time on the selected date. */
+    val pickupChoices: List<PickupChoice>
+        get() = trip?.pickupChoices(selectedDeparture).orEmpty()
+
+    /** The pickup the hold names: one of the trip's live pickups, else none. */
+    val selectedPickupIdOrNull: String?
+        get() = selectedPickupId?.takeIf { id -> trip?.livePickups().orEmpty().any { it.id == id } }
+
+    /** A trip with several pickups needs one picked before the hold (the server says `PICKUP_REQUIRED` otherwise). */
+    val needsPickup: Boolean
+        get() = trip?.livePickups().orEmpty().size > 1 && selectedPickupIdOrNull == null
+
     /**
      * The live dates when they have answered, else the trip's own `dates` (the same shape, read with
      * the trip), so a failed departures call still leaves the screen bookable.
@@ -141,7 +162,8 @@ internal data class BookingUiState(
                 partySize in MIN_PARTY_SIZE..partyCap &&
                 isNameValid &&
                 isPhoneValid &&
-                !isNoteTooLong
+                !isNoteTooLong &&
+                !needsPickup
 
     companion object {
         const val MIN_PARTY_SIZE = 1
@@ -203,7 +225,13 @@ internal class BookingViewModel(
         viewModelScope.launch {
             when (val trip = repository.tripBySlug(slug)) {
                 is AppResult.Success ->
-                    _uiState.update { it.copy(isLoading = false, trip = trip.data).withValidParty().keepingSelection() }
+                    _uiState.update {
+                        it
+                            .copy(isLoading = false, trip = trip.data)
+                            .withValidParty()
+                            .keepingSelection()
+                            .withValidPickup()
+                    }
                 is AppResult.Failure ->
                     _uiState.update { it.copy(isLoading = false, loadError = trip.error) }
             }
@@ -219,6 +247,21 @@ internal class BookingViewModel(
                 state.copy(selectedDepartureId = departureId, holdError = null, holdExpired = false).withValidParty()
             } else {
                 state
+            }
+        }
+    }
+
+    /** A pickup point (MK-M1); only one of the trip's own is taken. */
+    fun selectPickup(pickupId: String) {
+        _uiState.update { state ->
+            if (state.trip
+                    ?.livePickups()
+                    .orEmpty()
+                    .none { it.id == pickupId }
+            ) {
+                state
+            } else {
+                state.copy(selectedPickupId = pickupId, pickupChanged = false, holdError = null)
             }
         }
     }
@@ -311,6 +354,7 @@ internal class BookingViewModel(
                 partySize = state.partySize,
                 guest = GuestRequest(name = state.guestName.trim(), phone = state.cleanGuestPhone),
                 note = state.cleanNote,
+                pickupId = state.selectedPickupIdOrNull,
             )
         viewModelScope.launch {
             // One hold at a time. The back stack guards this within a session (navigateToBooking);
@@ -318,7 +362,13 @@ internal class BookingViewModel(
             when (val existing = liveStoredHold()) {
                 is StoredHoldCheck.Live -> {
                     // No hold is placed, so nothing took the note: the checkout sends it with the payment (MN-M1).
-                    _uiState.update { it.copy(isPlacingHold = false, held = existing.route.copy(note = request.note), heldAlready = true) }
+                    _uiState.update {
+                        it.copy(
+                            isPlacingHold = false,
+                            held = existing.route.copy(note = request.note, pickupId = request.pickupId),
+                            heldAlready = true,
+                        )
+                    }
                     return@launch
                 }
                 is StoredHoldCheck.Unknown -> {
@@ -331,18 +381,7 @@ internal class BookingViewModel(
                 is AppResult.Success -> {
                     val seats = result.data
                     val receivedAt = clock.now()
-                    val route =
-                        HoldRoute(
-                            ref = seats.ref,
-                            holdExpiresAt = seats.holdExpiresAt,
-                            serverNow = seats.serverNow,
-                            totalAmount = seats.total.amount,
-                            totalCurrency = seats.total.currencyCode,
-                            totalPiastres = seats.total.amountPiastres,
-                            guestPhone = request.guest.phone,
-                            paymentMethods = seats.paymentMethods,
-                            note = request.note,
-                        )
+                    val route = holdRouteOf(seats, request)
                     // Stored before the hold screen opens, so there is never a live hold on screen
                     // that a restart would forget.
                     val stored = storeHold(StoredHold(seats.ref, request.guest.phone, seats.holdExpiresAt, seats.serverNow))
@@ -361,6 +400,10 @@ internal class BookingViewModel(
                         onHoldBlocked(block.retryAfterSeconds)
                         return@launch
                     }
+                    if (result.error.isPickupRefused()) {
+                        onPickupRefused()
+                        return@launch
+                    }
                     _uiState.update { it.copy(isPlacingHold = false, holdError = result.error) }
                     // The seat counts on screen were wrong (someone else took the seats, or booking
                     // closed): re-read them rather than let the user try the same date again blind.
@@ -368,6 +411,35 @@ internal class BookingViewModel(
                 }
             }
         }
+    }
+
+    /** What the held seats screen opens with: the server's answer, and what this request sent that checkout sends again. */
+    private fun holdRouteOf(
+        seats: HeldSeatsDto,
+        request: PlaceHoldRequest,
+    ) = HoldRoute(
+        ref = seats.ref,
+        holdExpiresAt = seats.holdExpiresAt,
+        serverNow = seats.serverNow,
+        totalAmount = seats.total.amount,
+        totalCurrency = seats.total.currencyCode,
+        totalPiastres = seats.total.amountPiastres,
+        guestPhone = request.guest.phone,
+        paymentMethods = seats.paymentMethods,
+        note = request.note,
+        // MK-M1 (review #6): this hold took the pickup itself, so checkout sends none; sending it again could only fail
+        // (PICKUP_UNKNOWN) if staff took it off meanwhile, after they had already moved this hold.
+        pickupId = null,
+    )
+
+    /**
+     * The pickup sent is not one of the trip's now (staff changed the list since it was read), or the trip gained a second
+     * one: the trip is read again, a refused pick dropped (an only pickup is picked again), and the bar asks for one.
+     */
+    private suspend fun onPickupRefused() {
+        _uiState.update { it.copy(isPlacingHold = false, holdError = null, selectedPickupId = null, pickupChanged = true) }
+        val trip = (repository.tripBySlug(slug) as? AppResult.Success)?.data
+        _uiState.update { state -> (if (trip != null) state.copy(trip = trip) else state).withValidPickup() }
     }
 
     /**
@@ -494,6 +566,18 @@ internal class BookingViewModel(
      */
     private fun BookingUiState.withValidParty(): BookingUiState =
         copy(partySize = partySize.coerceIn(BookingUiState.MIN_PARTY_SIZE, partyCap))
+
+    /** A pick that is not (any more) one of the trip's is dropped; a trip's only pickup is picked for the person. */
+    private fun BookingUiState.withValidPickup(): BookingUiState {
+        val pickups = trip?.livePickups().orEmpty()
+        val kept = selectedPickupId?.takeIf { id -> pickups.any { it.id == id } }
+        return copy(selectedPickupId = kept ?: pickups.singleOrNull()?.id)
+    }
+
+    private fun AppError.isPickupRefused(): Boolean =
+        this is AppError.Api &&
+            code == ApiErrorCodes.VALIDATION_FAILED &&
+            (reason == ApiErrorReasons.PICKUP_UNKNOWN || reason == ApiErrorReasons.PICKUP_REQUIRED)
 
     private fun AppError.asHoldBlocked(): AppError.Api? = (this as? AppError.Api)?.takeIf { it.code == ApiErrorCodes.HOLD_BLOCKED }
 

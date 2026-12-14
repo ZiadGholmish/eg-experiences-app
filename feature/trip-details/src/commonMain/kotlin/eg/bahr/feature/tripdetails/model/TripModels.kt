@@ -68,6 +68,30 @@ internal data class TripDetailDto(
     val media: List<TripMediaDto>? = null,
     val likeCount: Int = 0,
     val likedByMe: Boolean? = null,
+    /**
+     * Since MK-B1: the trip's pickup points in route order, each with its usual time (the first is [departure]'s place).
+     * Empty on a trip with none, and from an older server.
+     */
+    val pickups: List<TripPickupDto> = emptyList(),
+)
+
+/**
+ * openapi `Pickup` (MK-B1): where the bus stops to take travellers, and its usual time there ([timeLocal], the trip's
+ * usual start plus [offsetMinutes]). [dayOffset] 1: that time is on the day after the departure's date.
+ */
+@Serializable
+internal data class TripPickupDto(
+    val id: String,
+    val placeName: String? = null,
+    val city: String? = null,
+    val governorate: String? = null,
+    val lat: Double,
+    val lng: Double,
+    val offsetMinutes: Int,
+    val timeLocal: String? = null,
+    val position: Int,
+    val removed: Boolean? = null,
+    val dayOffset: Int? = null,
 )
 
 /**

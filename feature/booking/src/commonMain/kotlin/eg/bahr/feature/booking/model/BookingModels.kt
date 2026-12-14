@@ -31,6 +31,49 @@ internal data class BookingTripDto(
     val price: MoneyDto,
     val dates: List<BookingDepartureDto> = emptyList(),
     val policy: BookingPolicyDto? = null,
+    /**
+     * Since MK-B1: the trip's pickup points in route order, each with its usual time. With 2+ the hold needs a
+     * `pickupId` (else VALIDATION_FAILED, reason `PICKUP_REQUIRED`); with one the server takes it; empty on a trip with none.
+     */
+    val pickups: List<PickupDto> = emptyList(),
+)
+
+/**
+ * openapi `Pickup` (MK-B1): where the bus stops to take travellers and when. [timeLocal] is the departure's start plus
+ * [offsetMinutes]: the trip's usual time on `TripDetail`, that date's own on a `Booking`. [dayOffset] 1: [timeLocal] is
+ * on the day after the departure's date (a pickup past midnight). [removed]: only on a booking whose pickup was since
+ * taken off the trip.
+ */
+@Serializable
+internal data class PickupDto(
+    val id: String,
+    val placeName: String? = null,
+    val city: String? = null,
+    val governorate: String? = null,
+    val lat: Double,
+    val lng: Double,
+    val offsetMinutes: Int,
+    val timeLocal: String? = null,
+    val position: Int,
+    val removed: Boolean? = null,
+    val dayOffset: Int? = null,
+)
+
+/**
+ * openapi `DeparturePickupTime` (MK-B1), on `getTrip`'s `dates` only: when the bus is at [pickupId] on that date.
+ * `listTripDepartures` does not carry it, so the screen looks a date's times up in the trip's own dates first.
+ */
+@Serializable
+internal data class DeparturePickupTimeDto(
+    val pickupId: String,
+    val timeLocal: String,
+    val dayOffset: Int? = null,
+)
+
+/** openapi `ChangePickupRequest` (`changeMyBookingPickup`, MK-B1). */
+@Serializable
+internal data class ChangePickupRequest(
+    val pickupId: String,
 )
 
 /** openapi `TripDetail.policy`. [maxPartySize] is the stepper's upper bound (`policy.maxPartySize`). */
@@ -63,6 +106,8 @@ internal data class BookingDepartureDto(
     val bookable: Boolean,
     val unavailableReason: String? = null,
     val price: MoneyDto,
+    /** Since MK-B1, on `getTrip`'s `dates` only (absent from `listTripDepartures`): each pickup's time on this date. */
+    val pickupTimes: List<DeparturePickupTimeDto>? = null,
 )
 
 /**
@@ -75,6 +120,8 @@ internal data class PlaceHoldRequest(
     val partySize: Int,
     val guest: GuestRequest,
     val note: String? = null,
+    /** Since MK-B1: where the party boards, one of the trip's pickups; required when it has 2+, left out when it has none. */
+    val pickupId: String? = null,
 )
 
 /** openapi `PlaceHoldRequest.note` / `StartPaymentRequest.note` `maxLength`, counted in Unicode code points (MN-B1). */
@@ -202,6 +249,12 @@ internal data class BookingDto(
      * answer is stored), so it shows offline too.
      */
     val note: String? = null,
+    /**
+     * Since MK-B1, on every answer that is a `Booking`: where it boards and when the bus is there on its date ([departure]
+     * shows the same place and time). Absent on a trip without pickup points. Kept with the booking on the phone (the raw
+     * answer is stored), so the ticket shows it offline, and replaced by `changeMyBookingPickup`'s answer.
+     */
+    val pickup: PickupDto? = null,
 )
 
 /**
@@ -358,6 +411,11 @@ internal data class StartPaymentRequest(
      * (`HoldRoute.note`), and the same again on a retry.
      */
     val note: String? = null,
+    /**
+     * Since MK-B1: the pickup chosen on the date + party step, replacing the hold's; left out, the hold's is kept. Sent as
+     * [note] is, for a hold that step handed over without placing it (`HoldRoute.pickupId`).
+     */
+    val pickupId: String? = null,
 )
 
 /** openapi `StartPaymentRequest.payer`: who pays. [phone] is the Vodafone Cash number when paying with it. */

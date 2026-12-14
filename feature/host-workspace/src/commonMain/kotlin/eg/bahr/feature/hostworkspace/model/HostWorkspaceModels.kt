@@ -125,6 +125,38 @@ internal data class HostDepartureDto(
     val money: HostEarningsFiguresDto? = null,
     /** Since MW2-B1: the date's WhatsApp group link (`setGroupLink`); null while it has none, and from an older server. */
     val groupLink: HostGroupLinkDto? = null,
+    /**
+     * Since MK-B1: the manifest grouped by pickup point, in route order (then any pickup a booking still names that was
+     * taken off the trip), each with this date's time there and the server's counts. Empty on a trip without pickups.
+     */
+    val pickups: List<HostDeparturePickupDto> = emptyList(),
+)
+
+/** openapi `HostDeparturePickup` (MK-B1): one pickup point of the date and who boards there. */
+@Serializable
+internal data class HostDeparturePickupDto(
+    val pickup: HostPickupDto,
+    val bookings: Int,
+    val seats: Int,
+)
+
+/**
+ * openapi `Pickup` (MK-B1): where the bus stops and when, on this date. [dayOffset] 1: [timeLocal] is on the day after the
+ * date (past midnight). [removed]: taken off the trip since (staff moved the bookings on dates to come).
+ */
+@Serializable
+internal data class HostPickupDto(
+    val id: String,
+    val placeName: String? = null,
+    val city: String? = null,
+    val governorate: String? = null,
+    val lat: Double,
+    val lng: Double,
+    val offsetMinutes: Int,
+    val timeLocal: String? = null,
+    val position: Int,
+    val removed: Boolean? = null,
+    val dayOffset: Int? = null,
 )
 
 /** openapi `HostDepartureGroupLink` (MW2-B1). [url] is the server's canonical `https://chat.whatsapp.com/<code>`. */
@@ -190,6 +222,8 @@ internal data class HostTravellerDto(
      * deleted their account, and from an older server. Plain text with its line breaks: shown as text, never markup.
      */
     val note: String? = null,
+    /** Since MK-B1: the pickup point it boards at, one of [HostDepartureDto.pickups]; null on a trip without pickups. */
+    val pickupId: String? = null,
 ) {
     val manual: Boolean get() = source == SOURCE_MANUAL
 
@@ -210,6 +244,8 @@ internal data class HostBroadcastDto(
 @Serializable
 internal data class BroadcastRequest(
     val message: String,
+    /** Since MK-B1: only the CONFIRMED travellers boarding at this pickup; left out, everyone on the date. */
+    val pickupId: String? = null,
 )
 
 /** openapi `HostBroadcastReceipt`. */
@@ -233,6 +269,8 @@ internal data class ManualBookingRequest(
      * `Idempotency-Key` stands for, so a retry sends the same one (it is kept in the form until it closes).
      */
     val note: String? = null,
+    /** Since MK-B1: where the guest boards; required when the trip has 2+ pickups (`PICKUP_REQUIRED`), else left out. */
+    val pickupId: String? = null,
 )
 
 /**
@@ -275,6 +313,8 @@ internal data class BoardedBookingDto(
     val paid: Boolean,
     val date: String,
     val trip: BoardedTripDto,
+    /** Since MK-B1: where this party boards and the bus's time there that day, so a party at the wrong stop shows. */
+    val pickup: HostPickupDto? = null,
 ) : BoardedTraveller
 
 @Serializable

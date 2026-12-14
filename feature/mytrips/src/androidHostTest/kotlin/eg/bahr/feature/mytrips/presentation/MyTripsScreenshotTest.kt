@@ -49,6 +49,7 @@ import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.mytrips.data.MyTripsFixtures
 import eg.bahr.feature.mytrips.model.MyBookingDto
+import eg.bahr.feature.mytrips.model.MyPickupDto
 import eg.bahr.feature.mytrips.presentation.components.PAID_WITH_TAG
 import eg.bahr.feature.mytrips.presentation.components.RATE_TRIP_TAG
 import kotlinx.coroutines.flow.flowOf
@@ -160,6 +161,25 @@ class MyTripsScreenshotTest {
     @Test
     fun allSectionsDarkEnglish() =
         shoot("mytrips_all_sections_dark", AppLanguage.ENGLISH, allSections, MyTripsFixtures.past(), theme = BahrThemeName.Dark)
+
+    /** MK-M1: the first booking boards at a pickup the bus reaches past midnight: its row says the time is the next day's. */
+    private val nextDayPickup =
+        allSections.copy(
+            upcoming =
+                SectionLoad.Loaded(
+                    MyTripsFixtures.upcoming().mapIndexed { i, booking ->
+                        if (i == 0) booking.copy(pickup = MyPickupDto(timeLocal = "00:15", dayOffset = 1)) else booking
+                    },
+                ),
+        )
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun pickupNextDayArabic() = shoot("mytrips_pickup_next_day", AppLanguage.ARABIC, nextDayPickup, MyTripsFixtures.past())
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun pickupNextDayEnglish() = shoot("mytrips_pickup_next_day", AppLanguage.ENGLISH, nextDayPickup, MyTripsFixtures.past())
 
     /**
      * MO-M1: no signal; the sections shown are the ones kept on the phone, and "Last updated" under the title says since

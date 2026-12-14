@@ -123,6 +123,54 @@ class CheckoutViewModelTest {
         }
 
     @Test
+    fun `the pickup picked before the hold was handed over is sent with the payment`() =
+        runViewModelTest {
+            // MK-M1: as the note, the pickup rides on startPayment for a hold the date + party step did not place.
+            val repo = repository()
+            val vm = started(repo, route = hold.copy(pickupId = "pk-nasr"))
+
+            vm.pay()
+            runCurrent()
+
+            assertEquals(
+                "pk-nasr",
+                repo.payments
+                    .single()
+                    .second.pickupId,
+            )
+            vm.onStop()
+        }
+
+    @Test
+    fun `a pickup the trip no longer has is said - and the next payment keeps the hold's own`() =
+        runViewModelTest {
+            val gone = AppError.Api(code = ApiErrorCodes.VALIDATION_FAILED, message = null, httpStatus = 400, reason = "PICKUP_UNKNOWN")
+            var first = true
+            val repo =
+                repository().apply {
+                    startPayment = { _, _ ->
+                        if (first) {
+                            first = false
+                            AppResult.Failure(gone)
+                        } else {
+                            AppResult.Success(BookingFixtures.paymentStarted())
+                        }
+                    }
+                }
+            val vm = started(repo, route = hold.copy(pickupId = "pk-gone"))
+
+            vm.pay()
+            runCurrent()
+            assertEquals(gone, vm.uiState.value.paymentError)
+            assertEquals(PaymentStep.Choosing, vm.uiState.value.payment)
+
+            vm.pay()
+            runCurrent()
+            assertEquals(listOf("pk-gone", null), repo.payments.map { it.second.pickupId })
+            vm.onStop()
+        }
+
+    @Test
     fun `without a note on the route the payment leaves the hold's note as it is`() =
         runViewModelTest {
             val repo = repository()

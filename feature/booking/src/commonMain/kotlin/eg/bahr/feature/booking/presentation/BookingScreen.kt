@@ -49,6 +49,7 @@ import eg.bahr.core.localization.generated.resources.booking_blocked_title
 import eg.bahr.core.localization.generated.resources.booking_blocked_why
 import eg.bahr.core.localization.generated.resources.booking_hold_cta
 import eg.bahr.core.localization.generated.resources.booking_hold_note
+import eg.bahr.core.localization.generated.resources.booking_pickup_changed
 import eg.bahr.core.localization.generated.resources.booking_price_per_person
 import eg.bahr.core.localization.generated.resources.booking_step_title
 import eg.bahr.core.localization.generated.resources.error_hold_expired
@@ -64,6 +65,7 @@ import eg.bahr.feature.booking.presentation.components.DateRows
 import eg.bahr.feature.booking.presentation.components.GuestDetails
 import eg.bahr.feature.booking.presentation.components.NoteToHostField
 import eg.bahr.feature.booking.presentation.components.PartyStepper
+import eg.bahr.feature.booking.presentation.components.PickupRows
 import eg.bahr.feature.booking.presentation.components.PriceSummary
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -129,7 +131,8 @@ internal fun BookingScreen(
         val loadError = state.loadError
         Box(modifier = Modifier.weight(1f)) {
             when {
-                trip != null -> BookingForm(state, trip, formActions, onNoteChange = viewModel::setNote)
+                trip != null ->
+                    BookingForm(state, trip, formActions, onNoteChange = viewModel::setNote, onSelectPickup = viewModel::selectPickup)
                 // M6-M4: the trip could not be read for want of a network.
                 loadError?.isOffline == true -> BahrNoConnectionView(onRetry = viewModel::load, ground = BahrLottie.Ground.Background)
                 loadError != null ->
@@ -161,6 +164,7 @@ private fun BookingForm(
     trip: BookingTripDto,
     actions: BookingFormActions,
     onNoteChange: (String) -> Unit,
+    onSelectPickup: (pickupId: String) -> Unit,
 ) {
     Column(
         modifier =
@@ -176,6 +180,13 @@ private fun BookingForm(
             departures = state.departures,
             selectedId = state.selectedDeparture?.id,
             onSelect = actions.onSelectDeparture,
+        )
+        // MK-M1: where the party boards, with each pickup's time on the date picked (none on a trip without pickups).
+        PickupRows(
+            choices = state.pickupChoices,
+            selectedId = state.selectedPickupIdOrNull,
+            date = state.selectedDeparture?.date,
+            onSelect = onSelectPickup,
         )
         PartyStepper(
             partySize = state.partySize,
@@ -251,6 +262,7 @@ private fun HoldBar(
                 when {
                     state.holdError != null -> state.holdError.localizedMessage()
                     state.holdExpired -> stringResource(Res.string.error_hold_expired)
+                    state.pickupChanged -> stringResource(Res.string.booking_pickup_changed)
                     else -> null
                 }
             message?.let {

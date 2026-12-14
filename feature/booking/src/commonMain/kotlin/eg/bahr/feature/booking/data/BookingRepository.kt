@@ -113,6 +113,16 @@ internal interface BookingRepository {
         idempotencyKey: String,
     ): AppResult<BookingDto>
 
+    /**
+     * `changeMyBookingPickup` (MK-M1): [ref] boards at [pickupId] from now on. The booking answered replaces the one kept
+     * on the phone at once (details and My trips row), so the ticket shows the new pickup offline too. The boarding code
+     * does not name the pickup, so it is kept as it is.
+     */
+    suspend fun changePickup(
+        ref: String,
+        pickupId: String,
+    ): AppResult<BookingDto>
+
     /** Whether someone is signed in (M3-M1: paying needs a customer's token); the checkout fills the payer's name from it. */
     val session: StateFlow<SessionState>
 
@@ -346,6 +356,29 @@ internal class DefaultBookingRepository(
         forgetTicket(ref)
         // The cancelled booking replaces the kept one at once, in its details and its My trips rows (saveDetail), so offline
         // neither shows it as still booked. It carries no tag: the next read asks for it whole.
+        if (epoch != null && authSession.load() is SessionState.SignedIn) {
+            keep(answer.data, etag = null, fetchedAt = answer.serverTime ?: booking.serverInstant(), tag = answer.language, epoch = epoch)
+        }
+        return AppResult.Success(booking)
+    }
+
+    override suspend fun changePickup(
+        ref: String,
+        pickupId: String,
+    ): AppResult<BookingDto> {
+        val epoch = safely { store.epoch() }
+        val answer =
+            when (val result = api.changePickup(ref, pickupId)) {
+                is AppResult.Failure -> return result
+                // A PATCH has no 304; anything but a body would break the contract.
+                is AppResult.Success -> result.data as? Conditional.Fresh ?: return AppResult.Failure(AppError.Serialization("no body"))
+            }
+        val booking =
+            when (val read = decodeContract<BookingDto>(answer.data)) {
+                is AppResult.Failure -> return read
+                is AppResult.Success -> read.data
+            }
+        // As a cancel's answer: it replaces the kept booking, untagged, so the next read asks for it whole.
         if (epoch != null && authSession.load() is SessionState.SignedIn) {
             keep(answer.data, etag = null, fetchedAt = answer.serverTime ?: booking.serverInstant(), tag = answer.language, epoch = epoch)
         }

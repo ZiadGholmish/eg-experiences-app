@@ -55,7 +55,25 @@ internal data class BookingConfirmedUiState(
      * needs the server (cancel, "Rate your trip") is disabled with its reason. WhatsApp, the calendar and directions stay.
      */
     val offline: Boolean = false,
-)
+    /**
+     * MK-M1: the pickups the booking may move to (its trip's, with their times on its date), on the details only; null
+     * when no change is offered (one pickup, the date closed, the server said it is too late, or not read yet).
+     */
+    val pickupChoices: List<PickupChoice>? = null,
+    /** The "Change pickup" sheet, while open. */
+    val pickupSheet: PickupSheet? = null,
+) {
+    /**
+     * Whether the details show "Change pickup": the trip's choices were read, or (review #4) the phone is offline and the
+     * booking is certain to have another pickup to move to, so the entry shows disabled, saying it needs a connection.
+     * Opened cold offline the trip cannot be read; a booking at a later stop than the first (`position` > 0) proves the
+     * trip has several. One at the first stop proves nothing, and a disabled entry that never works is not shown.
+     */
+    val pickupOffered: Boolean
+        get() =
+            pickupChoices != null ||
+                (offline && booking?.mayChangePickup == true && (booking.pickup?.position ?: 0) > 0)
+}
 
 /** The boarding QR's part of the ticket (M5-M4, openapi `getBookingTicket`). */
 internal sealed interface BoardingCode {
@@ -237,6 +255,7 @@ internal class BookingConfirmedViewModel(
                                 it.copy(isLoading = false, booking = result.data, boarding = boarding, keptSince = null)
                             }
                             loadQuote(result.data)
+                            loadPickups(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -324,6 +343,7 @@ internal class BookingConfirmedViewModel(
                             val boarding = boardingFor(result.data, early, shown = _uiState.value.boarding as? BoardingCode.Shown)
                             _uiState.update { it.copy(booking = result.data, boarding = boarding, keptSince = null) }
                             loadQuote(result.data)
+                            loadPickups(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -338,6 +358,100 @@ internal class BookingConfirmedViewModel(
                     }
                 }
             }
+    }
+
+    // ---------- changing the pickup (MK-M1) ----------
+
+    private var pickupsJob: Job? = null
+    private var pickupChangeJob: Job? = null
+
+    /**
+     * The trip's pickups for [booking], read on the details only and only for a booking that may still move. A failed read
+     * offers nothing and keeps what was offered; an open sheet is left alone (it has its own choices).
+     */
+    private fun loadPickups(booking: BookingDto) {
+        val slug = booking.trip?.slug
+        if (!offersCancel || !booking.mayChangePickup || slug == null) {
+            pickupsJob?.cancel()
+            _uiState.update { it.copy(pickupChoices = null) }
+            return
+        }
+        if (_uiState.value.pickupSheet != null) return
+        pickupsJob?.cancel()
+        pickupsJob =
+            viewModelScope.launch {
+                val trip = (repository.tripBySlug(slug) as? AppResult.Success)?.data ?: return@launch
+                _uiState.update { it.copy(pickupChoices = trip.pickupChoicesFor(booking)) }
+            }
+    }
+
+    /** "Change pickup": the sheet, on the booking's own pickup. Offline it is disabled, never queued (MO-M3). */
+    fun openPickupChange() {
+        val state = _uiState.value
+        val choices = state.pickupChoices ?: return
+        if (state.offline || state.pickupSheet != null) return
+        _uiState.update { it.copy(pickupSheet = PickupSheet(choices, selectedId = state.booking?.pickup?.id)) }
+    }
+
+    fun selectSheetPickup(pickupId: String) = updatePickupSheet { if (it.sending) it else it.copy(selectedId = pickupId, problem = null) }
+
+    /** Back, a swipe, "Keep this pickup": closed unless a change is on its way. */
+    fun dismissPickupChange() {
+        val sheet = _uiState.value.pickupSheet ?: return
+        if (sheet.sending) return
+        _uiState.update { it.copy(pickupSheet = null) }
+    }
+
+    /**
+     * The sheet's confirm: `changeMyBookingPickup`. Done → the booking answered replaces the ticket (and the kept copy, in
+     * the repository); the boarding code stays, as it does not name the pickup. Too late → said, and no longer offered.
+     * The pickup gone → the choices read again. Anything else → said; sending again is safe.
+     */
+    fun confirmPickupChange() {
+        val state = _uiState.value
+        if (state.offline) return
+        val sheet = state.pickupSheet ?: return
+        val pickupId = sheet.selectedId ?: return
+        if (!sheet.canConfirm(state.booking?.pickup?.id)) return
+        updatePickupSheet { it.copy(sending = true, problem = null) }
+        pickupChangeJob =
+            viewModelScope.launch {
+                when (val result = repository.changePickup(ref, pickupId)) {
+                    is AppResult.Success ->
+                        _uiState.update { it.copy(booking = result.data, pickupSheet = null, keptSince = null) }
+                    is AppResult.Failure -> pickupChangeFailed(result.error)
+                }
+            }
+    }
+
+    private suspend fun pickupChangeFailed(error: AppError) {
+        val api = error as? AppError.Api
+        when {
+            api?.code == ApiErrorCodes.CONFLICT && api.reason == ApiErrorReasons.PICKUP_CHANGE_CLOSED -> {
+                _uiState.update { it.copy(pickupChoices = null) }
+                updatePickupSheet { it.copy(sending = false, problem = PickupProblem.Closed) }
+            }
+            api?.code == ApiErrorCodes.VALIDATION_FAILED && api.reason == ApiErrorReasons.PICKUP_UNKNOWN -> {
+                val booking = _uiState.value.booking
+                val trip = booking?.trip?.slug?.let { (repository.tripBySlug(it) as? AppResult.Success)?.data }
+                val choices = if (booking != null) trip?.pickupChoicesFor(booking) else null
+                _uiState.update { it.copy(pickupChoices = choices ?: it.pickupChoices) }
+                updatePickupSheet { sheet ->
+                    val fresh = choices ?: sheet.choices
+                    sheet.copy(
+                        choices = fresh,
+                        selectedId = sheet.selectedId?.takeIf { id -> fresh.any { it.id == id } } ?: booking?.pickup?.id,
+                        sending = false,
+                        problem = PickupProblem.Gone,
+                    )
+                }
+            }
+            else -> updatePickupSheet { it.copy(sending = false, problem = PickupProblem.Failed(error)) }
+        }
+    }
+
+    private fun updatePickupSheet(change: (PickupSheet) -> PickupSheet) {
+        _uiState.update { state -> state.pickupSheet?.let { state.copy(pickupSheet = change(it)) } ?: state }
     }
 
     // ---------- cancelling (M6-M1) ----------
@@ -503,7 +617,14 @@ internal class BookingConfirmedViewModel(
         cancelKey = null
         repository.forgetTicket(ref)
         _uiState.update {
-            it.copy(booking = booking, boarding = BoardingCode.None, cancelOffer = CancelOffer.None, cancelSheet = null, keptSince = null)
+            it.copy(
+                booking = booking,
+                boarding = BoardingCode.None,
+                cancelOffer = CancelOffer.None,
+                cancelSheet = null,
+                keptSince = null,
+                pickupChoices = null,
+            )
         }
     }
 

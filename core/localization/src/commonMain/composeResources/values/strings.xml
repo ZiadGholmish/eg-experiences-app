@@ -1205,4 +1205,36 @@
     <string name="update_ready_title">The update is ready</string>
     <string name="update_ready_body">Restart Bahr to finish updating.</string>
     <string name="update_ready_action">Restart</string>
+    <!-- MK-M1: pickup points -->
+    <string name="booking_pickup_title">Pickup point</string>
+    <string name="booking_pickup_changed">The trip’s pickup points changed. Pick where you’ll board again.</string>
+    <string name="booking_pay_pickup_gone">The pickup point you picked is no longer offered. Your hold keeps its own; you can change it in My trips after paying.</string>
+    <string name="pickup_time_next_day">%1$s (next day)</string>
+    <string name="ticket_row_pickup">Pickup</string>
+    <string name="ticket_change_pickup">Change pickup point</string>
+    <string name="pickup_sheet_title">Change pickup point</string>
+    <string name="pickup_sheet_body">Same price at every stop. You can change it until booking closes for this date.</string>
+    <string name="pickup_sheet_confirm">Board here</string>
+    <string name="pickup_sheet_keep">Keep my pickup</string>
+    <string name="pickup_sheet_closed">Booking has closed for this date, so the pickup point can’t change any more. Your pickup is as shown on the ticket.</string>
+    <string name="pickup_sheet_done">OK</string>
+    <string name="pickup_sheet_gone">That pickup point was just taken off the trip. Pick another one.</string>
+    <plurals name="host_pickup_counts">
+        <item quantity="one">%1$d booking · %2$s</item>
+        <item quantity="other">%1$d bookings · %2$s</item>
+    </plurals>
+    <plurals name="host_pickup_bookings">
+        <item quantity="one">%1$d booking</item>
+        <item quantity="other">%1$d bookings</item>
+    </plurals>
+    <string name="host_broadcast_to">Send to</string>
+    <string name="host_broadcast_everyone">Everyone on this date</string>
+    <string name="host_broadcast_confirm_pickup">It goes to the travellers boarding at %1$s on %2$s. Bookings there: %3$d.</string>
+    <string name="host_pickup_gone">The trip’s pickup points changed. The list has been refreshed: pick one again.</string>
+    <string name="host_manual_pickup">Pickup point</string>
+    <string name="host_manual_pickup_missing">Pick where the guest boards.</string>
+    <string name="scan_boards_at">Boards at %1$s</string>
+    <string name="trip_pickups_title">Pickup points</string>
+    <string name="trip_pickups_note">The bus stops at each, in this order. Same price wherever you board; each date’s exact times show when you book.</string>
+    <string name="trip_pickups_map">Show %1$s on the map</string>
 </resources>

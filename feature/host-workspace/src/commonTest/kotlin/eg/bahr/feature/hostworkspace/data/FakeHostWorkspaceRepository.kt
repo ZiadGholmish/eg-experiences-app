@@ -132,11 +132,16 @@ internal class FakeHostWorkspaceRepository(
         return departure.invoke(id)
     }
 
+    /** The pickup each broadcast was sent to (MK-M1), null for everyone, in order. */
+    val broadcastPickups = mutableListOf<String?>()
+
     override suspend fun broadcast(
         departureId: String,
         message: String,
+        pickupId: String?,
     ): AppResult<BroadcastReceiptDto> {
         broadcasts += message
+        broadcastPickups += pickupId
         return broadcast.invoke(departureId, message)
     }
 

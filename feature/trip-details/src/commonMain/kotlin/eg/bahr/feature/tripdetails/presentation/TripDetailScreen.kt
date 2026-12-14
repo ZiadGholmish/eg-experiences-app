@@ -56,12 +56,14 @@ import eg.bahr.feature.tripdetails.presentation.components.TripInclusions
 import eg.bahr.feature.tripdetails.presentation.components.TripInclusionsSkeleton
 import eg.bahr.feature.tripdetails.presentation.components.TripItinerary
 import eg.bahr.feature.tripdetails.presentation.components.TripItinerarySkeleton
+import eg.bahr.feature.tripdetails.presentation.components.TripPickups
 import eg.bahr.feature.tripdetails.presentation.components.TripReviews
 import eg.bahr.feature.tripdetails.presentation.components.TripStickyBar
 import eg.bahr.feature.tripdetails.presentation.components.TripTitleBlock
 import eg.bahr.feature.tripdetails.presentation.components.WaitlistPanelState
 import eg.bahr.feature.tripdetails.presentation.components.carriesPageFields
 import eg.bahr.feature.tripdetails.presentation.components.factsSource
+import eg.bahr.feature.tripdetails.presentation.components.shown
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
@@ -164,7 +166,7 @@ internal fun TripDetailScreen(
 }
 
 /** The page's sections, in order. Their names are the list's item keys. */
-internal enum class TripSection { Hero, Title, Facts, Inclusions, Itinerary, Host, Reviews, Availability }
+internal enum class TripSection { Hero, Title, Facts, Inclusions, Itinerary, Pickups, Host, Reviews, Availability }
 
 @Composable
 private fun TripPage(
@@ -310,6 +312,8 @@ private fun sectionsFor(trip: TripDetailDto?): List<TripSection> =
         }
         if (trip.included.isNotEmpty() || trip.excluded.isNotEmpty()) add(TripSection.Inclusions)
         if (trip.itinerary.isNotEmpty()) add(TripSection.Itinerary)
+        // MK-M1: a trip with several pickup points lists them (one is the facts grid's departure cell already).
+        if (trip.pickups.shown.isNotEmpty()) add(TripSection.Pickups)
         if (trip.host != null || trip.tips.isNotEmpty()) add(TripSection.Host)
         val reviews = trip.reviews
         if (reviews != null && (reviews.items.isNotEmpty() || reviews.average != null)) add(TripSection.Reviews)
@@ -359,6 +363,8 @@ private fun Section(
             if (trip != null) TripInclusions(trip.included, trip.excluded, padded) else TripInclusionsSkeleton(padded)
 
         TripSection.Itinerary -> if (trip != null) TripItinerary(trip.itinerary, padded) else TripItinerarySkeleton(padded)
+
+        TripSection.Pickups -> trip?.let { TripPickups(it.pickups.shown, padded) }
 
         TripSection.Host -> trip?.let { TripHostCard(it.host, it.tips, padded, onHostClick) }
 

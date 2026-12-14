@@ -475,7 +475,7 @@ private const val SKELETON_DATE_WIDTH = .5f
 private const val SKELETON_TIMES_WIDTH = .35f
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text = text, style = MaterialTheme.typography.titleMedium)
 }
 

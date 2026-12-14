@@ -44,6 +44,8 @@ internal data class ManualBooking(
     val locale: String,
     /** MN-M1: the host's note on it, trimmed; null when there is none (left out of the body). */
     val note: String? = null,
+    /** MK-M1: the pickup it boards at; null on a trip with at most one (the server takes the only one). */
+    val pickupId: String? = null,
 )
 
 /** Host mode's data (M5-M1): the host's own session and the `/api/v1/host/` routes. */
@@ -74,9 +76,11 @@ internal interface HostWorkspaceRepository {
 
     suspend fun departure(id: String): AppResult<HostDepartureDto>
 
+    /** [pickupId] (MK-M1): only the travellers boarding there; null for everyone on the date. */
     suspend fun broadcast(
         departureId: String,
         message: String,
+        pickupId: String? = null,
     ): AppResult<BroadcastReceiptDto>
 
     /**
@@ -202,7 +206,8 @@ internal class DefaultHostWorkspaceRepository(
     override suspend fun broadcast(
         departureId: String,
         message: String,
-    ): AppResult<BroadcastReceiptDto> = api.broadcast(departureId, message)
+        pickupId: String?,
+    ): AppResult<BroadcastReceiptDto> = api.broadcast(departureId, message, pickupId)
 
     override suspend fun createManualBooking(
         departureId: String,
@@ -219,6 +224,7 @@ internal class DefaultHostWorkspaceRepository(
                 paid = booking.paid,
                 locale = booking.locale,
                 note = booking.note,
+                pickupId = booking.pickupId,
             ),
         )
 

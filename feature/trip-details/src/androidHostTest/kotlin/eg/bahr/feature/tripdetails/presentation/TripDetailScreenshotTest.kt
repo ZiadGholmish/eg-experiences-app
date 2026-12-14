@@ -425,6 +425,42 @@ class TripDetailScreenshotTest {
     @Test
     fun itineraryFontScale15English() = itineraryAtFontScale("trip_detail_itinerary_fs15", AppLanguage.ENGLISH)
 
+    /**
+     * MK-M1: a trip with three pickup points, each with its usual time; the last one past midnight says so. The rows
+     * open each place in the maps app.
+     */
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun pickupsArabic() = pickups(AppLanguage.ARABIC)
+
+    @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
+    @Test
+    fun pickupsEnglish() = pickups(AppLanguage.ENGLISH)
+
+    private fun pickups(language: AppLanguage) =
+        snap("trip_detail_pickups", language, scrollTo = TripSection.Pickups) {
+            val arabic = language == AppLanguage.ARABIC
+            val names =
+                if (arabic) {
+                    listOf("ميدان التحرير" to "القاهرة", "سيتي ستارز" to "مدينة نصر", "موقف العاشر" to "العاشر من رمضان")
+                } else {
+                    listOf("Tahrir Square" to "Cairo", "City Stars" to "Nasr City", "Tenth bus station" to "10th of Ramadan")
+                }
+            val times = listOf("23:30" to null, "23:50" to null, "00:20" to 1)
+            val pickups =
+                names.indices.joinToString(",", "[", "]") { i ->
+                    val (place, city) = names[i]
+                    val (time, day) = times[i]
+                    """{"id":"pk-$i","placeName":"$place","city":"$city","lat":30.0,"lng":31.2,"offsetMinutes":${i * 25},""" +
+                        """"timeLocal":"$time","position":$i${day?.let { ",\"dayOffset\":$it" } ?: ""}}"""
+                }
+            val withPickups =
+                payload(
+                    language,
+                ).replaceFirst("\"slug\": \"burullus-dawn\",", "\"slug\": \"burullus-dawn\", \"pickups\": $pickups,")
+            serve(withPickups, departures(language))
+        }
+
     private fun itineraryAtFontScale(
         prefix: String,
         language: AppLanguage,

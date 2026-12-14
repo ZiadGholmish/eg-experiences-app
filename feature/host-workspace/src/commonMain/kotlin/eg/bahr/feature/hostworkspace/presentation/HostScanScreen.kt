@@ -46,9 +46,12 @@ import eg.bahr.core.localization.generated.resources.host_scan_wrong
 import eg.bahr.core.localization.generated.resources.host_scan_wrong_body
 import eg.bahr.core.localization.generated.resources.host_seats_count
 import eg.bahr.core.localization.generated.resources.host_suspended_body
+import eg.bahr.core.localization.generated.resources.scan_boards_at
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.hostworkspace.model.BoardedBookingDto
 import eg.bahr.feature.hostworkspace.presentation.components.cairoTime
+import eg.bahr.feature.hostworkspace.presentation.components.pickupLine
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -223,7 +226,7 @@ private fun scanPanel(phase: ScanPhase<BoardedBookingDto>): TicketScanner.Panel?
 
 /**
  * The name on its own line (a name in the other script would scramble a mixed line), then "2 seats · BRL-…" (the
- * reference left to right), and a warning when the host has still to take the money.
+ * reference left to right), where it boards (MK-M1), and a warning when the host has still to take the money.
  */
 @Composable
 private fun bookingLines(booking: BoardedBookingDto?): List<String> {
@@ -232,6 +235,10 @@ private fun bookingLines(booking: BoardedBookingDto?): List<String> {
     return listOfNotNull(
         booking.name,
         stringResource(Res.string.host_scan_who, seats, BahrFormat.ltr(booking.ref)),
+        // MK-M1: where this party boards, so one at the wrong stop shows.
+        booking.pickup?.let { pickup ->
+            stringResource(Res.string.scan_boards_at, pickupLine(pickup, runCatching { LocalDate.parse(booking.date) }.getOrNull()))
+        },
         stringResource(Res.string.host_scan_unpaid).takeIf { !booking.paid },
     )
 }

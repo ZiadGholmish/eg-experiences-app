@@ -45,9 +45,12 @@ import eg.bahr.core.localization.generated.resources.host_scan_who
 import eg.bahr.core.localization.generated.resources.host_scan_wrong
 import eg.bahr.core.localization.generated.resources.host_scan_wrong_body
 import eg.bahr.core.localization.generated.resources.host_seats_count
+import eg.bahr.core.localization.generated.resources.scan_boards_at
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.guide.model.GuideBoardedBookingDto
 import eg.bahr.feature.guide.presentation.components.cairoTime
+import eg.bahr.feature.guide.presentation.components.pickupLine
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -241,7 +244,12 @@ private fun scanPanel(phase: ScanPhase<GuideBoardedBookingDto>): TicketScanner.P
 private fun bookingLines(booking: GuideBoardedBookingDto?): List<String> {
     booking ?: return emptyList()
     val seats = pluralStringResource(Res.plurals.host_seats_count, booking.partySize, booking.partySize)
-    return listOf(booking.name, stringResource(Res.string.host_scan_who, seats, BahrFormat.ltr(booking.ref)))
+    // MK-M1: where this party boards, so one at the wrong stop shows.
+    val boardsAt =
+        booking.pickup?.let { pickup ->
+            stringResource(Res.string.scan_boards_at, pickupLine(pickup, runCatching { LocalDate.parse(booking.date) }.getOrNull()))
+        }
+    return listOfNotNull(booking.name, stringResource(Res.string.host_scan_who, seats, BahrFormat.ltr(booking.ref)), boardsAt)
 }
 
 @Composable

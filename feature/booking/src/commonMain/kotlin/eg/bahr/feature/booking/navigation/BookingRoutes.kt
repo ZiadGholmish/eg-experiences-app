@@ -37,7 +37,7 @@ data class BookingRoute(
  * [note] (MN-M1): the note to the host typed on the date + party step, trimmed, sent again with `startPayment`
  * (`StartPaymentRequest.note`). It matters when that step handed over the hold this device already had: no new hold
  * took the note then. Null (nothing typed, or a hold reopened from elsewhere) leaves the note out, which keeps the
- * hold's own.
+ * hold's own. [pickupId] (MK-M1) travels the same way.
  */
 @Serializable
 data class HoldRoute(
@@ -51,6 +51,12 @@ data class HoldRoute(
     val paymentMethods: List<String>? = null,
     val totalPiastres: Long? = null,
     val note: String? = null,
+    /**
+     * MK-M1: the pickup point picked on the date + party step, sent again with `startPayment`
+     * (`StartPaymentRequest.pickupId`), as [note] is, for a hold that step handed over without placing it. Null leaves
+     * the hold's own pickup.
+     */
+    val pickupId: String? = null,
 )
 
 /**

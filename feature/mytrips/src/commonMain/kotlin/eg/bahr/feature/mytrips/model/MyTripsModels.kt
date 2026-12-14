@@ -28,6 +28,18 @@ internal data class MyBookingDto(
      * the host entered. A string, so a method added later cannot fail the decode; an unknown one shows nothing.
      */
     val method: String? = null,
+    /**
+     * Since MK-B1: where the booking boards and the bus's time there. [departure] carries the same time but not
+     * `dayOffset`, so a pickup past midnight is read from here to say it is the next day's.
+     */
+    val pickup: MyPickupDto? = null,
+)
+
+/** openapi `Pickup` (MK-B1), only the fields a row shows: the bus's time there and whether it is the next day's. */
+@Serializable
+internal data class MyPickupDto(
+    val timeLocal: String? = null,
+    val dayOffset: Int? = null,
 )
 
 /** openapi `Booking.review` (M3-B7): the booking's review and where moderation has it. */

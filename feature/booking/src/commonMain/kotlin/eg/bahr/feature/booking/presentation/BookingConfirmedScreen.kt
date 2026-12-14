@@ -77,6 +77,7 @@ import eg.bahr.core.localization.generated.resources.booking_party_count
 import eg.bahr.core.localization.generated.resources.booking_total
 import eg.bahr.core.localization.generated.resources.mytrips_rate_trip
 import eg.bahr.core.localization.generated.resources.ticket_add_to_calendar
+import eg.bahr.core.localization.generated.resources.ticket_change_pickup
 import eg.bahr.core.localization.generated.resources.ticket_directions
 import eg.bahr.core.localization.generated.resources.ticket_join_group
 import eg.bahr.core.localization.generated.resources.ticket_not_found
@@ -111,6 +112,7 @@ import eg.bahr.core.localization.generated.resources.ticket_row_host
 import eg.bahr.core.localization.generated.resources.ticket_row_owed_to_host
 import eg.bahr.core.localization.generated.resources.ticket_row_paid
 import eg.bahr.core.localization.generated.resources.ticket_row_party
+import eg.bahr.core.localization.generated.resources.ticket_row_pickup
 import eg.bahr.core.localization.generated.resources.ticket_row_refund
 import eg.bahr.core.localization.generated.resources.ticket_row_return
 import eg.bahr.core.localization.generated.resources.ticket_screenshot_note
@@ -133,9 +135,12 @@ import eg.bahr.core.localization.localizedMessage
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.feature.booking.model.BookingCancellationDto
 import eg.bahr.feature.booking.model.BookingDto
+import eg.bahr.feature.booking.model.PickupDto
 import eg.bahr.feature.booking.model.laterReturnDate
 import eg.bahr.feature.booking.model.rateable
 import eg.bahr.feature.booking.presentation.components.BoardingQr
+import eg.bahr.feature.booking.presentation.components.pickupPlaceText
+import eg.bahr.feature.booking.presentation.components.pickupTimeText
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -233,6 +238,7 @@ internal fun BookingConfirmedScreen(
                 modifier,
                 cancel,
                 TicketKept(keptSince = state.keptSince, offline = state.offline),
+                TicketPickup(offered = state.pickupOffered, onChange = viewModel::openPickupChange),
             )
         }
     }
@@ -240,7 +246,28 @@ internal fun BookingConfirmedScreen(
     state.cancelSheet?.let {
         CancelSheetHost(it, onConfirm = viewModel::confirmCancel, onDismiss = viewModel::dismissCancel, offline = state.offline)
     }
+    // MK-M1: "Change pickup" over the details.
+    state.pickupSheet?.let { sheet ->
+        PickupSheetHost(
+            sheet = sheet,
+            current = booking?.pickup?.id,
+            date = booking?.date,
+            actions =
+                PickupSheetActions(
+                    onSelect = viewModel::selectSheetPickup,
+                    onConfirm = viewModel::confirmPickupChange,
+                    onDismiss = viewModel::dismissPickupChange,
+                ),
+            offline = state.offline,
+        )
+    }
 }
+
+/** MK-M1: whether the details offer "Change pickup" (the trip has another pickup and the date is open), and its tap. */
+internal class TicketPickup(
+    val offered: Boolean = false,
+    val onChange: () -> Unit = {},
+)
 
 /**
  * The ticket's way to cancel (M6-M1): the server's quote, offered on a booking's details only (not straight after paying,
@@ -292,6 +319,7 @@ private fun Ticket(
     modifier: Modifier = Modifier,
     cancel: TicketCancel = TicketCancel(),
     kept: TicketKept = TicketKept(),
+    pickup: TicketPickup = TicketPickup(),
 ) {
     val ticket = booking.ticketState
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -315,7 +343,7 @@ private fun Ticket(
                 ?.let { WhereToStand(it) }
             // MN-M1: what the booker asked the host, on every status (the server sends it as long as it is kept).
             booking.note?.takeIf { it.isNotBlank() }?.let { TicketHostNote(it) }
-            TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline)
+            TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline, pickup = pickup)
             // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
             CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
         }
@@ -644,7 +672,15 @@ private fun TicketRows(booking: BookingDto) {
     val arabic = BahrTheme.locale.isArabic
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
         TicketRow(BahrIcons.Event, stringResource(Res.string.ticket_row_date), booking.dayLabel ?: BahrFormat.date(booking.date))
-        departureValue(booking)?.let { TicketRow(BahrIcons.DirectionsBus, stringResource(Res.string.ticket_row_departure), it) }
+        // MK-M1: where this booking boards and the bus's time there that day; else the trip's departure as before.
+        val pickup = booking.pickup
+        if (pickup != null) {
+            pickupValue(booking, pickup)?.let {
+                TicketRow(BahrIcons.DirectionsBus, stringResource(Res.string.ticket_row_pickup), it, valueTag = TICKET_PICKUP_TAG)
+            }
+        } else {
+            departureValue(booking)?.let { TicketRow(BahrIcons.DirectionsBus, stringResource(Res.string.ticket_row_departure), it) }
+        }
         booking.returnTime?.takeIf { it.isNotBlank() }?.let { time ->
             val clock = BahrFormat.ltr(time)
             // A multi-day trip comes back on a later day: say which.
@@ -666,6 +702,24 @@ private fun TicketRows(booking: BookingDto) {
             // The phone on its own line, one left-to-right unit that shrinks rather than breaks mid-number (review #11).
             if (name != null || phone != null) TicketRow(BahrIcons.Person, stringResource(Res.string.ticket_row_host), name, phone = phone)
         }
+    }
+}
+
+/**
+ * "06:30 — Nasr City, City Stars" (MK-M1): the bus's time at the booking's pickup on its date, with the next day's date
+ * beside it past midnight, then the place.
+ */
+@Composable
+private fun pickupValue(
+    booking: BookingDto,
+    pickup: PickupDto,
+): String? {
+    val choice = pickup.choice()
+    val time = pickupTimeText(choice, booking.date)
+    val place = pickupPlaceText(choice)
+    return when {
+        time != null && place != null -> stringResource(Res.string.ticket_value_dash, time, place)
+        else -> time ?: place
     }
 }
 
@@ -921,6 +975,7 @@ private fun TicketActions(
     actions: TicketCallbacks,
     calendar: CalendarInserter,
     online: Boolean = true,
+    pickup: TicketPickup = TicketPickup(),
 ) {
     Column(
         modifier = Modifier.padding(vertical = BahrSpacing.sm),
@@ -971,7 +1026,7 @@ private fun TicketActions(
             )
         }
         // MO-M3: the way to where the bus leaves, from the booking as kept (offline too: only the maps app is opened).
-        val point = remember(booking.departure) { booking.meetingPoint() }
+        val point = remember(booking.departure, booking.pickup) { booking.meetingPoint() }
         if (point != null && ticket in BUS_AHEAD) {
             val directions = rememberDirectionsOpener()
             SecondaryButton(
@@ -981,6 +1036,7 @@ private fun TicketActions(
                 tag = TICKET_DIRECTIONS_TAG,
             )
         }
+        ChangePickupEntry(pickup, entry, online)
         when (entry) {
             TicketEntry.Paid -> SecondaryButton(BahrIcons.Sailing, stringResource(Res.string.trips_title), actions.onDone)
             TicketEntry.Details -> {
@@ -1015,6 +1071,27 @@ private fun TicketActions(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+/** MK-M1: another of the trip's pickups, until the date's cutoff; offline disabled and saying why, never queued. */
+@Composable
+private fun ChangePickupEntry(
+    pickup: TicketPickup,
+    entry: TicketEntry,
+    online: Boolean,
+) {
+    // On a booking's details only: right after paying the page is the confirmation.
+    if (!pickup.offered || entry != TicketEntry.Details) return
+    Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.md)) {
+        SecondaryButton(
+            icon = BahrIcons.PinDrop,
+            text = stringResource(Res.string.ticket_change_pickup),
+            onClick = pickup.onChange,
+            tag = TICKET_CHANGE_PICKUP_TAG,
+            enabled = online,
+        )
+        if (!online) BahrNeedsConnection()
     }
 }
 
@@ -1225,6 +1302,10 @@ internal const val TICKET_CALENDAR_TAG = "ticket_calendar"
 
 /** For tests (MN-M1): "Your note to the host". */
 internal const val TICKET_HOST_NOTE_TAG = "ticket_host_note"
+
+/** For tests (MK-M1): the pickup row's value and "Change pickup". */
+internal const val TICKET_PICKUP_TAG = "ticket_pickup"
+internal const val TICKET_CHANGE_PICKUP_TAG = "ticket_change_pickup"
 
 /** For tests (MO-M3): "Directions to the meeting point". */
 internal const val TICKET_DIRECTIONS_TAG = "ticket_directions"

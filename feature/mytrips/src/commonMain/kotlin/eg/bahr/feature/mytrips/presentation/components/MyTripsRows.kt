@@ -58,6 +58,7 @@ import eg.bahr.core.localization.generated.resources.mytrips_status_held
 import eg.bahr.core.localization.generated.resources.mytrips_status_paying
 import eg.bahr.core.localization.generated.resources.mytrips_still_full
 import eg.bahr.core.localization.generated.resources.mytrips_trip_fallback
+import eg.bahr.core.localization.generated.resources.pickup_time_next_day
 import eg.bahr.feature.mytrips.model.BookingStatus
 import eg.bahr.feature.mytrips.model.MyBookingDto
 import eg.bahr.feature.mytrips.model.MyWaitlistEntryDto
@@ -93,7 +94,13 @@ internal fun BookingRow(
     TripRow(
         image = booking.trip?.cardImage,
         title = booking.trip?.title,
-        whenText = whenLine(booking.date, booking.departure?.timeLocal),
+        // MK-M1: the booking's own pickup time, with "(next day)" when the bus reaches it past midnight.
+        whenText =
+            whenLine(
+                booking.date,
+                booking.pickup?.timeLocal ?: booking.departure?.timeLocal,
+                nextDay = booking.pickup?.dayOffset == NEXT_DAY,
+            ),
         party = booking.partySize,
         badge = label?.let { BahrBadge.Props(text = stringResource(it), tone = tone) },
         onClick = onClick,
@@ -329,13 +336,19 @@ private fun Thumbnail(image: ImageDto?) {
 private fun whenLine(
     isoDate: String,
     time: String?,
+    nextDay: Boolean = false,
 ): String? {
     val date = runCatching { LocalDate.parse(isoDate) }.getOrNull() ?: return null
     val clock = time?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
     return if (clock == null) {
         BahrFormat.date(date)
     } else {
-        stringResource(Res.string.format_pair, BahrFormat.date(date), BahrFormat.ltr(BahrFormat.time(clock)))
+        val shown = BahrFormat.ltr(BahrFormat.time(clock))
+        stringResource(
+            Res.string.format_pair,
+            BahrFormat.date(date),
+            if (nextDay) stringResource(Res.string.pickup_time_next_day, shown) else shown,
+        )
     }
 }
 
@@ -353,3 +366,6 @@ private fun BookingStatus.badge(): Pair<StringResource?, BahrBadge.Tone> =
     }
 
 private const val SOLD_OUT = "SOLD_OUT"
+
+/** openapi `Pickup.dayOffset`: the only value it takes, the day after the date. */
+private const val NEXT_DAY = 1
