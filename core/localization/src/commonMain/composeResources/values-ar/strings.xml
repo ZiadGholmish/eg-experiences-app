@@ -1290,4 +1290,42 @@
     <string name="trip_pickups_title">نقط الركوب</string>
     <string name="trip_pickups_note">الأتوبيس بيقف عند كل نقطة بالترتيب ده. نفس السعر من أي نقطة، والمواعيد بالظبط لكل تاريخ بتبان وانت بتحجز.</string>
     <string name="trip_pickups_map">وريني %1$s على الخريطة</string>
+    <!-- MR-M1: the traveller moves their booking to another date of the same trip. -->
+    <string name="ticket_change_date">غيّر الميعاد</string>
+    <string name="ticket_change_date_no_dates">مفيش ميعاد تاني للرحلة دي فيه مكان لكل اللي معاك دلوقتي.</string>
+    <string name="change_date_blocked_cutoff">الحجز قفل للميعاد ده، فمينفعش تنقله لميعاد تاني خلاص.</string>
+    <string name="change_date_blocked_limit">استخدمت كل مرات تغيير الميعاد للحجز ده.</string>
+    <string name="change_date_blocked_price">سعر الرحلة اتغير من ساعة ما دفعت، فمينفعش تغير الميعاد. ممكن تلغي وتحجز من جديد.</string>
+    <string name="change_date_blocked_not_confirmed">الحجز المدفوع والمتأكد بس هو اللي ينفع يتنقل لميعاد تاني.</string>
+    <string name="change_date_blocked_not_open">الميعاد ده اتلغى أو الرحلة وقفت، فالحجز مينفعش يتنقل.</string>
+    <string name="change_date_blocked_other">الحجز ده مينفعش يتنقل لميعاد تاني دلوقتي.</string>
+    <string name="date_sheet_title">غيّر الميعاد</string>
+    <string name="date_sheet_body">اختار ميعاد تاني لنفس الرحلة. نفس السعر ومفيش حاجة تدفعها. رقم الحجز ونقطة الركوب والملاحظة زي ما هم.</string>
+    <plurals name="date_sheet_changes_left">
+        <item quantity="zero">مش هتقدر تغير الميعاد تاني.</item>
+        <item quantity="one">تقدر تغير الميعاد مرة كمان.</item>
+        <item quantity="two">تقدر تغير الميعاد مرتين كمان.</item>
+        <item quantity="few">تقدر تغير الميعاد %1$d مرات كمان.</item>
+        <item quantity="many">تقدر تغير الميعاد %1$d مرة كمان.</item>
+        <item quantity="other">تقدر تغير الميعاد %1$d مرة كمان.</item>
+    </plurals>
+    <string name="date_sheet_continue">كمّل</string>
+    <string name="date_sheet_keep">خليه زي ما هو</string>
+    <string name="date_sheet_from">من</string>
+    <string name="date_sheet_to">إلى</string>
+    <string name="date_sheet_seats">المقاعد</string>
+    <string name="date_sheet_same_price">مفيش أي فلوس زيادة: السعر زي ما هو.</string>
+    <string name="date_sheet_free_until">بعد النقل، الإلغاء ببلاش لحد %1$s.</string>
+    <string name="date_sheet_free_ended">بعد النقل، الإلغاء ببلاش يكون خلص (%1$s).</string>
+    <string name="date_sheet_new_ticket">كود الـQR هيتغير: التذكرة القديمة مش هتشتغل. استخدم الجديدة في التطبيق.</string>
+    <string name="date_sheet_move">انقل حجزي</string>
+    <string name="date_sheet_back">اختار ميعاد تاني</string>
+    <string name="date_sheet_done">تمام</string>
+    <string name="date_sheet_stale">المواعيد اتغيرت من ساعة ما فتحت. راجع الميعاد وأكد تاني.</string>
+    <string name="date_sheet_full">الميعاد ده لسه اتملى. اختار ميعاد تاني.</string>
+    <string name="date_sheet_unclear">مقدرناش نعرف الحجز اتنقل ولا لأ. جرب تاني: مش هيتنقل مرتين.</string>
+    <string name="date_sheet_unavailable">الميعاد ده مبقاش متاح للحجز. اختار ميعاد تاني.</string>
+    <string name="date_sheet_not_moved">حجزك ماتنقلش، لسه على ميعاده. تقدر تجرب تاني.</string>
+    <string name="ticket_moved_to">اتنقل ليوم %1$s. دي تذكرتك الجديدة، والقديمة مبقتش تشتغل.</string>
+    <string name="scan_moved_to">الحجز ده اتنقل ليوم %1$s. خلّي المسافر يفتح أحدث تذكرة في التطبيق، أو اكتب رقم الحجز في اليوم ده.</string>
 </resources>

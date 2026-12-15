@@ -162,4 +162,22 @@ object ApiErrorReasons {
      * booking no longer holds its seats. The pickup stays as it was; retrying will not help.
      */
     const val PICKUP_CHANGE_CLOSED = "PICKUP_CHANGE_CLOSED"
+
+    /**
+     * CONFLICT (since MR-B1, `changeMyBookingDate`): the booking changed meanwhile, or the date asked for moved to another
+     * day since it was shown. Nothing moved: read the booking and its options again.
+     */
+    const val STALE_VERSION = "STALE_VERSION"
+
+    /** CONFLICT (since MR-B1, `changeMyBookingDate`): the booking's date's, or the new date's, booking cutoff has passed. */
+    const val CUTOFF_PASSED = "CUTOFF_PASSED"
+
+    /** CONFLICT (since MR-B1, `changeMyBookingDate`): the trip's seat price is no longer the one the booking paid. */
+    const val PRICE_DIFFERS = "PRICE_DIFFERS"
+
+    /** CONFLICT (since MR-B1, `changeMyBookingDate`): the traveller has moved the booking as many times as allowed. */
+    const val CHANGE_LIMIT_REACHED = "CHANGE_LIMIT_REACHED"
+
+    /** VALIDATION_FAILED (since MR-B1, `changeMyBookingDate`): the date asked for is not one of the booking's trip's. */
+    const val NOT_SAME_TRIP = "NOT_SAME_TRIP"
 }

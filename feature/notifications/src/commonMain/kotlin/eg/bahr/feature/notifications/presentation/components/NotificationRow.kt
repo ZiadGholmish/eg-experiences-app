@@ -330,7 +330,8 @@ private data class KindTint(
 /**
  * Handoff §3's table: hold expiring error, seat opened success, host message quaternary, booking confirmed and trip
  * reminder primary, review approved secondary, review not published neutral. The types added since are ours: a
- * cancelled booking error, a refund success, a moved date or changed booking primary, a broadcast secondary.
+ * cancelled booking error, a refund success, a moved date, a changed booking or a booking moved to another date (MR-M1)
+ * primary, a broadcast secondary.
  */
 @Composable
 private fun AlertKind.tint(): KindTint {
@@ -340,7 +341,9 @@ private fun AlertKind.tint(): KindTint {
         AlertKind.HoldExpiring, AlertKind.BookingCancelled -> KindTint(c.errorContainer, c.onErrorContainer)
         AlertKind.SeatOpened, AlertKind.BookingRefund -> KindTint(x.successContainer, x.onSuccessContainer)
         AlertKind.HostMessage -> KindTint(x.quaternaryContainer, x.onQuaternaryContainer)
-        AlertKind.BookingConfirmed, AlertKind.TripReminder, AlertKind.DateMoved, AlertKind.BookingChanged ->
+        AlertKind.BookingConfirmed, AlertKind.TripReminder, AlertKind.DateMoved, AlertKind.BookingChanged,
+        AlertKind.BookingDateChanged,
+        ->
             KindTint(c.primaryContainer, c.onPrimaryContainer)
         AlertKind.ReviewApproved, AlertKind.Broadcast -> KindTint(c.secondaryContainer, c.onSecondaryContainer)
         AlertKind.ReviewRejected, AlertKind.Other -> KindTint(c.surfaceContainer, c.onSurfaceVariant)
@@ -361,6 +364,7 @@ private val AlertKind.icon: BahrIcons
             AlertKind.BookingCancelled -> BahrIcons.EventBusy
             AlertKind.BookingRefund -> BahrIcons.Payments
             AlertKind.BookingChanged -> BahrIcons.Schedule
+            AlertKind.BookingDateChanged -> BahrIcons.CalendarMonth
             AlertKind.Broadcast -> BahrIcons.Campaign
             AlertKind.Other -> BahrIcons.Notifications
         }

@@ -15,6 +15,8 @@ kotlin {
             // ApiErrorCodes / ApiErrorReasons: a refused scan is told apart by its code and reason, never its message.
             implementation(projects.core.network)
             implementation(libs.kotlinx.coroutines.core)
+            // MR-M1: `movedTo`, the Cairo date a revoked code's booking now stands on.
+            implementation(libs.kotlinx.datetime)
         }
     }
 }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -249,15 +250,18 @@ class ScanEngine<B : BoardedTraveller>(
             BoardingAnswer.ALREADY_BOARDED -> ScanOutcome.AlreadyBoarded(booking, at)
             BoardingAnswer.WRONG_DEPARTURE -> ScanOutcome.WrongDeparture
             // NOT_VALID, and a result this build does not know: it did not board.
-            else ->
-                ScanOutcome.NotValid(
+            else -> {
+                val why =
                     when (reason) {
                         BoardingAnswer.REASON_UNREADABLE -> NotValidReason.Unreadable
                         BoardingAnswer.REASON_REVOKED -> NotValidReason.Revoked
                         BoardingAnswer.REASON_NOT_TODAY -> NotValidReason.NotToday
                         else -> NotValidReason.Unknown
-                    },
-                )
+                    }
+                // MR-B1: only a revoked code says where its booking went; an unreadable date says nothing rather than fail.
+                val moved = movedTo?.takeIf { why == NotValidReason.Revoked }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ScanOutcome.NotValid(why, moved)
+            }
         }
     }
 

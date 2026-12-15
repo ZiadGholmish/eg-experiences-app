@@ -290,6 +290,8 @@ internal data class BoardingDto(
     override val booking: BoardedBookingDto? = null,
     override val boardedAt: String? = null,
     override val reason: String? = null,
+    /** Since MR-B1, with `REVOKED` only: the date (ISO, Cairo) the booking was moved to; absent otherwise. */
+    override val movedTo: String? = null,
 ) : BoardingAnswer<BoardedBookingDto> {
     // The contract's values, read by core:boarding's scan engine (MG-M3); named here too for this module's tests.
     companion object {

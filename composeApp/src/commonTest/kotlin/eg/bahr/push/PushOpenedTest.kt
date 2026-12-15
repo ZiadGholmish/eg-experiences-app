@@ -11,6 +11,7 @@ class PushOpenedTest {
         assertEquals(REF, refToOpen("hold_expiring", REF))
         assertEquals(REF, refToOpen("booking_cancelled", REF))
         assertEquals(REF, refToOpen("booking_changed", REF))
+        assertEquals(REF, refToOpen("booking_date_changed", REF), "MR-M1: a booking moved to another date")
         assertEquals(REF, refToOpen("host_message", REF))
         assertNull(refToOpen("broadcast", REF))
         assertNull(refToOpen("booking_refund", REF), "the contract sends no booking_refund push")

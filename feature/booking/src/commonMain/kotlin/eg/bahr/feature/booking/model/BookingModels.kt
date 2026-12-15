@@ -76,6 +76,40 @@ internal data class ChangePickupRequest(
     val pickupId: String,
 )
 
+/**
+ * openapi `BookingDateChangeOptions` (`getMyBookingDateChangeOptions`, MR-B1): whether the signed-in traveller's booking
+ * may move to another date of its trip now, and to which. [reason] is the contract's `DateChangeBlock` as a string, so a
+ * value added later cannot fail the decode (it reads as "cannot move"). [dates] are `Departure`s at the price the booking
+ * paid, empty when not [allowed]. [freeCancellationUntilAfter] has one entry per date, matched by its departure id.
+ */
+@Serializable
+internal data class BookingDateChangeOptionsDto(
+    val allowed: Boolean,
+    val reason: String? = null,
+    val changesLeft: Int? = null,
+    val currentDepartureId: String,
+    val dates: List<BookingDepartureDto> = emptyList(),
+    val freeCancellationUntil: String,
+    val freeCancellationUntilAfter: List<DateChangeDeadlineDto> = emptyList(),
+)
+
+/** openapi `DateChangeDeadline` (MR-B1): an offered date and the free-cancellation deadline the booking would have there. */
+@Serializable
+internal data class DateChangeDeadlineDto(
+    val departureId: String,
+    val freeCancellationUntil: String,
+)
+
+/**
+ * openapi `ChangeBookingDateRequest` (`changeMyBookingDate`, MR-B1). [date] is the day the picker showed for
+ * [departureId], so a date moved to another day since is refused (CONFLICT `STALE_VERSION`) rather than taken.
+ */
+@Serializable
+internal data class ChangeBookingDateRequest(
+    val departureId: String,
+    val date: LocalDate? = null,
+)
+
 /** openapi `TripDetail.policy`. [maxPartySize] is the stepper's upper bound (`policy.maxPartySize`). */
 @Serializable
 internal data class BookingPolicyDto(

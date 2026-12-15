@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import eg.bahr.core.boarding.NotValidReason
 import eg.bahr.core.boarding.RefForm
 import eg.bahr.core.boarding.RefProblem
 import eg.bahr.core.boarding.ScanOutcome
@@ -36,6 +37,7 @@ import eg.bahr.feature.guide.model.BoardedByDto
 import eg.bahr.feature.guide.model.GuideAssignmentHostDto
 import eg.bahr.feature.guide.model.GuideDepartureTripDto
 import eg.bahr.feature.guide.model.GuideMeetingPointDto
+import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -201,6 +203,18 @@ class GuideModeScreenshotTest {
 
     @Test
     fun scanBoardsAtEnglish() = scan("guide_scan_boards_at", AppLanguage.ENGLISH, boardedAt(arabic = false))
+
+    // ---------- MR-M1: a booking moved to another date ----------
+
+    /** A code made before its booking moved says where it went. */
+    @Test
+    fun scanMovedArabic() = scan("guide_scan_moved", AppLanguage.ARABIC, moved)
+
+    @Test
+    fun scanMovedEnglish() = scan("guide_scan_moved", AppLanguage.ENGLISH, moved)
+
+    private val moved =
+        GuideScanUiState(phase = ScanPhase.Result(ScanOutcome.NotValid(NotValidReason.Revoked, LocalDate(2026, 12, 27))))
 
     private fun pickupState(arabic: Boolean): GuideDepartureUiState {
         val base = departureState(arabic).departure!!

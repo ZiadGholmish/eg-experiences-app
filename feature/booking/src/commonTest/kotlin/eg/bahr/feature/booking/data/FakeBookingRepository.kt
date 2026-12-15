@@ -10,6 +10,7 @@ import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCalendarDto
 import eg.bahr.feature.booking.model.BookingCancellationDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
+import eg.bahr.feature.booking.model.BookingDateChangeOptionsDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDeparturePlaceDto
 import eg.bahr.feature.booking.model.BookingDto
@@ -56,6 +57,10 @@ internal class FakeBookingRepository(
     var cancel: suspend (ref: String, key: String) -> AppResult<BookingDto> = { _, _ -> unset() },
     /** `changeMyBookingPickup` (MK-M1): not served unless a test asks. */
     var changePickup: suspend (ref: String, pickupId: String) -> AppResult<BookingDto> = { _, _ -> unset() },
+    /** `getMyBookingDateChangeOptions` (MR-M1): not served unless a test asks, so no ticket offers "Change date". */
+    var dateChangeOptions: suspend (ref: String) -> AppResult<BookingDateChangeOptionsDto> = { unset() },
+    /** `changeMyBookingDate` (MR-M1): not served unless a test asks. */
+    var changeDate: suspend (ref: String, departureId: String, date: LocalDate?) -> AppResult<BookingDto> = { _, _, _ -> unset() },
     /** The account's `getMe` (MP-M5): none by default, so "Your details" starts empty as before unless a test asks. */
     var accountContact: suspend () -> AccountContactDto? = { null },
     /** The booking kept on the phone (MO-M1): none by default, so the details wait on the server as before. */
@@ -140,6 +145,24 @@ internal class FakeBookingRepository(
     ): AppResult<BookingDto> {
         pickupChanges += ref to pickupId
         return changePickup.invoke(ref, pickupId)
+    }
+
+    /** Every options read and every move as `ref to departureId`, in order (MR-M1). */
+    val dateOptionReads = mutableListOf<String>()
+    val dateChanges = mutableListOf<Pair<String, String>>()
+
+    override suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto> {
+        dateOptionReads += ref
+        return dateChangeOptions.invoke(ref)
+    }
+
+    override suspend fun changeDate(
+        ref: String,
+        departureId: String,
+        date: LocalDate?,
+    ): AppResult<BookingDto> {
+        dateChanges += ref to departureId
+        return changeDate.invoke(ref, departureId, date)
     }
 
     override suspend fun cancel(

@@ -18,15 +18,18 @@ import eg.bahr.core.network.decodeContract
 import eg.bahr.core.network.decodeKept
 import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
+import eg.bahr.feature.booking.model.BookingDateChangeOptionsDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingTripDto
+import eg.bahr.feature.booking.model.ChangeBookingDateRequest
 import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
@@ -121,6 +124,20 @@ internal interface BookingRepository {
     suspend fun changePickup(
         ref: String,
         pickupId: String,
+    ): AppResult<BookingDto>
+
+    /** `getMyBookingDateChangeOptions` (MR-M1): whether [ref] may move to another date now, and to which. */
+    suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto>
+
+    /**
+     * `changeMyBookingDate` (MR-M1): [ref] moves to [departureId] (shown as on [date]). The booking answered replaces the one
+     * kept on the phone at once (details and My trips row), and the boarding code kept for it is forgotten: the code signs
+     * the departure, so the old one boards nobody any more and the new one is read afresh.
+     */
+    suspend fun changeDate(
+        ref: String,
+        departureId: String,
+        date: LocalDate?,
     ): AppResult<BookingDto>
 
     /** Whether someone is signed in (M3-M1: paying needs a customer's token); the checkout fills the payer's name from it. */
@@ -379,6 +396,36 @@ internal class DefaultBookingRepository(
                 is AppResult.Success -> read.data
             }
         // As a cancel's answer: it replaces the kept booking, untagged, so the next read asks for it whole.
+        if (epoch != null && authSession.load() is SessionState.SignedIn) {
+            keep(answer.data, etag = null, fetchedAt = answer.serverTime ?: booking.serverInstant(), tag = answer.language, epoch = epoch)
+        }
+        return AppResult.Success(booking)
+    }
+
+    override suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto> = api.dateChangeOptions(ref)
+
+    override suspend fun changeDate(
+        ref: String,
+        departureId: String,
+        date: LocalDate?,
+    ): AppResult<BookingDto> {
+        val epoch = safely { store.epoch() }
+        val answer =
+            when (val result = api.changeDate(ref, ChangeBookingDateRequest(departureId, date))) {
+                is AppResult.Failure -> return result
+                // A POST has no 304; anything but a body would break the contract.
+                is AppResult.Success -> result.data as? Conditional.Fresh ?: return AppResult.Failure(AppError.Serialization("no body"))
+            }
+        val booking =
+            when (val read = decodeContract<BookingDto>(answer.data)) {
+                is AppResult.Failure -> return read
+                is AppResult.Success -> read.data
+            }
+        // Unlike a pickup change, the code changes: the old one names the date left (or an older version) and is refused at
+        // boarding, so it must not show offline. The new one is read by the caller.
+        forgetTicket(ref)
+        // As a cancel's answer: it replaces the kept booking (details and My trips rows), untagged, so the next read asks
+        // for it whole.
         if (epoch != null && authSession.load() is SessionState.SignedIn) {
             keep(answer.data, etag = null, fetchedAt = answer.serverTime ?: booking.serverInstant(), tag = answer.language, epoch = epoch)
         }

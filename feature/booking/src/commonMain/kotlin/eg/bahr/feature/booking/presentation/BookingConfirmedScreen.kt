@@ -39,8 +39,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -77,9 +79,12 @@ import eg.bahr.core.localization.generated.resources.booking_party_count
 import eg.bahr.core.localization.generated.resources.booking_total
 import eg.bahr.core.localization.generated.resources.mytrips_rate_trip
 import eg.bahr.core.localization.generated.resources.ticket_add_to_calendar
+import eg.bahr.core.localization.generated.resources.ticket_change_date
+import eg.bahr.core.localization.generated.resources.ticket_change_date_no_dates
 import eg.bahr.core.localization.generated.resources.ticket_change_pickup
 import eg.bahr.core.localization.generated.resources.ticket_directions
 import eg.bahr.core.localization.generated.resources.ticket_join_group
+import eg.bahr.core.localization.generated.resources.ticket_moved_to
 import eg.bahr.core.localization.generated.resources.ticket_not_found
 import eg.bahr.core.localization.generated.resources.ticket_note_called_off
 import eg.bahr.core.localization.generated.resources.ticket_note_cancelled
@@ -141,6 +146,7 @@ import eg.bahr.feature.booking.model.rateable
 import eg.bahr.feature.booking.presentation.components.BoardingQr
 import eg.bahr.feature.booking.presentation.components.pickupPlaceText
 import eg.bahr.feature.booking.presentation.components.pickupTimeText
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -239,6 +245,7 @@ internal fun BookingConfirmedScreen(
                 cancel,
                 TicketKept(keptSince = state.keptSince, offline = state.offline),
                 TicketPickup(offered = state.pickupOffered, onChange = viewModel::openPickupChange),
+                TicketDateChange(offer = state.dateOffer, onChange = viewModel::openDateChange, movedTo = state.movedTo),
             )
         }
     }
@@ -261,7 +268,33 @@ internal fun BookingConfirmedScreen(
             offline = state.offline,
         )
     }
+    // MR-M1: "Change date" over the details.
+    state.dateSheet?.let { sheet ->
+        DateSheetHost(
+            sheet = sheet,
+            booking = booking,
+            actions =
+                DateSheetActions(
+                    onSelect = viewModel::selectSheetDate,
+                    onContinue = viewModel::reviewDateChange,
+                    onBack = viewModel::backToDatePick,
+                    onConfirm = viewModel::confirmDateChange,
+                    onDismiss = viewModel::dismissDateChange,
+                ),
+            offline = state.offline,
+        )
+    }
 }
+
+/**
+ * MR-M1: what the details say about moving the booking ([offer]: the button, a line saying why not, or nothing), its
+ * tap, and [movedTo], the date it was just moved to from this page (said above the new code).
+ */
+internal class TicketDateChange(
+    val offer: DateChangeOffer = DateChangeOffer.None,
+    val onChange: () -> Unit = {},
+    val movedTo: LocalDate? = null,
+)
 
 /** MK-M1: whether the details offer "Change pickup" (the trip has another pickup and the date is open), and its tap. */
 internal class TicketPickup(
@@ -320,6 +353,7 @@ private fun Ticket(
     cancel: TicketCancel = TicketCancel(),
     kept: TicketKept = TicketKept(),
     pickup: TicketPickup = TicketPickup(),
+    dateChange: TicketDateChange = TicketDateChange(),
 ) {
     val ticket = booking.ticketState
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -328,6 +362,8 @@ private fun Ticket(
             modifier = Modifier.padding(horizontal = BahrSpacing.gutter).padding(top = BahrSpacing.gutter),
             verticalArrangement = Arrangement.spacedBy(BahrSpacing.md),
         ) {
+            // MR-M1: just moved from here; said first, so the code under it is read as the new one.
+            dateChange.movedTo?.let { MovedNotice(it) }
             // First under the header: the thing the host scans, before anything else on the page.
             BoardingSection(ticket, boarding, onRetryBoarding)
             // MO-M1: the booking is the one kept on the phone; never passed off as live. MO-M3: offline, the banner says it.
@@ -343,7 +379,7 @@ private fun Ticket(
                 ?.let { WhereToStand(it) }
             // MN-M1: what the booker asked the host, on every status (the server sends it as long as it is kept).
             booking.note?.takeIf { it.isNotBlank() }?.let { TicketHostNote(it) }
-            TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline, pickup = pickup)
+            TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline, pickup = pickup, dateChange = dateChange)
             // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
             CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
         }
@@ -976,6 +1012,7 @@ private fun TicketActions(
     calendar: CalendarInserter,
     online: Boolean = true,
     pickup: TicketPickup = TicketPickup(),
+    dateChange: TicketDateChange = TicketDateChange(),
 ) {
     Column(
         modifier = Modifier.padding(vertical = BahrSpacing.sm),
@@ -1037,6 +1074,7 @@ private fun TicketActions(
             )
         }
         ChangePickupEntry(pickup, entry, online)
+        ChangeDateEntry(dateChange, entry, online)
         when (entry) {
             TicketEntry.Paid -> SecondaryButton(BahrIcons.Sailing, stringResource(Res.string.trips_title), actions.onDone)
             TicketEntry.Details -> {
@@ -1093,6 +1131,65 @@ private fun ChangePickupEntry(
         )
         if (!online) BahrNeedsConnection()
     }
+}
+
+/**
+ * MR-M1: "Change date" while the server says the booking may move; offline disabled and saying why, never queued. When it
+ * may not, one line says why instead (the cutoff passed, the moves used up, the price changed, no date with room).
+ */
+@Composable
+private fun ChangeDateEntry(
+    dateChange: TicketDateChange,
+    entry: TicketEntry,
+    online: Boolean,
+) {
+    // On a booking's details only: right after paying the page is the confirmation.
+    if (entry != TicketEntry.Details) return
+    when (val offer = dateChange.offer) {
+        is DateChangeOffer.Open ->
+            Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.md)) {
+                SecondaryButton(
+                    icon = BahrIcons.CalendarMonth,
+                    text = stringResource(Res.string.ticket_change_date),
+                    onClick = dateChange.onChange,
+                    tag = TICKET_CHANGE_DATE_TAG,
+                    enabled = online,
+                )
+                if (!online) BahrNeedsConnection()
+            }
+        DateChangeOffer.NoDates -> DateChangeLine(stringResource(Res.string.ticket_change_date_no_dates))
+        is DateChangeOffer.Blocked -> DateChangeLine(dateBlockText(offer.reason))
+        DateChangeOffer.None -> Unit
+    }
+}
+
+@Composable
+private fun DateChangeLine(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().testTag(TICKET_CHANGE_DATE_LINE_TAG),
+    )
+}
+
+/** MR-M1: "Moved to Sat 17 Oct. This is your new ticket", on `primaryContainer` (news, not a failure), announced as it shows. */
+@Composable
+private fun MovedNotice(date: LocalDate) {
+    Text(
+        text = stringResource(Res.string.ticket_moved_to, BahrFormat.date(date)),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(BahrTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(BahrSpacing.md)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .testTag(TICKET_MOVED_TAG),
+    )
 }
 
 /**
@@ -1306,6 +1403,11 @@ internal const val TICKET_HOST_NOTE_TAG = "ticket_host_note"
 /** For tests (MK-M1): the pickup row's value and "Change pickup". */
 internal const val TICKET_PICKUP_TAG = "ticket_pickup"
 internal const val TICKET_CHANGE_PICKUP_TAG = "ticket_change_pickup"
+
+/** For tests (MR-M1): "Change date", the line saying why it cannot, and the "moved" notice. */
+internal const val TICKET_CHANGE_DATE_TAG = "ticket_change_date"
+internal const val TICKET_CHANGE_DATE_LINE_TAG = "ticket_change_date_line"
+internal const val TICKET_MOVED_TAG = "ticket_moved"
 
 /** For tests (MO-M3): "Directions to the meeting point". */
 internal const val TICKET_DIRECTIONS_TAG = "ticket_directions"

@@ -26,6 +26,7 @@ import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.hostworkspace.data.sampleBoardedBooking
 import eg.bahr.feature.hostworkspace.data.sampleDeparture
 import eg.bahr.feature.hostworkspace.data.sampleTravellers
+import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +56,10 @@ class HostScanScreenshotTest {
         HostScanUiState(phase = ScanPhase.Result(ScanOutcome.AlreadyBoarded(sampleBoardedBooking(paid = false), at)))
     private val wrong = HostScanUiState(phase = ScanPhase.Result(ScanOutcome.WrongDeparture))
     private val revoked = HostScanUiState(phase = ScanPhase.Result(ScanOutcome.NotValid(NotValidReason.Revoked)))
+
+    /** MR-M1: a code made before its booking moved to Sat 27 Dec. */
+    private val moved =
+        HostScanUiState(phase = ScanPhase.Result(ScanOutcome.NotValid(NotValidReason.Revoked, LocalDate(2026, 12, 27))))
     private val noAnswer = HostScanUiState(phase = ScanPhase.Failed(ScanProblem.NoAnswer))
     private val undoClosed =
         HostScanUiState(phase = ScanPhase.Result(ScanOutcome.Boarded(sampleBoardedBooking(), at), undoProblem = UndoProblem.Closed))
@@ -87,6 +92,10 @@ class HostScanScreenshotTest {
     @Test fun notValidAr() = scanner("host_scan_not_valid", AppLanguage.ARABIC, revoked)
 
     @Test fun notValidEn() = scanner("host_scan_not_valid", AppLanguage.ENGLISH, revoked)
+
+    @Test fun movedAr() = scanner("host_scan_moved", AppLanguage.ARABIC, moved)
+
+    @Test fun movedEn() = scanner("host_scan_moved", AppLanguage.ENGLISH, moved)
 
     @Test fun noAnswerAr() = scanner("host_scan_no_answer", AppLanguage.ARABIC, noAnswer)
 

@@ -283,7 +283,7 @@ private fun refusalLine(reason: String?): String? =
 
 /** "Thu 20 Nov, 05:00", the time left to right in Arabic too. */
 @Composable
-private fun moment(at: LocalDateTime): String =
+internal fun moment(at: LocalDateTime): String =
     stringResource(Res.string.ticket_value_comma, BahrFormat.date(at.date), BahrFormat.ltr(BahrFormat.time(at.time)))
 
 @Composable

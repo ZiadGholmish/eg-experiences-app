@@ -62,6 +62,12 @@ internal data class BookingConfirmedUiState(
     val pickupChoices: List<PickupChoice>? = null,
     /** The "Change pickup" sheet, while open. */
     val pickupSheet: PickupSheet? = null,
+    /** MR-M1: whether the details offer "Change date" (the server's options), on a confirmed booking's details only. */
+    val dateOffer: DateChangeOffer = DateChangeOffer.None,
+    /** The "Change date" sheet, while open. */
+    val dateSheet: DateSheet? = null,
+    /** MR-M1: the date the booking was just moved to from this page; the ticket says so above its new code. */
+    val movedTo: LocalDate? = null,
 ) {
     /**
      * Whether the details show "Change pickup": the trip's choices were read, or (review #4) the phone is offline and the
@@ -131,6 +137,20 @@ internal class BookingConfirmedViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(BookingConfirmedUiState(offline = !connectivity.online.value))
     val uiState: StateFlow<BookingConfirmedUiState> = _uiState.asStateFlow()
+
+    /**
+     * The "Change date" flow (MR-M1): its own file, as this page's other parts would make the class too large to read.
+     * Declared before `init`, which loads the page and so reads the options.
+     */
+    private val dateChange =
+        DateChangeFlow(
+            ref = ref,
+            repository = repository,
+            scope = viewModelScope,
+            ui = _uiState,
+            refresh = ::refresh,
+            moved = ::dateMoved,
+        )
 
     init {
         load()
@@ -250,12 +270,14 @@ internal class BookingConfirmedViewModel(
                     val ticket = async { repository.ticket(ref) }
                     when (val result = repository.bookingByRef(ref)) {
                         is AppResult.Success -> {
-                            val boarding = boardingFor(result.data, ticket, shown = null)
+                            val before = _uiState.value.booking ?: kept?.booking
+                            val boarding = boardingFor(result.data, ticket, shown = null, moved = before.movedFrom(result.data))
                             _uiState.update {
                                 it.copy(isLoading = false, booking = result.data, boarding = boarding, keptSince = null)
                             }
                             loadQuote(result.data)
                             loadPickups(result.data)
+                            loadDateOptions(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -340,10 +362,17 @@ internal class BookingConfirmedViewModel(
                     val early = if (shownBooking.ticketState == TicketState.Confirmed) async { repository.ticket(ref) } else null
                     when (val result = repository.bookingByRef(ref)) {
                         is AppResult.Success -> {
-                            val boarding = boardingFor(result.data, early, shown = _uiState.value.boarding as? BoardingCode.Shown)
+                            val boarding =
+                                boardingFor(
+                                    result.data,
+                                    early,
+                                    shown = _uiState.value.boarding as? BoardingCode.Shown,
+                                    moved = shownBooking.movedFrom(result.data),
+                                )
                             _uiState.update { it.copy(booking = result.data, boarding = boarding, keptSince = null) }
                             loadQuote(result.data)
                             loadPickups(result.data)
+                            loadDateOptions(result.data)
                         }
 
                         is AppResult.Failure -> {
@@ -452,6 +481,56 @@ internal class BookingConfirmedViewModel(
 
     private fun updatePickupSheet(change: (PickupSheet) -> PickupSheet) {
         _uiState.update { state -> state.pickupSheet?.let { state.copy(pickupSheet = change(it)) } ?: state }
+    }
+
+    // ---------- changing the date (MR-M1) ----------
+
+    fun openDateChange() = dateChange.open()
+
+    fun selectSheetDate(departureId: String) = dateChange.select(departureId)
+
+    fun reviewDateChange() = dateChange.review()
+
+    fun backToDatePick() = dateChange.backToPick()
+
+    fun dismissDateChange() = dateChange.dismiss()
+
+    fun confirmDateChange() = dateChange.confirm()
+
+    /** Only a booking's details offer the move (not the page straight after paying, which never reads the options). */
+    private fun loadDateOptions(booking: BookingDto) {
+        if (offersCancel) dateChange.loadOptions(booking)
+    }
+
+    /**
+     * Done: [booking] (the server's answer, or the re-read that found it moved) replaces the ticket. Its code changed, so
+     * reads still on their way are stopped **and waited for** before the kept code is forgotten (M6-M1 review #1: a read
+     * that already had its answer would save the old code back), and the new code is read afresh, never the one on screen.
+     */
+    private suspend fun dateMoved(booking: BookingDto) {
+        val self = currentCoroutineContext()[Job]
+        listOfNotNull(refreshJob, quoteJob, dateChange.optionsJob, pickupsJob).filter { it !== self }.forEach { it.cancelAndJoin() }
+        repository.forgetTicket(ref)
+        _uiState.update {
+            it.copy(
+                booking = booking,
+                boarding = if (booking.ticketState == TicketState.Confirmed) BoardingCode.Loading else BoardingCode.None,
+                keptSince = null,
+                dateSheet = null,
+                dateOffer = DateChangeOffer.None,
+                pickupChoices = null,
+                movedTo = booking.date,
+            )
+        }
+        refreshJob =
+            viewModelScope.launch {
+                val boarding = boardingFor(booking, ticket = null, shown = null)
+                _uiState.update { it.copy(boarding = boarding) }
+            }
+        // The free-cancellation deadline, the pickup times and the moves left all changed with the date.
+        loadQuote(booking)
+        loadPickups(booking)
+        loadDateOptions(booking)
     }
 
     // ---------- cancelling (M6-M1) ----------
@@ -624,6 +703,7 @@ internal class BookingConfirmedViewModel(
                 cancelSheet = null,
                 keptSince = null,
                 pickupChoices = null,
+                dateOffer = DateChangeOffer.None,
             )
         }
     }
@@ -675,6 +755,7 @@ internal class BookingConfirmedViewModel(
         booking: BookingDto,
         ticket: Deferred<AppResult<TicketCodeDto>>?,
         shown: BoardingCode.Shown?,
+        moved: Boolean = false,
     ): BoardingCode {
         if (booking.ticketState != TicketState.Confirmed) {
             ticket?.cancel()
@@ -687,6 +768,12 @@ internal class BookingConfirmedViewModel(
                 when {
                     // The repository has already forgotten a kept code on these.
                     (result.error as? AppError.Api)?.code in NO_TICKET_CODES -> BoardingCode.Unavailable
+                    // MR-M1: the booking now stands on another date (moved by staff, or from another phone) and its new
+                    // code could not be read: the one on screen or kept is the old date's, refused at boarding. Never it.
+                    moved -> {
+                        repository.forgetTicket(ref)
+                        BoardingCode.Failed(result.error)
+                    }
                     shown != null && !shown.saved -> shown
                     else -> fallback(result.error, shown)
                 }
@@ -711,3 +798,10 @@ private val WINDOW_RECHECK = 1.minutes
 
 /** openapi `BookingCancellationQuote.status` for a booking already cancelled. */
 private const val STATUS_CANCELLED = "CANCELLED"
+
+/**
+ * Whether [after] (a fresh read) stands on another date than [this] booking shown or kept before it: moved meanwhile
+ * (MR-B1), so a code kept for it is the old date's. `Booking` names no departure, so a move between two buses of one
+ * date is not seen here; the server's new code (read with the booking) still replaces the old one when it can be read.
+ */
+private fun BookingDto?.movedFrom(after: BookingDto): Boolean = this != null && date != after.date

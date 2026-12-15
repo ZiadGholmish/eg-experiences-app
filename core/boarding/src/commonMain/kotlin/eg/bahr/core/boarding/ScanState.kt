@@ -1,6 +1,7 @@
 package eg.bahr.core.boarding
 
 import eg.bahr.core.common.result.AppError
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /** Why a code or reference of this date does not board (openapi `Boarding.reason`); [Unknown]: none, or a new one. */
@@ -23,9 +24,13 @@ sealed interface ScanOutcome<out B> {
     /** Red: not for this date ("not for this trip"); the server says nothing else, and neither does the app. */
     data object WrongDeparture : ScanOutcome<Nothing>
 
-    /** Red: a code that is not ours, or one of this date that does not board. */
+    /**
+     * Red: a code that is not ours, or one of this date that does not board. [movedTo] (MR-B1, with [NotValidReason.Revoked]
+     * only): the booking now stands on that date ("moved to …"); the traveller opens their new ticket.
+     */
     data class NotValid(
         val reason: NotValidReason,
+        val movedTo: LocalDate? = null,
     ) : ScanOutcome<Nothing>
 }
 

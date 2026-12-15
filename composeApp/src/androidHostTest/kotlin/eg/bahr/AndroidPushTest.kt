@@ -108,7 +108,7 @@ class AndroidPushTest {
 
     @Test
     fun `a tapped booking push opens that booking's details by reference - not its web ticket link - M6-M1`() {
-        listOf("booking_cancelled", "booking_changed", "host_message").forEach { type ->
+        listOf("booking_cancelled", "booking_changed", "host_message", "booking_date_changed").forEach { type ->
             val tap =
                 Intent(Intent.ACTION_MAIN)
                     .putExtra(PUSH_TYPE, type)

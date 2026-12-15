@@ -56,9 +56,10 @@ internal const val TYPE_SEAT_OPENED = "waitlist_seat_opened"
 
 /**
  * openapi `registerDevice`'s push types that carry a booking's `ref` and say "open `getBooking`": a booking cancelled
- * (by staff or with its date) and a booking changed (M6-B3), and a host's message to the date's travellers (M5-B2).
+ * (by staff or with its date) and a booking changed (M6-B3), a host's message to the date's travellers (M5-B2), and since
+ * MR-M1 a booking moved to another date (MR-B1; the details read it and its new code, replacing the one kept).
  */
-internal val BOOKING_PUSH_TYPES = setOf("booking_cancelled", "booking_changed", "host_message")
+internal val BOOKING_PUSH_TYPES = setOf("booking_cancelled", "booking_changed", "host_message", "booking_date_changed")
 
 /**
  * The push's `ref` when its [type] is one a tap opens by reference (a hold reminder, a booking's push); null otherwise,

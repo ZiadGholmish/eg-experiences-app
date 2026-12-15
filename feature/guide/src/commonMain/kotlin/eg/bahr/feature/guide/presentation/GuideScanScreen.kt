@@ -46,6 +46,7 @@ import eg.bahr.core.localization.generated.resources.host_scan_wrong
 import eg.bahr.core.localization.generated.resources.host_scan_wrong_body
 import eg.bahr.core.localization.generated.resources.host_seats_count
 import eg.bahr.core.localization.generated.resources.scan_boards_at
+import eg.bahr.core.localization.generated.resources.scan_moved_to
 import eg.bahr.core.localization.localizedMessage
 import eg.bahr.feature.guide.model.GuideBoardedBookingDto
 import eg.bahr.feature.guide.presentation.components.cairoTime
@@ -225,14 +226,16 @@ private fun scanPanel(phase: ScanPhase<GuideBoardedBookingDto>): TicketScanner.P
                         TicketScanner.Tone.Error,
                         stringResource(Res.string.host_scan_not_valid),
                         listOf(
-                            stringResource(
-                                when (outcome.reason) {
-                                    NotValidReason.Unreadable -> Res.string.host_scan_unreadable
-                                    NotValidReason.Revoked -> Res.string.host_scan_revoked
-                                    NotValidReason.NotToday -> Res.string.host_scan_not_today
-                                    NotValidReason.Unknown -> Res.string.host_scan_not_valid_other
-                                },
-                            ),
+                            // MR-B1: a code made before its booking moved says where it went.
+                            outcome.movedTo?.let { stringResource(Res.string.scan_moved_to, BahrFormat.date(it)) }
+                                ?: stringResource(
+                                    when (outcome.reason) {
+                                        NotValidReason.Unreadable -> Res.string.host_scan_unreadable
+                                        NotValidReason.Revoked -> Res.string.host_scan_revoked
+                                        NotValidReason.NotToday -> Res.string.host_scan_not_today
+                                        NotValidReason.Unknown -> Res.string.host_scan_not_valid_other
+                                    },
+                                ),
                         ),
                     )
             }

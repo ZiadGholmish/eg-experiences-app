@@ -1237,4 +1237,38 @@
     <string name="trip_pickups_title">Pickup points</string>
     <string name="trip_pickups_note">The bus stops at each, in this order. Same price wherever you board; each date’s exact times show when you book.</string>
     <string name="trip_pickups_map">Show %1$s on the map</string>
+    <!-- MR-M1: the traveller moves their booking to another date of the same trip. -->
+    <string name="ticket_change_date">Change date</string>
+    <string name="ticket_change_date_no_dates">No other date of this trip has room for your party right now.</string>
+    <string name="change_date_blocked_cutoff">Booking has closed for this date, so it can’t move to another date any more.</string>
+    <string name="change_date_blocked_limit">You’ve used all your date changes for this booking.</string>
+    <string name="change_date_blocked_price">The trip’s price has changed since you paid, so the date can’t change. You can cancel and book again instead.</string>
+    <string name="change_date_blocked_not_confirmed">Only a paid, confirmed booking can move to another date.</string>
+    <string name="change_date_blocked_not_open">This date was called off or the trip is off sale, so the booking can’t move.</string>
+    <string name="change_date_blocked_other">This booking can’t move to another date right now.</string>
+    <string name="date_sheet_title">Change date</string>
+    <string name="date_sheet_body">Pick another date of this trip. Same price, nothing to pay. Your reference, pickup point and note stay the same.</string>
+    <plurals name="date_sheet_changes_left">
+        <item quantity="one">You can change the date %1$d more time.</item>
+        <item quantity="other">You can change the date %1$d more times.</item>
+    </plurals>
+    <string name="date_sheet_continue">Continue</string>
+    <string name="date_sheet_keep">Keep my date</string>
+    <string name="date_sheet_from">From</string>
+    <string name="date_sheet_to">To</string>
+    <string name="date_sheet_seats">Seats</string>
+    <string name="date_sheet_same_price">No extra charge: the price stays the same.</string>
+    <string name="date_sheet_free_until">After the move, free cancellation ends %1$s.</string>
+    <string name="date_sheet_free_ended">After the move, free cancellation has already ended (%1$s).</string>
+    <string name="date_sheet_new_ticket">Your QR code changes: the old ticket stops working. Use the new one in the app.</string>
+    <string name="date_sheet_move">Move my booking</string>
+    <string name="date_sheet_back">Pick another date</string>
+    <string name="date_sheet_done">OK</string>
+    <string name="date_sheet_stale">The dates changed since you opened this. Check the date and confirm again.</string>
+    <string name="date_sheet_full">That date just filled up. Pick another one.</string>
+    <string name="date_sheet_unclear">We couldn’t tell whether your booking moved. Try again: it won’t move twice.</string>
+    <string name="date_sheet_unavailable">That date is no longer open for booking. Pick another one.</string>
+    <string name="date_sheet_not_moved">Your booking didn’t move: it’s still on its date. You can try again.</string>
+    <string name="ticket_moved_to">Moved to %1$s. This is your new ticket; the old one no longer works.</string>
+    <string name="scan_moved_to">This booking moved to %1$s. Ask the traveller to open their latest ticket in the app, or type the reference on that day.</string>
 </resources>

@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,6 +40,7 @@ class ScanEngineTest {
         override val booking: Traveller? = TRAVELLER,
         override val boardedAt: String? = "2026-12-20T04:58:00+02:00",
         override val reason: String? = null,
+        override val movedTo: String? = null,
     ) : BoardingAnswer<Traveller>
 
     private class FakePort(
@@ -115,6 +117,13 @@ class ScanEngineTest {
                         ScanOutcome.NotValid(NotValidReason.Revoked),
                     Answer(BoardingAnswer.NOT_VALID, null, null, BoardingAnswer.REASON_NOT_TODAY) to
                         ScanOutcome.NotValid(NotValidReason.NotToday),
+                    // MR-B1: a code made before its booking moved says where it went; only with REVOKED, and only a date.
+                    Answer(BoardingAnswer.NOT_VALID, null, null, BoardingAnswer.REASON_REVOKED, movedTo = "2026-12-27") to
+                        ScanOutcome.NotValid(NotValidReason.Revoked, LocalDate(2026, 12, 27)),
+                    Answer(BoardingAnswer.NOT_VALID, null, null, BoardingAnswer.REASON_NOT_TODAY, movedTo = "2026-12-27") to
+                        ScanOutcome.NotValid(NotValidReason.NotToday),
+                    Answer(BoardingAnswer.NOT_VALID, null, null, BoardingAnswer.REASON_REVOKED, movedTo = "not a date") to
+                        ScanOutcome.NotValid(NotValidReason.Revoked),
                     Answer(BoardingAnswer.NOT_VALID, null, null, "SOMETHING_NEW") to ScanOutcome.NotValid(NotValidReason.Unknown),
                     Answer("SOMETHING_NEW", null, null) to ScanOutcome.NotValid(NotValidReason.Unknown),
                     Answer(BoardingAnswer.BOARDED, boardedAt = "not a time") to ScanOutcome.Boarded(TRAVELLER, null),

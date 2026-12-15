@@ -8,10 +8,12 @@ import eg.bahr.core.network.callApiConditional
 import eg.bahr.core.network.ifNoneMatch
 import eg.bahr.feature.booking.model.AccountContactDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
+import eg.bahr.feature.booking.model.BookingDateChangeOptionsDto
 import eg.bahr.feature.booking.model.BookingDepartureDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingTripDto
 import eg.bahr.feature.booking.model.CancelMyBookingRequest
+import eg.bahr.feature.booking.model.ChangeBookingDateRequest
 import eg.bahr.feature.booking.model.ChangePickupRequest
 import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
@@ -139,6 +141,28 @@ internal class BookingApiService(
     ): AppResult<Conditional<JsonObject>> =
         callApiConditional {
             client.patch("me/bookings/$ref/pickup") { setBody(ChangePickupRequest(pickupId)) }
+        }
+
+    /**
+     * `getMyBookingDateChangeOptions` (MR-B1): whether the signed-in account's booking may move to another date of its trip
+     * now, and to which (with seats for the whole party, at the price it paid). Changes nothing.
+     */
+    suspend fun dateChangeOptions(ref: String): AppResult<BookingDateChangeOptionsDto> =
+        callApi {
+            client.get("me/bookings/$ref/change-date/options")
+        }
+
+    /**
+     * `changeMyBookingDate` (MR-B1): moves the signed-in account's paid booking to another date of its trip; answers the
+     * booking as `getBooking` reads it on its new date, kept whole for offline use as [cancel]'s is. Its boarding code
+     * changes with it. Asking for the date it is already on answers it unchanged.
+     */
+    suspend fun changeDate(
+        ref: String,
+        request: ChangeBookingDateRequest,
+    ): AppResult<Conditional<JsonObject>> =
+        callApiConditional {
+            client.post("me/bookings/$ref/change-date") { setBody(request) }
         }
 
     /**

@@ -30,6 +30,9 @@ internal enum class AlertKind(
     BookingCancelled("booking_cancelled"),
     BookingRefund("booking_refund"),
     BookingChanged("booking_changed"),
+
+    /** MR-B1: a paid booking moved to another date of its trip (by its traveller or staff); its target is the booking. */
+    BookingDateChanged("booking_date_changed"),
     Broadcast("broadcast"),
     Other(null),
     ;

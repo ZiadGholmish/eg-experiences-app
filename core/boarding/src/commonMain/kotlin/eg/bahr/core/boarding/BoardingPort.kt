@@ -37,6 +37,12 @@ interface BoardingAnswer<out B : BoardedTraveller> {
     val boardedAt: String?
     val reason: String?
 
+    /**
+     * Since MR-B1, with `REVOKED` only: the booking was moved to another date of the trip, and this is that date (ISO,
+     * Cairo). A mode whose DTO does not carry it answers null.
+     */
+    val movedTo: String? get() = null
+
     companion object {
         const val BOARDED = "BOARDED"
         const val ALREADY_BOARDED = "ALREADY_BOARDED"

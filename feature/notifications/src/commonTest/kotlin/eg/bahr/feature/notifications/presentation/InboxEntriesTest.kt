@@ -31,6 +31,9 @@ class InboxEntriesTest {
         assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_cancelled", "booking"))
         assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_refund", "booking"))
         assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_changed", "booking"))
+        // MR-M1: a booking moved to another date opens its details, which read its new code.
+        assertEquals(AlertTarget.Booking("BRL-7K4M2X9P"), target("booking_date_changed", "booking"))
+        assertEquals(AlertKind.BookingDateChanged, AlertKind.of("booking_date_changed"))
         assertEquals(AlertTarget.Trip("burullus-dawn"), target("broadcast", "trip", id = "burullus-dawn", slug = "burullus-dawn"))
         assertEquals(AlertTarget.Review("r-1"), target("review_approved", "review", id = "r-1"))
         assertNull(target("broadcast", "none", id = "b-1"))
