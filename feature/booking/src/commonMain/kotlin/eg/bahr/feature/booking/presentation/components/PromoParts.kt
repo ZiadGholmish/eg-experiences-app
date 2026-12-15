@@ -74,20 +74,25 @@ internal class PromoActions(
  * The hold's own code ("SUMMER25 applied: you save 90 EGP", with Remove) while it prices the hold; otherwise "Have a
  * promo code?", which opens the field. The field is Latin letters and digits, left to right inside Arabic; under it, as
  * it goes: checking, the refusal's reason, or the saving once a preview applies. A hold that cannot be previewed (reopened
- * with no departure stored with it) offers no field, and says so: a code there could not be shown priced before paying.
- * [enabled] is false while a payment starts or the screen leaves.
+ * with no departure known: an older server, the hold placed on another install) offers no field, and says so: a code
+ * there could not be shown priced before paying. [enabled] is false while a payment starts or the screen leaves.
+ *
+ * [holdCodeRemovable] (MPC-M1 review #8): Remove only when the hold's price before its code is known (`listTotal`, on
+ * contract whenever a code is): without it the price shown after removing would be the discounted one while the server
+ * charged the full one, so the row offers no Remove (fails closed).
  */
 @Composable
 internal fun PromoSection(
     promo: CheckoutPromo,
     holdPromo: AppliedPromoDto?,
+    holdCodeRemovable: Boolean,
     enabled: Boolean,
     actions: PromoActions,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(BahrSpacing.sm), modifier = Modifier.fillMaxWidth()) {
         // Refused when paying, the row stays to say why (with Remove); the price is already the one before it.
         if (holdPromo != null && !promo.holdCodeRemoved) {
-            HoldCodeRow(holdPromo, promo.holdCodeRefusal, enabled, actions.onRemoveHoldCode)
+            HoldCodeRow(holdPromo, promo.holdCodeRefusal, enabled, actions.onRemoveHoldCode.takeIf { holdCodeRemovable })
         }
         val fieldShown = promo.open || promo.text.isNotEmpty()
         when {
@@ -122,7 +127,7 @@ private fun HoldCodeRow(
     holdPromo: AppliedPromoDto,
     refusal: String?,
     enabled: Boolean,
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
 ) {
     val c = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm)) {
@@ -137,8 +142,10 @@ private fun HoldCodeRow(
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .testTag(PROMO_HOLD_CODE_TAG),
         )
-        TextButton(onClick = onRemove, enabled = enabled, modifier = Modifier.testTag(PROMO_REMOVE_TAG)) {
-            Text(stringResource(Res.string.promo_remove), style = MaterialTheme.typography.labelLarge)
+        if (onRemove != null) {
+            TextButton(onClick = onRemove, enabled = enabled, modifier = Modifier.testTag(PROMO_REMOVE_TAG)) {
+                Text(stringResource(Res.string.promo_remove), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

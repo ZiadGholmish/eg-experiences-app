@@ -144,6 +144,13 @@ internal data class HoldUiState(
     /** The hold's own total, as the server last said (before any new code's preview). */
     val holdTotal: MoneyDto get() = MoneyDto(totalAmount, totalCurrency, totalPiastres)
 
+    /**
+     * The hold's code may be taken off: it has one, and its price before it is known to show (MPC-M1 review #8; on contract
+     * `listTotal` comes with every code). Without it, Remove is not offered rather than show a price the server won't charge.
+     */
+    val holdCodeRemovable: Boolean
+        get() = holdPromo != null && holdListTotal != null
+
     /** MPC-M1: `StartPaymentRequest.promoCode` ([promoCodeToSend]). */
     val promoCodeToSend: String?
         get() = promoCodeToSend(holdPromo, promo)
@@ -772,7 +779,7 @@ internal class HoldViewModel(
 
     /** "Remove" on the hold's own code: paying sends a blank code, and the field opens for another. */
     fun removeHoldPromo() {
-        if (_uiState.value.holdPromo == null) return
+        if (!_uiState.value.holdCodeRemovable) return
         _uiState.update { it.copy(promo = it.promo.copy(holdCodeRemoved = true, holdCodeRefusal = null, open = true)) }
     }
 

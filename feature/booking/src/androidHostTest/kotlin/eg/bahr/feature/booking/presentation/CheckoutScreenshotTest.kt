@@ -165,6 +165,10 @@ class CheckoutScreenshotTest {
 
     @Test fun promoUncheckedEnglish() = snapPromoUnchecked(AppLanguage.ENGLISH)
 
+    @Test fun promoHeldNoListTotalArabic() = snapPromoHeldNoListTotal(AppLanguage.ARABIC)
+
+    @Test fun promoHeldNoListTotalEnglish() = snapPromoHeldNoListTotal(AppLanguage.ENGLISH)
+
     private fun snapVodafoneCash(language: AppLanguage) {
         show(language, viewModel(language))
         capture("checkout_vf", language)
@@ -347,7 +351,18 @@ class CheckoutScreenshotTest {
         capture("checkout_promo_refused", language)
     }
 
-    /** MPC-M1 review #1: a hold reopened with no departure stored with it offers no new code, and says so. */
+    /**
+     * MPC-M1 review #8 (MPC-M2), off contract: the hold's code with no price before it. "SUMMER25 applied" without Remove,
+     * which would have shown the discounted total while the full one was charged.
+     */
+    private fun snapPromoHeldNoListTotal(language: AppLanguage) {
+        val route = hold.copy(totalAmount = 700, promoCode = "SUMMER25", promoDiscountAmount = 200)
+        val vm = viewModel(language, route = route, heldPromo = AppliedPromoDto("SUMMER25", MoneyDto(200, "EGP")), listTotal = null)
+        show(language, vm, route)
+        capture("checkout_promo_held_no_list_total", language)
+    }
+
+    /** MPC-M1 review #1: a hold reopened with no departure known (an older server's read) offers no new code, and says so. */
     private fun snapPromoNotHere(language: AppLanguage) {
         val route = hold.copy(departureId = null)
         show(language, viewModel(language, route = route), route)
@@ -375,6 +390,7 @@ class CheckoutScreenshotTest {
         abandon: AppResult<BookingDto>? = null,
         heldPromo: AppliedPromoDto? = null,
         preview: AppResult<PromoPreviewDto>? = null,
+        listTotal: MoneyDto? = MoneyDto(900, "EGP"),
     ): HoldViewModel {
         val arabic = language == AppLanguage.ARABIC
         val repository =
@@ -391,7 +407,7 @@ class CheckoutScreenshotTest {
                             paymentMethods = paymentMethods,
                             paymentAttemptsLeft = attemptsLeft,
                             total = MoneyDto(if (heldPromo != null) 700 else 900, "EGP"),
-                            listTotal = MoneyDto(900, "EGP"),
+                            listTotal = listTotal,
                             promo = heldPromo,
                         ),
                     )

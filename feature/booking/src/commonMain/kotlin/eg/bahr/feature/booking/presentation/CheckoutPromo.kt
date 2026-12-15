@@ -21,8 +21,9 @@ import eg.bahr.feature.booking.model.PromoPreviewDto
  * reason from a preview, from the hold that refused it, or from a payment refused for it); [holdCodeRefusal] the same for
  * the code the hold itself is priced with (a payment refused for it: `PROMO_ALREADY_USED` once the paying account is
  * known). [holdCodeRemoved]: the person took the hold's code off, so paying sends a blank code and the hold's price
- * before it shows. [canPreview] is false for a hold reopened from a read with no departure id stored with it (placed on
- * another install, or by an older version): a new code could not be shown priced there, so none is offered or sent.
+ * before it shows. [canPreview] is false for a hold reopened with no departure known (an older server's read, the hold
+ * placed on another install or by an older version): a new code could not be shown priced there, so none is offered or
+ * sent.
  */
 internal data class CheckoutPromo(
     val open: Boolean = false,

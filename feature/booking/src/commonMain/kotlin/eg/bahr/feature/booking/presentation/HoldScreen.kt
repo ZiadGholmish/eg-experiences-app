@@ -239,7 +239,13 @@ internal fun HoldScreen(
                 val editable = state.payment == PaymentStep.Choosing && !state.phase.isEnded
                 // MPC-M1: "Have a promo code?" under the total it changes; not once no payment can start any more.
                 if (!state.attemptsExhausted) {
-                    PromoSection(promo = state.promo, holdPromo = state.holdPromo, enabled = editable, actions = promoActions)
+                    PromoSection(
+                        promo = state.promo,
+                        holdPromo = state.holdPromo,
+                        holdCodeRemovable = state.holdCodeRemovable,
+                        enabled = editable,
+                        actions = promoActions,
+                    )
                 }
                 PaymentProblem(error = state.paymentError, declined = state.declined, attemptsExhausted = state.attemptsExhausted)
                 // No picker once this hold takes no more payment attempts: only the pay bar's "hold again" goes on.

@@ -121,6 +121,32 @@ class ChangePickupViewModelTest {
     }
 
     @Test
+    fun `two buses alike at the booking's stop - its own is the departure it names`() {
+        // MPC-M2: Booking.departureId tells them apart where the times cannot.
+        val trip = PickupFixtures.twoPickups()
+        val morning = trip.dates.first()
+        val second = morning.copy(id = "dep-second", departTime = "05:00")
+        val twoBuses = trip.copy(dates = listOf(morning, second) + trip.dates.drop(1))
+
+        assertNull(twoBuses.pickupChoicesFor(atNasrCity))
+        assertEquals(listOf("05:00", "05:30"), twoBuses.pickupChoicesFor(atNasrCity.copy(departureId = "dep-second"))?.map { it.time })
+        // Named, but not among the trip's dates (gone, or another trip's): no change offered, never a guess by time.
+        assertNull(twoBuses.pickupChoicesFor(atNasrCity.copy(departureId = "dep-gone")))
+        // The id wins over a time that would have matched another bus.
+        val evening =
+            morning.copy(
+                id = "dep-evening",
+                departTime = "17:00",
+                pickupTimes = listOf(DeparturePickupTimeDto(TAHRIR.id, "17:00"), DeparturePickupTimeDto(NASR_CITY.id, "17:30")),
+            )
+        val morningAndEvening = trip.copy(dates = listOf(morning, evening) + trip.dates.drop(1))
+        assertEquals(
+            listOf("17:00", "17:30"),
+            morningAndEvening.pickupChoicesFor(atNasrCity.copy(departureId = "dep-evening"))?.map { it.time },
+        )
+    }
+
+    @Test
     fun `opened cold offline - a booking at a later stop shows the change disabled - one at the first shows none`() =
         runViewModelTest {
             // Review #4: offline, the trip cannot be read; position > 0 proves the trip has another stop.

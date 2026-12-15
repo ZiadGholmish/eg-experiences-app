@@ -29,7 +29,6 @@ internal class DateChangeFlow(
     /** The options read under way, for [moved] to stop and wait for before the old code is forgotten. */
     var optionsJob: Job? = null
         private set
-    private var changeJob: Job? = null
 
     /**
      * Whether [booking] may move, read on the details only and only for a confirmed booking (no other can move, and the
@@ -108,13 +107,12 @@ internal class DateChangeFlow(
         val target = sheet.selected ?: return
         if (!sheet.canConfirm) return
         updateDateSheet { it.copy(sending = true, problem = null) }
-        changeJob =
-            scope.launch {
-                when (val result = repository.changeDate(ref, target.id, target.date)) {
-                    is AppResult.Success -> moved(result.data)
-                    is AppResult.Failure -> dateChangeFailed(result.error, target)
-                }
+        scope.launch {
+            when (val result = repository.changeDate(ref, target.id, target.date)) {
+                is AppResult.Success -> moved(result.data)
+                is AppResult.Failure -> dateChangeFailed(result.error, target)
             }
+        }
     }
 
     private suspend fun dateChangeFailed(
@@ -145,8 +143,8 @@ internal class DateChangeFlow(
     }
 
     /**
-     * No clear answer: it may have moved. `Booking` names no departure (and a date may run two buses), so the options say
-     * where it stands: on [target] → done, read the booking on its new date. Still on another → it did not move (review
+     * No clear answer: it may have moved. The options say where it stands (`currentDepartureId`, which tells two buses of
+     * one date apart, and is read whatever the server's version): on [target] → done, read the booking on its new date. Still on another → it did not move (review
      * #4), "Try again" is safe. No answer again → "couldn't tell", "Try again" sends the same date, and the page is read
      * again on closing.
      */

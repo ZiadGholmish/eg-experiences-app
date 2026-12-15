@@ -64,7 +64,8 @@ data class HoldRoute(
     val pickupId: String? = null,
     /**
      * MPC-M1: the date the seats are on and how many, which the checkout's live promo preview prices (`previewPromoCode`).
-     * Null for a hold reopened from a read (`Booking` carries no departure id): a code typed then is checked when paying.
+     * A hold reopened from a read takes the read's (`Booking.departureId`, MPC-B2), else the one stored with the hold. Null
+     * only when neither has one (an older server, the hold placed on another install): no new code is offered then.
      */
     val departureId: String? = null,
     val partySize: Int? = null,

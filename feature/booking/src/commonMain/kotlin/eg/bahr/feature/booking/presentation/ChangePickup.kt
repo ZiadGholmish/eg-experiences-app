@@ -56,11 +56,14 @@ internal fun BookingTripDto.pickupChoicesFor(booking: BookingDto): List<PickupCh
 }
 
 /**
- * [booking]'s own departure among the trip's dates. `Booking` names its date but not its departure, and a trip may run
- * several on one date (a morning and an evening bus, review #2): the one whose time at the booking's pickup is the time
- * the booking shows there is it. None or several alike → null, and no change is offered rather than another bus's times.
+ * [booking]'s own departure among the trip's dates: the one it names (`Booking.departureId`, MPC-B2), and only that one.
+ * Not among the trip's dates → null, never another bus of that date (MK-M1 review #2: a morning and an evening bus).
+ *
+ * A booking without the id (an older server) is matched as MK-M1 did: on its date, the departure whose time at the
+ * booking's pickup is the time the booking shows there. None or several alike → null, no change offered.
  */
 private fun BookingTripDto.departureOf(booking: BookingDto): BookingDepartureDto? {
+    booking.departureId?.let { id -> return dates.firstOrNull { it.id == id } }
     val sameDay = dates.filter { it.date == booking.date }
     val own = booking.pickup ?: return null
     // No time on the booking's pickup to tell them apart by: only a date with one departure is certain.

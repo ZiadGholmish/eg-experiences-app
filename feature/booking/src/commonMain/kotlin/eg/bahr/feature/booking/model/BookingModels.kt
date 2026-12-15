@@ -298,6 +298,13 @@ internal data class BookingDto(
      * answer is stored), so the ticket shows it offline, and replaced by `changeMyBookingPickup`'s answer.
      */
     val pickup: PickupDto? = null,
+    /**
+     * Since MPC-B2, on every answer that is a `Booking`: the departure it stands on now (`HeldSeats.departureId`,
+     * `listTripDepartures`' `id`). Tells two buses of one date apart, changes when the booking moves to another date, and
+     * lets a hold reopened from this read preview a code. Absent from an older server and from a booking kept on the phone
+     * before it (the raw answer is stored): readers fall back to the date then.
+     */
+    val departureId: String? = null,
     /** Since MPC-B1: the seats before the promo code; present only with [promo]. */
     val listTotal: MoneyDto? = null,
     /**

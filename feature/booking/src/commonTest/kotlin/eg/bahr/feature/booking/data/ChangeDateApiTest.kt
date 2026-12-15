@@ -118,6 +118,8 @@ class ChangeDateApiTest {
             assertEquals("/api/v1/me/bookings/$REF/change-date", sent.url.encodedPath)
             assertEquals("""{"departureId":"$TARGET","date":"2026-10-17"}""", (sent.body as TextContent).text)
             assertEquals(LocalDate(2026, 10, 17), (result as AppResult.Success).data.date)
+            // MPC-B2: the departure it stands on now, the one moved to.
+            assertEquals(TARGET, result.data.departureId)
             val stored = assertNotNull(kept.details[REF], "the offline ticket must show the new date")
             assertTrue(
                 stored.booking.json
@@ -187,14 +189,14 @@ class ChangeDateApiTest {
             "dates":[],"freeCancellationUntil":"2026-10-07T05:00:00+03:00","freeCancellationUntilAfter":[]},"error":null}
             """.trimIndent()
 
-        /** openapi `Booking` on its new date, as `changeMyBookingDate` answers it. */
+        /** openapi `Booking` on its new date, as `changeMyBookingDate` answers it (with `departureId` since MPC-B2). */
         val MOVED =
             """
             {"success":true,"data":{"ref":"BRL-7K4M2X9P","status":"CONFIRMED","serverNow":"2026-10-05T12:00:01+03:00",
             "trip":{"slug":"burullus-dawn","title":"الفجر على بحيرة البرلس"},
             "date":"2026-10-17","partySize":2,"total":{"amount":900,"currency":"EGP"},
             "departure":{"placeName":"موقف عبد المنعم رياض","city":"القاهرة","timeLocal":"05:00"},
-            "groupLink":"https://chat.whatsapp.com/NewDateGroup"},"error":null}
+            "departureId":"$TARGET","groupLink":"https://chat.whatsapp.com/NewDateGroup"},"error":null}
             """.trimIndent()
 
         const val STALE =

@@ -16,9 +16,10 @@ import kotlinx.coroutines.flow.map
  * instants (ISO-8601) from the answer that placed the hold, the countdown's full length.
  * Everything a screen shows comes from that fresh read, never from here.
  *
- * [departureId] (MPC-M1): the departure the seats are on, which `Booking` does not carry, so a hold reopened from here
- * can still have a promo code priced (`previewPromoCode` asks for it). Optional: a hold stored by an older version
- * has none, and is still a hold.
+ * [departureId] (MPC-M1): the departure the seats are on, which `previewPromoCode` asks for. Since MPC-B2 the read that
+ * reopens the hold names it itself (`Booking.departureId`, which wins); this one stands in only against an older server
+ * whose `Booking` has none. A hold never changes departure, so it cannot go stale. Optional: a hold stored by an older
+ * version has none, and is still a hold.
  */
 data class StoredHold(
     val ref: String,

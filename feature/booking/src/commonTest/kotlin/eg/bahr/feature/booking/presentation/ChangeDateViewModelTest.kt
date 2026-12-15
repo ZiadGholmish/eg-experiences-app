@@ -520,6 +520,45 @@ class ChangeDateViewModelTest {
         }
 
     @Test
+    fun `moved to the other bus of the same date - told by the departure id - the old bus's kept code never shows`() =
+        runViewModelTest {
+            // MPC-M2: a morning and an evening bus on 10 Oct; staff moved the booking to the evening one (Booking.departureId).
+            val server = Server().apply { booking = DateChangeFixtures.booked().copy(departureId = "dep-evening") }
+            val repo =
+                repository(server).apply {
+                    keptBooking =
+                        { KeptBooking(DateChangeFixtures.booked().copy(departureId = CURRENT), Instant.parse("2026-10-05T09:00:00Z")) }
+                    savedTicket = { BookingFixtures.ticketCode() }
+                    ticket = { AppResult.Failure(AppError.Timeout) }
+                }
+            val vm = details(repo)
+            advanceUntilIdle()
+
+            assertIs<BoardingCode.Failed>(vm.uiState.value.boarding)
+            assertTrue(ref in repo.forgottenTickets)
+        }
+
+    @Test
+    fun `a booking kept before departure ids - read now with one on its date - has not moved`() =
+        runViewModelTest {
+            // Kept raw before MPC-B2 (no departureId): no id against an id is not a move, so the date decides.
+            listOf(CURRENT, null).forEach { keptId ->
+                val server = Server().apply { booking = DateChangeFixtures.booked().copy(departureId = CURRENT) }
+                val repo =
+                    repository(server).apply {
+                        keptBooking =
+                            { KeptBooking(DateChangeFixtures.booked().copy(departureId = keptId), Instant.parse("2026-10-05T09:00:00Z")) }
+                        savedTicket = { BookingFixtures.ticketCode() }
+                        ticket = { AppResult.Failure(AppError.Timeout) }
+                    }
+                val vm = details(repo)
+                advanceUntilIdle()
+                assertIs<BoardingCode.Shown>(vm.uiState.value.boarding, "kept with $keptId")
+                assertFalse(ref in repo.forgottenTickets)
+            }
+        }
+
+    @Test
     fun `a refusal about the date picked only - back to the picker - the date gone unpicked - the booking still movable`() =
         runViewModelTest {
             listOf(

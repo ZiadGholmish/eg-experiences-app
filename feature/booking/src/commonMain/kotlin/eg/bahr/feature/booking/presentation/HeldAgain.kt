@@ -45,9 +45,10 @@ internal fun reopenedHold(
         guestPhone = stored.guestPhone,
         holdLengthSeconds = HoldDeadline.length(stored.holdExpiresAt, stored.serverNow)?.inWholeSeconds,
         paymentMethods = booking.paymentMethods,
-        // MPC-M1: the hold's promo code as read. `Booking` has no departure id: the one stored with the hold, if this
-        // install placed it, lets a new code be priced; without one a new code is not offered (it could not be shown priced).
-        departureId = stored.departureId,
+        // MPC-M1: the hold's promo code as read, and its departure, which lets a new code be priced: the read's own
+        // (`Booking.departureId`, MPC-B2), so a hold placed on any install can preview; else (an older server) the one stored
+        // with the hold if this install placed it. With neither, a new code is not offered (it could not be shown priced).
+        departureId = booking.departureId ?: stored.departureId,
         partySize = booking.partySize,
         listTotalAmount = booking.promo?.let { booking.listTotal?.amount },
         listTotalPiastres = booking.promo?.let { booking.listTotal?.amountPiastres },

@@ -359,7 +359,7 @@ class PromoCheckoutViewModelTest {
     @Test
     fun `a hold that cannot be previewed offers no new code - and paying sends none`() =
         runViewModelTest {
-            // Reopened from a read with no departure stored with it: a code there could not be shown priced.
+            // Reopened from an older server's read (no Booking.departureId) with none stored: a code could not be shown priced.
             val repo = repository()
             val vm = started(repo, hold.copy(offeredPromoCode = "EID10", departureId = null))
 
@@ -500,6 +500,73 @@ class PromoCheckoutViewModelTest {
             vm.applyPromo()
             runCurrent()
             assertEquals(MoneyDto(700, "EGP"), vm.uiState.value.price.total)
+            vm.onStop()
+        }
+
+    @Test
+    fun `a hold reopened on another install prices a new code on the booking's departure - never its own code`() =
+        runViewModelTest {
+            // MPC-M2: nothing stored with the hold here; the read names its departure (Booking.departureId, MPC-B2).
+            serverPromo = AppliedPromoDto("SUMMER25", MoneyDto(50, "EGP"))
+            val read = (serverAnswer() as AppResult.Success).data.copy(departureId = DEPARTURE)
+            val elsewhere = StoredHold(hold.ref, hold.guestPhone, hold.holdExpiresAt, hold.serverNow)
+            val route = reopenedHold(elsewhere, read, hold.holdExpiresAt)
+            // Previewing the hold's own code as its account answers PROMO_ALREADY_USED (MPC-B2 review #3): never asked.
+            val repo =
+                repository {
+                    if (it.code ==
+                        "SUMMER25"
+                    ) {
+                        AppResult.Success(preview(it.code, ApiErrorReasons.PROMO_ALREADY_USED))
+                    } else {
+                        AppResult.Success(preview(it.code))
+                    }
+                }
+            val vm = started(repo, route)
+
+            assertTrue(vm.uiState.value.promo.canPreview)
+            vm.offerPromo("summer25")
+            vm.type("SUMMER25")
+            vm.applyPromo()
+            runCurrent()
+            assertTrue(repo.previews.isEmpty())
+            assertEquals("SUMMER25", vm.uiState.value.price.code)
+
+            vm.type("EID10")
+            vm.applyPromo()
+            runCurrent()
+            assertEquals(listOf(PromoPreviewRequest("EID10", DEPARTURE, 2)), repo.previews)
+            vm.pay()
+            runCurrent()
+            assertEquals(
+                "EID10",
+                repo.payments
+                    .single()
+                    .second.promoCode,
+            )
+            vm.onStop()
+        }
+
+    @Test
+    fun `a hold's code with no price before it offers no Remove - and paying keeps it`() =
+        runViewModelTest {
+            // MPC-M1 review #8, off contract: removing would show the discounted total while the server charged the full one.
+            val code = AppliedPromoDto("SUMMER25", MoneyDto(50, "EGP"))
+            val read = BookingFixtures.heldBooking(total = MoneyDto(850, "EGP"), promo = code).copy(listTotal = null)
+            val repo = repository().apply { heldBooking = { _, _ -> AppResult.Success(read) } }
+            val vm = started(repo, heldWithCode.copy(listTotalAmount = null))
+
+            assertFalse(vm.uiState.value.holdCodeRemovable)
+            vm.removeHoldPromo()
+            assertFalse(vm.uiState.value.promo.holdCodeRemoved)
+            vm.pay()
+            runCurrent()
+            assertNull(
+                repo.payments
+                    .single()
+                    .second.promoCode,
+            )
+            assertEquals(MoneyDto(850, "EGP"), vm.uiState.value.price.total)
             vm.onStop()
         }
 

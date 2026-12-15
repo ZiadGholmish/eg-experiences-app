@@ -328,6 +328,8 @@ internal object BookingFixtures {
         total: MoneyDto = MoneyDto(amount = 900, currencyCode = "EGP"),
         listTotal: MoneyDto? = null,
         promo: AppliedPromoDto? = null,
+        /** MPC-B2: the departure it stands on; null reads as an older server (and a booking kept before it). */
+        departureId: String? = null,
     ) = BookingDto(
         ref = "BRL-7K4M2X9P",
         status = status,
@@ -350,6 +352,7 @@ internal object BookingFixtures {
         total = total,
         listTotal = listTotal.takeIf { promo != null },
         promo = promo,
+        departureId = departureId,
         // As the server (MV-B3): what was paid in the app, exactly when the method is there; the same as the total.
         paid = total.takeIf { method != null },
         method = method,

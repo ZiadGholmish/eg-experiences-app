@@ -800,8 +800,14 @@ private val WINDOW_RECHECK = 1.minutes
 private const val STATUS_CANCELLED = "CANCELLED"
 
 /**
- * Whether [after] (a fresh read) stands on another date than [this] booking shown or kept before it: moved meanwhile
- * (MR-B1), so a code kept for it is the old date's. `Booking` names no departure, so a move between two buses of one
- * date is not seen here; the server's new code (read with the booking) still replaces the old one when it can be read.
+ * Whether [after] (a fresh read) stands on another departure than [this] booking shown or kept before it: moved meanwhile
+ * (MR-B1), so a code kept for it is the old departure's. Told by `Booking.departureId` (MPC-B2), which also sees a move
+ * between two buses of one date. Only when both carry it: a booking kept on the phone before MPC-B2 (or read from an
+ * older server) has none, and "none" against an id is not a move, so the date decides then.
  */
-private fun BookingDto?.movedFrom(after: BookingDto): Boolean = this != null && date != after.date
+private fun BookingDto?.movedFrom(after: BookingDto): Boolean {
+    if (this == null) return false
+    val before = departureId
+    val now = after.departureId
+    return if (before != null && now != null) before != now else date != after.date
+}
