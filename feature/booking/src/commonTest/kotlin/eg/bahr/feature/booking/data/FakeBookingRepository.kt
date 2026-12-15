@@ -7,6 +7,7 @@ import eg.bahr.core.database.StoredTicketCode
 import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.model.AccountContactDto
+import eg.bahr.feature.booking.model.AppliedPromoDto
 import eg.bahr.feature.booking.model.BookingCalendarDto
 import eg.bahr.feature.booking.model.BookingCancellationDto
 import eg.bahr.feature.booking.model.BookingCancellationQuoteDto
@@ -23,6 +24,8 @@ import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentActionDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
+import eg.bahr.feature.booking.model.PromoPreviewDto
+import eg.bahr.feature.booking.model.PromoPreviewRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +41,8 @@ internal class FakeBookingRepository(
     var tripBySlug: suspend (slug: String) -> AppResult<BookingTripDto> = { unset() },
     var departuresFor: suspend (slug: String) -> AppResult<List<BookingDepartureDto>> = { unset() },
     var placeHold: suspend (request: PlaceHoldRequest) -> AppResult<HeldSeatsDto> = { unset() },
+    /** `previewPromoCode` (MPC-M1): not served unless a test asks. */
+    var previewPromo: suspend (request: PromoPreviewRequest) -> AppResult<PromoPreviewDto> = { unset() },
     var heldBooking: suspend (ref: String, phone: String) -> AppResult<BookingDto> = { _, _ -> unset() },
     var releaseHold: suspend (ref: String, phone: String) -> AppResult<Unit> = { _, _ -> unset() },
     var bookingByRef: suspend (ref: String) -> AppResult<BookingDto> = { unset() },
@@ -204,6 +209,14 @@ internal class FakeBookingRepository(
         return departuresFor.invoke(slug)
     }
 
+    /** Every promo preview asked for, in order (MPC-M1). */
+    val previews = mutableListOf<PromoPreviewRequest>()
+
+    override suspend fun previewPromo(request: PromoPreviewRequest): AppResult<PromoPreviewDto> {
+        previews += request
+        return previewPromo.invoke(request)
+    }
+
     override suspend fun placeHold(request: PlaceHoldRequest): AppResult<HeldSeatsDto> {
         holdRequests += request
         return placeHold.invoke(request)
@@ -311,6 +324,10 @@ internal object BookingFixtures {
         canReview: Boolean? = null,
         review: BookingReviewDto? = null,
         paymentAttemptsLeft: Int? = null,
+        /** MPC-M1: the booking's total; with [promo], after its discount. */
+        total: MoneyDto = MoneyDto(amount = 900, currencyCode = "EGP"),
+        listTotal: MoneyDto? = null,
+        promo: AppliedPromoDto? = null,
     ) = BookingDto(
         ref = "BRL-7K4M2X9P",
         status = status,
@@ -330,9 +347,11 @@ internal object BookingFixtures {
         returnTime = "22:00",
         returnDate = returnDate,
         partySize = 2,
-        total = MoneyDto(amount = 900, currencyCode = "EGP"),
+        total = total,
+        listTotal = listTotal.takeIf { promo != null },
+        promo = promo,
         // As the server (MV-B3): what was paid in the app, exactly when the method is there; the same as the total.
-        paid = MoneyDto(amount = 900, currencyCode = "EGP").takeIf { method != null },
+        paid = total.takeIf { method != null },
         method = method,
         // As the server: the accepted methods only on a HELD booking (MV-B2).
         paymentMethods = paymentMethods.takeIf { status == "HELD" },

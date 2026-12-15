@@ -8,12 +8,15 @@ import eg.bahr.core.common.result.AppResult
 import eg.bahr.core.datastore.ActiveHoldStore
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
+import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.feature.booking.data.BookingRepository
 import eg.bahr.feature.booking.di.CheckoutConfig
+import eg.bahr.feature.booking.model.AppliedPromoDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.PayerRequest
 import eg.bahr.feature.booking.model.PaymentStartedDto
+import eg.bahr.feature.booking.model.PromoPreviewRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.navigation.HoldRoute
 import kotlinx.coroutines.Job
@@ -127,7 +130,24 @@ internal data class HoldUiState(
      * again are disabled with their reason, never queued. The countdown keeps running from the server's deadline.
      */
     val offline: Boolean = false,
+    /** MPC-M1: the seats before the hold's promo code (`HeldSeats` / `Booking.listTotal`); null without a code. */
+    val holdListTotal: MoneyDto? = null,
+    /** MPC-M1: the code the hold is priced with, as the server last said; null without one. */
+    val holdPromo: AppliedPromoDto? = null,
+    /** MPC-M1: "Have a promo code?": the field, its live preview and what paying sends. */
+    val promo: CheckoutPromo = CheckoutPromo(),
 ) {
+    /** MPC-M1: the price shown and paid, all the server's figures ([checkoutPrice]). */
+    val price: CheckoutPrice
+        get() = checkoutPrice(holdTotal, holdListTotal, holdPromo, promo)
+
+    /** The hold's own total, as the server last said (before any new code's preview). */
+    val holdTotal: MoneyDto get() = MoneyDto(totalAmount, totalCurrency, totalPiastres)
+
+    /** MPC-M1: `StartPaymentRequest.promoCode` ([promoCodeToSend]). */
+    val promoCodeToSend: String?
+        get() = promoCodeToSend(holdPromo, promo)
+
     /** The pay button is live: seats still held with time left, and no payment started or starting. */
     val canPay: Boolean
         get() = phase == HoldPhase.Holding && secondsLeft > 0 && payment == PaymentStep.Choosing && !attemptsExhausted
@@ -239,9 +259,23 @@ internal class HoldViewModel(
                 totalPiastres = hold.totalPiastres,
                 payer = PayerForm.prefilled(hold.guestPhone),
                 checkoutReturnUrl = checkout.returnUrlFor(hold.ref),
+                holdListTotal = hold.listTotalAmount?.let { MoneyDto(it, hold.totalCurrency, hold.listTotalPiastres) },
+                holdPromo =
+                    hold.promoCode?.let { code ->
+                        hold.promoDiscountAmount?.let {
+                            AppliedPromoDto(
+                                code,
+                                MoneyDto(it, hold.totalCurrency, hold.promoDiscountPiastres),
+                            )
+                        }
+                    },
+                promo = offeredPromo(hold),
             ).withMethods(PaymentMethod.offered(hold.paymentMethods)),
         )
     val uiState: StateFlow<HoldUiState> = _uiState.asStateFlow()
+
+    /** The promo preview waiting out its debounce, or on its way (MPC-M1); a newer one replaces it. */
+    private var previewJob: Job? = null
 
     init {
         refreshClock()
@@ -425,6 +459,9 @@ internal class HoldViewModel(
         val stillHeld = fresh != null
         val started = _uiState.value.payment.isUnderWay
         _uiState.update { it.copy(booking = booking, checkError = null) }
+        // While the seats are held the read's price is the one to pay (MPC-M1: a payment started with another code
+        // repriced the hold, and a decline brings it back priced so).
+        if (booking.status in HELD_STATUSES) _uiState.update { it.withHoldPrice(booking) }
         // Only a HELD read carries the accepted methods (MV-B2): absent on PAYMENT_PENDING and later means "not sent
         // now", not "an older server", so test cash must not come and go with the polls.
         if (booking.status == HELD) _uiState.update { it.withMethods(PaymentMethod.offered(booking.paymentMethods)) }
@@ -543,6 +580,11 @@ internal class HoldViewModel(
             _uiState.update { it.copy(showPayerErrors = true) }
             return
         }
+        // MPC-M1: a new code not priced yet (typed a moment ago) is priced first; the next tap pays what it shows.
+        if (state.promo.awaitsPreview(state.holdPromo?.code)) {
+            if (!state.promo.checking) applyPromo()
+            return
+        }
         // A read sent before this payment would answer HELD after it starts and pass for a decline: it is dropped,
         // and the first poll after the start reads afresh.
         paymentGeneration++
@@ -573,10 +615,12 @@ internal class HoldViewModel(
                     note = hold.note,
                     // MK-M1: the pickup picked before this hold was handed over, until the server refuses it.
                     pickupId = pickupToSend,
+                    // MPC-M1: a new code, a blank one to take the hold's off, or none to keep it.
+                    promoCode = state.promoCodeToSend,
                 )
             when (val result = repository.startPayment(hold.ref, request)) {
                 is AppResult.Success -> onPaymentStarted(result.data)
-                is AppResult.Failure -> onPaymentNotStarted(result.error)
+                is AppResult.Failure -> onPaymentNotStarted(result.error, sentPromo = request.promoCode)
             }
         }
     }
@@ -607,7 +651,11 @@ internal class HoldViewModel(
     }
 
     /** Branches on the code only; every failure leaves the form, and the booking HELD on the server's side. */
-    private fun onPaymentNotStarted(error: AppError) {
+    private fun onPaymentNotStarted(
+        error: AppError,
+        sentPromo: String? = null,
+    ) {
+        if (onPromoNotTaken(error, sentPromo)) return
         val code = (error as? AppError.Api)?.code
         // This hold has had all its payment attempts (code first, then the reason): still HELD, but only releasing it
         // and holding again goes on.
@@ -639,6 +687,154 @@ internal class HoldViewModel(
             }
             else -> _uiState.update { it.copy(payment = PaymentStep.Choosing, paymentError = error) }
         }
+    }
+
+    /**
+     * MPC-M1, before the code's other CONFLICTs: a `PROMO_*` refusal is said under the code it was about (the new one sent,
+     * else the hold's own, which the paying account may have used up), and the price falls back to what was shown before
+     * it. `PRICE_CHANGED` (nothing charged): said, and the hold read again for its price; a new code is priced afresh.
+     * True when it was one of those.
+     */
+    private fun onPromoNotTaken(
+        error: AppError,
+        sentPromo: String?,
+    ): Boolean {
+        val refusal = error.promoRefusal()
+        when {
+            refusal != null && !sentPromo.isNullOrEmpty() ->
+                _uiState.update { it.copy(payment = PaymentStep.Choosing, promo = it.promo.copy(refusal = refusal, preview = null)) }
+            refusal != null -> _uiState.update { it.copy(payment = PaymentStep.Choosing, promo = it.promo.copy(holdCodeRefusal = refusal)) }
+            error.isPriceChanged() -> {
+                _uiState.update { it.copy(payment = PaymentStep.Choosing, paymentError = error, promo = it.promo.copy(preview = null)) }
+                reread()
+                previewPromo(wait = Duration.ZERO, explicit = false)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    // ---- Promo code (MPC-M1) ----
+
+    /** "Have a promo code?": the field opens. */
+    fun openPromo() = _uiState.update { it.copy(promo = it.promo.copy(open = true)) }
+
+    /**
+     * A link's code opened while these seats were already held (MPC-M1 review #6: the link comes back to this hold instead
+     * of placing another): in the field and priced at once. Not on a hold that cannot be previewed (its section says a new
+     * code can't be added), nor the hold's own code, nor one already in the field.
+     */
+    fun offerPromo(code: String) {
+        val state = _uiState.value
+        val offered = code.trim().uppercase()
+        val skip =
+            !state.promo.canPreview ||
+                offered.isEmpty() ||
+                offered.equals(state.holdPromo?.code, ignoreCase = true) ||
+                offered == state.promo.code
+        if (skip || state.payment.isUnderWay) return
+        _uiState.update {
+            it.copy(promo = it.promo.copy(open = true, text = offered, preview = null, refusal = null, error = null, invalidShape = false))
+        }
+        previewPromo(wait = Duration.ZERO, explicit = false)
+    }
+
+    /**
+     * A key in the code field. Priced once typing pauses ([PROMO_DEBOUNCE]) and only for a code's shape: the preview is
+     * rate-limited per device (`promo-preview`, 20 in 10 minutes), so never on every key.
+     */
+    fun onPromoTextChange(text: String) {
+        _uiState.update {
+            it.copy(
+                promo =
+                    it.promo.copy(
+                        text = text.take(PROMO_FIELD_MAX_LENGTH),
+                        refusal = null,
+                        error = null,
+                        invalidShape = false,
+                        checking = false,
+                    ),
+            )
+        }
+        previewPromo(wait = PROMO_DEBOUNCE, explicit = false)
+    }
+
+    /** "Apply" (or the keyboard's Done): priced now; a code that is not a code's shape says so. */
+    fun applyPromo() = previewPromo(wait = Duration.ZERO, explicit = true)
+
+    /** The field emptied: the price goes back to the hold's (or to its price before its code, if that was taken off). */
+    fun clearPromo() {
+        previewJob?.cancel()
+        _uiState.update {
+            it.copy(promo = it.promo.copy(text = "", preview = null, refusal = null, error = null, invalidShape = false, checking = false))
+        }
+    }
+
+    /** "Remove" on the hold's own code: paying sends a blank code, and the field opens for another. */
+    fun removeHoldPromo() {
+        if (_uiState.value.holdPromo == null) return
+        _uiState.update { it.copy(promo = it.promo.copy(holdCodeRemoved = true, holdCodeRefusal = null, open = true)) }
+    }
+
+    /**
+     * What [previewPromo] would ask, or null when there is nothing to ask: settles the field on the way (a shape that is
+     * not a code's said when [explicit]; the hold's own code gives way to the hold's row).
+     */
+    private fun promoToPreview(explicit: Boolean): PromoPreviewRequest? {
+        val state = _uiState.value
+        val promo = state.promo
+        val code = promo.code
+        val departureId = hold.departureId
+        val partySize = hold.partySize
+        when {
+            code.isEmpty() || !promo.looksLikeCode ->
+                _uiState.update { it.copy(promo = it.promo.copy(checking = false, invalidShape = explicit && code.isNotEmpty())) }
+            code.equals(state.holdPromo?.code, ignoreCase = true) ->
+                _uiState.update { it.copy(promo = it.promo.copy(text = "", preview = null, holdCodeRemoved = false, open = false)) }
+            promo.canPreview && !promo.hasPreviewFor(code) && departureId != null && partySize != null ->
+                return PromoPreviewRequest(code = code, departureId = departureId, partySize = partySize)
+        }
+        return null
+    }
+
+    /**
+     * `previewPromoCode` for the code in the field, after [wait]. Nothing is asked for an empty field, a code that is not
+     * a code's shape (said only when [explicit]), the hold's own code (it is already priced: the field gives way to it),
+     * a hold that cannot be previewed, or a code already answered for.
+     */
+    private fun previewPromo(
+        wait: Duration,
+        explicit: Boolean,
+    ) {
+        previewJob?.cancel()
+        val request = promoToPreview(explicit) ?: return
+        val code = request.code
+        previewJob =
+            viewModelScope.launch {
+                delay(wait)
+                _uiState.update { it.copy(promo = it.promo.copy(checking = true, error = null)) }
+                val result = repository.previewPromo(request)
+                // Typed on meanwhile: this answer is for another code (the job is cancelled too, but not mid-request).
+                if (_uiState.value.promo.code != code) return@launch
+                _uiState.update { state ->
+                    val now = state.promo.copy(checking = false)
+                    when (result) {
+                        is AppResult.Success -> {
+                            val preview = result.data
+                            val refusal =
+                                when {
+                                    !preview.applies -> preview.refusal ?: PROMO_REFUSAL_UNNAMED
+                                    // Review #2: priced on today's price, while paying prices the hold's; not shown as applied.
+                                    preview.pricesOtherThan(state.holdListTotal ?: state.holdTotal) -> ApiErrorReasons.PRICE_CHANGED
+                                    else -> null
+                                }
+                            state.copy(promo = now.copy(preview = preview, refusal = refusal))
+                        }
+                        // No connection, RATE_LIMITED, …: said under the field; Apply asks again.
+                        is AppResult.Failure -> state.copy(promo = now.copy(preview = null, error = result.error))
+                    }
+                }
+            }
     }
 
     /**
@@ -783,6 +979,12 @@ internal class HoldViewModel(
     }
 
     companion object {
+        /**
+         * How long typing must pause before a code is priced (MPC-M1): long enough that a code typed at a normal pace is
+         * asked for once, within the preview's per-device limit.
+         */
+        val PROMO_DEBOUNCE = 800.milliseconds
+
         /** HANDOFF: ticks every 500 ms, so the shown second is never more than half a second late. */
         val TICK = 500.milliseconds
 
@@ -827,4 +1029,55 @@ private fun HoldUiState.withMethods(offered: List<PaymentMethod>): HoldUiState {
     return copy(methods = offered, method = picked)
 }
 
+/**
+ * A held read's price (MPC-M1): its total, its price before its code and the code, as the server says now. The field
+ * gives way to a code the hold now has (a payment started with it, then declined), and a removed code that the hold no
+ * longer has is simply gone.
+ */
+private fun HoldUiState.withHoldPrice(booking: BookingDto): HoldUiState {
+    val promoNow = booking.promo
+    val nowHeld = promoNow != null && promo.code.equals(promoNow.code, ignoreCase = true)
+    val changed = promoNow?.code != holdPromo?.code
+    return copy(
+        totalAmount = booking.total.amount,
+        totalCurrency = booking.total.currencyCode,
+        totalPiastres = booking.total.amountPiastres,
+        holdListTotal = booking.listTotal.takeIf { promoNow != null },
+        holdPromo = promoNow,
+        promo =
+            when {
+                nowHeld ->
+                    promo.copy(
+                        text = "",
+                        preview = null,
+                        refusal = null,
+                        holdCodeRemoved = false,
+                        holdCodeRefusal = null,
+                        open = false,
+                    )
+                promoNow == null -> promo.copy(holdCodeRemoved = false, holdCodeRefusal = null)
+                changed -> promo.copy(holdCodeRefusal = null)
+                else -> promo
+            },
+    )
+}
+
 private fun AppError.isCode(code: String): Boolean = this is AppError.Api && this.code == code
+
+/**
+ * The field as the checkout opens (MPC-M1): a link's code the hold is not priced with is in it from the start, with its
+ * refusal, but only where a new code can be priced; elsewhere the section says a new code can't be added.
+ */
+private fun offeredPromo(hold: HoldRoute): CheckoutPromo {
+    val canPreview = hold.departureId != null && hold.partySize != null
+    val offered = hold.offeredPromoCode?.takeIf { canPreview }
+    return CheckoutPromo(
+        open = offered != null,
+        text = offered.orEmpty(),
+        refusal =
+            offered?.let {
+                hold.offeredPromoRefusal
+            },
+        canPreview = canPreview,
+    )
+}

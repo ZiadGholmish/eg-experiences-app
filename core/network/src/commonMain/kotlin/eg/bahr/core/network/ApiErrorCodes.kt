@@ -180,4 +180,41 @@ object ApiErrorReasons {
 
     /** VALIDATION_FAILED (since MR-B1, `changeMyBookingDate`): the date asked for is not one of the booking's trip's. */
     const val NOT_SAME_TRIP = "NOT_SAME_TRIP"
+
+    /*
+     * CONFLICT (since MPC-B1, `placeHold`, `startPayment`): the promo code does not price this booking, the same values
+     * as `PromoPreview.refusal`. Show the reason under the code; book without it or try another. Nothing was charged,
+     * and on `placeHold` no seat was claimed.
+     */
+
+    /** No such code. */
+    const val PROMO_UNKNOWN = "PROMO_UNKNOWN"
+
+    /** Past its last Cairo day. */
+    const val PROMO_EXPIRED = "PROMO_EXPIRED"
+
+    /** Before its first Cairo day. */
+    const val PROMO_NOT_STARTED = "PROMO_NOT_STARTED"
+
+    /** Staff paused it. */
+    const val PROMO_PAUSED = "PROMO_PAUSED"
+
+    /** Its uses are all taken (also: the last use went to someone else while the hold was being placed). */
+    const val PROMO_EXHAUSTED = "PROMO_EXHAUSTED"
+
+    /** Not for this trip, or nothing to take off. */
+    const val PROMO_NOT_APPLICABLE = "PROMO_NOT_APPLICABLE"
+
+    /** This account has used it as often as it may. */
+    const val PROMO_ALREADY_USED = "PROMO_ALREADY_USED"
+
+    /** Every `PROMO_*` refusal above, for "is this a promo refusal" checks. */
+    val PROMO_REFUSALS: Set<String> =
+        setOf(PROMO_UNKNOWN, PROMO_EXPIRED, PROMO_NOT_STARTED, PROMO_PAUSED, PROMO_EXHAUSTED, PROMO_NOT_APPLICABLE, PROMO_ALREADY_USED)
+
+    /**
+     * CONFLICT (since MPC-B1, `startPayment`): the booking's price changed between the check before payment and its
+     * start (the code was edited or used up meanwhile). Nothing was charged; read the booking and start again.
+     */
+    const val PRICE_CHANGED = "PRICE_CHANGED"
 }

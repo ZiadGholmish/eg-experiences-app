@@ -442,7 +442,8 @@ internal fun AppNavHost(
                     onHome = {
                         if (navController.leaveEndedCampaign(tab) && tab != AppTab.Home) tabs.select(AppTab.Home)
                     },
-                    onTripClick = navController::navigateToTripDetail,
+                    // MPC-M1: the campaign link's code rides to the trip page, and from there to the hold.
+                    onTripClick = { slug, promoCode -> navController.navigateToTripDetail(TripDetailRoute(slug, promoCode = promoCode)) },
                     onSignIn = { navController.navigateToSignIn() },
                 )
 
@@ -601,9 +602,15 @@ internal fun NavController.leaveEndedCampaign(tab: AppTab): Boolean {
 }
 
 /** The same campaign link already on top (iOS may hand one over twice): not pushed again. Internal for AppNavHostRootsTest. */
-internal fun NavController.isShowingCollection(slug: String): Boolean {
+internal fun NavController.isShowingCollection(
+    slug: String,
+    promoCode: String? = null,
+): Boolean {
     val top = currentBackStackEntry ?: return false
-    return top.destination.hasRoute<CollectionRoute>() && top.toRoute<CollectionRoute>().slug == slug
+    if (!top.destination.hasRoute<CollectionRoute>()) return false
+    // MPC-M1: the same campaign with another code is a new link: its code must reach the trips opened from it.
+    val shown = top.toRoute<CollectionRoute>()
+    return shown.slug == slug && shown.promoCode == promoCode
 }
 
 /** How a link or a tapped push opens in Home's stack. Internal for TabBarPathsTest (MV-M8). */
@@ -621,8 +628,9 @@ internal class NavControllerDeepLinkDestinations(
         slug: String,
         date: String?,
         placeOpened: Boolean,
+        promoCode: String?,
     ) {
-        val route = TripDetailRoute(slug, date, placeOpened)
+        val route = TripDetailRoute(slug, date, placeOpened, promoCode)
         if (navController.isShowing(route)) return
         val placement = tripLinkPlacement(bookingInProgress = navController.hasBookingInProgress())
         navController.navigateToTripDetail(route) {
@@ -631,10 +639,13 @@ internal class NavControllerDeepLinkDestinations(
         }
     }
 
-    override fun openCollection(slug: String) {
-        if (navController.isShowingCollection(slug)) return
+    override fun openCollection(
+        slug: String,
+        promoCode: String?,
+    ) {
+        if (navController.isShowingCollection(slug, promoCode)) return
         val placement = tripLinkPlacement(bookingInProgress = navController.hasBookingInProgress())
-        navController.navigateToCollection(slug) {
+        navController.navigateToCollection(slug, promoCode = promoCode) {
             // As a trip link: whatever was open goes and Home stays, unless a booking is under way.
             if (placement == TripLinkPlacement.AboveList) popUpTo<TripListRoute>()
         }

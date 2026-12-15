@@ -29,6 +29,7 @@ import eg.bahr.core.designsystem.theme.BahrSpacing
 import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.designsystem.theme.BahrThemeName
 import eg.bahr.core.localization.ProvideAppLanguage
+import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.testing.FakeConnectivity
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.booking.data.BookingFixtures
@@ -90,6 +91,9 @@ class HoldScreenshotTest {
             totalAmount = 900,
             totalCurrency = "EGP",
             guestPhone = "01012345678",
+            // A hold placed on this install (MPC-M1): a promo code can be priced, so "Have a promo code?" shows.
+            departureId = "0199c3a0-5eed-7000-8000-000000000601",
+            partySize = 2,
         )
 
     @Before
@@ -168,7 +172,9 @@ class HoldScreenshotTest {
         total: String,
     ) {
         val exact = hold.copy(totalAmount = 901, totalPiastres = 90_050)
-        show(language, HoldViewModel(exact, answering(language), FakeActiveHoldStore(), clock))
+        // The read answers the same exact total: since MPC-M1 a held read's price is the one shown.
+        val read = MoneyDto(amount = 901, currencyCode = "EGP", amountPiastres = 90_050)
+        show(language, HoldViewModel(exact, answering(language, total = read), FakeActiveHoldStore(), clock))
         compose.onNodeWithText(total).assertExists()
         capture("hold_exact_total", language)
     }
@@ -274,6 +280,7 @@ class HoldScreenshotTest {
     private fun answering(
         language: AppLanguage,
         returnDate: LocalDate? = null,
+        total: MoneyDto = MoneyDto(amount = 900, currencyCode = "EGP"),
     ): FakeBookingRepository {
         val arabic = language == AppLanguage.ARABIC
         val booking =
@@ -284,6 +291,7 @@ class HoldScreenshotTest {
                 city = if (arabic) "القاهرة" else "Cairo",
                 placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
                 returnDate = returnDate,
+                total = total,
             )
         return FakeBookingRepository(heldBooking = { _, _ -> AppResult.Success(booking) })
     }

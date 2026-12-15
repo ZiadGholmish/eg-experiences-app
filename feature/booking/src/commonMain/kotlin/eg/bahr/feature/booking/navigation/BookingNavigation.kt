@@ -36,6 +36,7 @@ fun NavGraphBuilder.bookingScreen(
             BookingScreen(
                 slug = route.slug,
                 departureId = route.departureId,
+                promoCode = route.promoCode,
                 onBack = onBack,
                 onHeld = onHeld,
                 holdEnded = holdEnded?.let { it == HOLD_ENDED_EXPIRED },
@@ -60,6 +61,8 @@ fun NavGraphBuilder.holdScreen(
     composable<HoldRoute> { entry ->
         // Set by [navigateToBooking] when Continue elsewhere was turned back to this hold.
         val alreadyHeld by entry.savedStateHandle.getStateFlow(ALREADY_HELD_KEY, false).collectAsStateWithLifecycle()
+        // Set by [navigateToBooking] alongside it (MPC-M1): the link's promo code, offered at this checkout.
+        val offeredPromo by entry.savedStateHandle.getStateFlow<String?>(OFFERED_PROMO_KEY, null).collectAsStateWithLifecycle()
         // Set by [navigateToHold] for a hold just placed (M3-M7); kept in the entry's saved state so the prompt is
         // offered once per placement, not again on a configuration change.
         val promptPending by entry.savedStateHandle.getStateFlow(REMINDER_PROMPT_KEY, false).collectAsStateWithLifecycle()
@@ -71,6 +74,8 @@ fun NavGraphBuilder.holdScreen(
                 onSignIn = onSignIn,
                 alreadyHeldNotice = alreadyHeld,
                 onAlreadyHeldNoticeSeen = { entry.savedStateHandle[ALREADY_HELD_KEY] = false },
+                offeredPromoCode = offeredPromo,
+                onOfferedPromoTaken = { entry.savedStateHandle[OFFERED_PROMO_KEY] = null },
                 reminderPrompt = reminderPrompt?.takeIf { promptPending },
                 onReminderPromptDone = { entry.savedStateHandle[REMINDER_PROMPT_KEY] = false },
             )
@@ -145,20 +150,23 @@ fun NavGraphBuilder.bookingConfirmedScreen(
 }
 
 /**
- * Date + party for a trip's date, unless seats are already held: then back to that live countdown
- * instead, with a notice. A trip opened by a link sits on top of a live hold (Back returns to the
+ * Date + party for a trip's date ([promoCode]: a link's code, MPC-M1, placed with the hold), unless seats are already
+ * held: then back to that live countdown instead, with a notice, and the link's code offered at its checkout. A trip opened by a link sits on top of a live hold (Back returns to the
  * countdown), and Continue from it must not start a second hold while the first keeps its seats off
  * sale (M2-M2 review #1).
  */
 fun NavController.navigateToBooking(
     slug: String,
     departureId: String,
+    promoCode: String? = null,
 ) {
     if (hasEntry<HoldRoute>()) {
-        getBackStackEntry<HoldRoute>().savedStateHandle[ALREADY_HELD_KEY] = true
+        val held = getBackStackEntry<HoldRoute>().savedStateHandle
+        held[ALREADY_HELD_KEY] = true
+        if (promoCode != null) held[OFFERED_PROMO_KEY] = promoCode
         popBackStack<HoldRoute>(inclusive = false)
     } else {
-        navigate(BookingRoute(slug, departureId))
+        navigate(BookingRoute(slug, departureId, promoCode))
     }
 }
 
@@ -225,6 +233,7 @@ private inline fun <reified T : Any> NavController.hasEntry(): Boolean =
 
 internal const val ALREADY_HELD_KEY = "already_held"
 internal const val REMINDER_PROMPT_KEY = "hold_reminder_prompt"
+internal const val OFFERED_PROMO_KEY = "offered_promo_code"
 internal const val HOLD_ENDED_KEY = "hold_ended"
 internal const val HOLD_ENDED_EXPIRED = "expired"
 internal const val HOLD_ENDED_RELEASED = "released"

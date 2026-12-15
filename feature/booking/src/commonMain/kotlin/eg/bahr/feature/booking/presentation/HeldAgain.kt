@@ -45,6 +45,15 @@ internal fun reopenedHold(
         guestPhone = stored.guestPhone,
         holdLengthSeconds = HoldDeadline.length(stored.holdExpiresAt, stored.serverNow)?.inWholeSeconds,
         paymentMethods = booking.paymentMethods,
+        // MPC-M1: the hold's promo code as read. `Booking` has no departure id: the one stored with the hold, if this
+        // install placed it, lets a new code be priced; without one a new code is not offered (it could not be shown priced).
+        departureId = stored.departureId,
+        partySize = booking.partySize,
+        listTotalAmount = booking.promo?.let { booking.listTotal?.amount },
+        listTotalPiastres = booking.promo?.let { booking.listTotal?.amountPiastres },
+        promoCode = booking.promo?.code,
+        promoDiscountAmount = booking.promo?.discount?.amount,
+        promoDiscountPiastres = booking.promo?.discount?.amountPiastres,
     )
 
 /** NOT_FOUND: an unknown ref, or a phone that does not match (the server answers both the same way). */

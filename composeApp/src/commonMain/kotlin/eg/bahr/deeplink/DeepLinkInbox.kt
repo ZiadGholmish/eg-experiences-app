@@ -30,10 +30,14 @@ internal interface DeepLinkDestinations {
         slug: String,
         date: String? = null,
         placeOpened: Boolean = false,
+        promoCode: String? = null,
     )
 
-    /** A campaign's page (MC-M1), placed as [openTrip] places a trip. */
-    fun openCollection(slug: String)
+    /** A campaign's page (MC-M1), placed as [openTrip] places a trip; [promoCode] (MPC-M1) goes to the trips it opens. */
+    fun openCollection(
+        slug: String,
+        promoCode: String? = null,
+    )
 
     fun openList()
 }
@@ -193,8 +197,9 @@ internal class DeepLinkInbox {
         val placeOpened = placeOpenedFor == url
         placeOpenedFor = null
         when (link) {
-            is DeepLink.Trip -> destinations.openTrip(link.slug, link.date, placeOpened = placeOpened && link.date != null)
-            is DeepLink.Collection -> destinations.openCollection(link.slug)
+            is DeepLink.Trip ->
+                destinations.openTrip(link.slug, link.date, placeOpened = placeOpened && link.date != null, promoCode = link.promoCode)
+            is DeepLink.Collection -> destinations.openCollection(link.slug, link.promoCode)
             DeepLink.Unknown -> destinations.openList()
         }
     }

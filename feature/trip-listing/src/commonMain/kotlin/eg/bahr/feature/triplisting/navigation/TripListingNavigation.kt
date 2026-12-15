@@ -66,12 +66,13 @@ fun NavGraphBuilder.sectionTripsScreen(
 
 /**
  * A campaign's page (MC-M1), from a Home banner, a row's "See all" or the link `/c/{slug}`. [onHome] is "Back to Home"
- * on a campaign that has ended. [onSignIn] as on [categoryTripsScreen].
+ * on a campaign that has ended. [onSignIn] as on [categoryTripsScreen]. [onTripClick] gets the trip and, MPC-M1, the
+ * campaign link's promo code ([CollectionRoute.promoCode]), null without one, for the trip page to hand on to booking.
  */
 fun NavGraphBuilder.collectionScreen(
     onBack: () -> Unit,
     onHome: () -> Unit,
-    onTripClick: (slug: String) -> Unit,
+    onTripClick: (slug: String, promoCode: String?) -> Unit,
     onSignIn: () -> Unit,
 ) {
     pageWithHeaderMorph<CollectionRoute> { entry ->
@@ -81,7 +82,7 @@ fun NavGraphBuilder.collectionScreen(
             title = route.title,
             onBack = onBack,
             onHome = onHome,
-            onTripClick = onTripClick,
+            onTripClick = { slug -> onTripClick(slug, route.promoCode) },
             sharedKey = route.sharedKey,
             onSignIn = onSignIn,
         )
@@ -119,8 +120,9 @@ fun NavController.navigateToCollection(
     slug: String,
     title: String? = null,
     sharedKey: String? = null,
+    promoCode: String? = null,
     builder: NavOptionsBuilder.() -> Unit = {},
-) = navigate(CollectionRoute(slug, title, sharedKey), builder)
+) = navigate(CollectionRoute(slug, title, sharedKey, promoCode), builder)
 
 /**
  * Account → Liked trips (MP-M1), pushed from Profile. A card opens its trip ([onTripClick]); signed out, the page's

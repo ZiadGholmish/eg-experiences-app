@@ -32,8 +32,9 @@ val bookingModule =
         // scheduled. The platform's scheduler comes from :composeApp's entry points; a graph without one (tests)
         // schedules nothing.
         single<HoldReminderSchedule> { HoldReminderPlanner(reminders = getOrNull<HoldReminders>() ?: NoHoldReminders) }
-        viewModel { (slug: String, departureId: String) ->
-            BookingViewModel(slug, departureId, get(), get(), reminders = get())
+        // MPC-M1: the third parameter is the link's promo code, null without one.
+        viewModel { (slug: String, departureId: String, promoCode: String?) ->
+            BookingViewModel(slug, departureId, get(), get(), reminders = get(), promoCode = promoCode)
         }
         // Checkout (M3-M1): the return link comes from :composeApp's entry points; without one none is sent.
         viewModel { (hold: HoldRoute) ->

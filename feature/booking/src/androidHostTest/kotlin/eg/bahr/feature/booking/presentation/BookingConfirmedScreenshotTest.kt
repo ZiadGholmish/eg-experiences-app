@@ -52,6 +52,7 @@ import eg.bahr.core.testing.reduceSystemMotion
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeBookingRepository
 import eg.bahr.feature.booking.data.KeptBooking
+import eg.bahr.feature.booking.model.AppliedPromoDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.BookingReviewDto
 import eg.bahr.feature.booking.model.TicketCodeDto
@@ -387,6 +388,14 @@ class BookingConfirmedScreenshotTest {
 
     @Test
     fun detailsNoteDarkEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsNote, BahrThemeName.Dark)
+
+    // ---------- A promo code (MPC-M1) ----------
+
+    @Test
+    fun detailsPromoArabic() = shoot(AppLanguage.ARABIC, Case.DetailsPromo)
+
+    @Test
+    fun detailsPromoEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsPromo)
 
     /** The tap hands the https link to the platform, which opens WhatsApp where it is installed, else the browser. */
     @Test
@@ -752,7 +761,17 @@ class BookingConfirmedScreenshotTest {
     @Test
     fun keptOfflineEnglish() = shootKept(AppLanguage.ENGLISH)
 
-    private fun shootKept(language: AppLanguage) {
+    /** MPC-M1: the kept booking brings its discount line back offline. */
+    @Test
+    fun keptOfflinePromoArabic() = shootKept(AppLanguage.ARABIC, promo = true)
+
+    @Test
+    fun keptOfflinePromoEnglish() = shootKept(AppLanguage.ENGLISH, promo = true)
+
+    private fun shootKept(
+        language: AppLanguage,
+        promo: Boolean = false,
+    ) {
         val arabic = language == AppLanguage.ARABIC
         val booking =
             BookingFixtures.heldBooking(
@@ -763,6 +782,9 @@ class BookingConfirmedScreenshotTest {
                 placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
                 method = "card",
                 host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
+                total = if (promo) PROMO_TOTAL else MoneyDto(amount = 900, currencyCode = "EGP"),
+                listTotal = MoneyDto(amount = 900, currencyCode = "EGP"),
+                promo = PROMO.takeIf { promo },
             )
         val repository =
             FakeBookingRepository(
@@ -777,7 +799,8 @@ class BookingConfirmedScreenshotTest {
                 LOTTIE_LOAD_TIMEOUT_MS,
             ) { compose.onAllNodesWithTag(BAHR_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(LAST_UPDATED_TAG).assertExists()
-            compose.captureScreenshot("ticket_kept_offline_${language.tag}")
+            if (promo) compose.onNodeWithTag(TICKET_PROMO_TAG).assertExists()
+            compose.captureScreenshot("ticket_kept_offline${if (promo) "_promo" else ""}_${language.tag}")
         }
     }
 
@@ -942,6 +965,7 @@ class BookingConfirmedScreenshotTest {
         val canReview: Boolean? = null,
         val groupLink: String? = null,
         val note: Boolean = false,
+        val promo: Boolean = false,
     ) {
         Confirmed("ticket_confirmed", "CONFIRMED", "vodafone_cash"),
         TestCash("ticket_test_cash", "CONFIRMED", "test_cash"),
@@ -960,6 +984,13 @@ class BookingConfirmedScreenshotTest {
 
         // MN-M1: "Your note to the host", two lines as written, after where to stand.
         DetailsNote("ticket_details_note", "CONFIRMED", "card", TicketEntry.Details, note = true),
+
+        // MPC-M1: paid with a promo code: "Paid 810 EGP" and the receipt's discount line under it.
+        DetailsPromo("ticket_details_promo", "CONFIRMED", "card", TicketEntry.Details, promo = true),
+        ;
+
+        val total: MoneyDto get() = if (promo) PROMO_TOTAL else MoneyDto(amount = 900, currencyCode = "EGP")
+        val appliedPromo: AppliedPromoDto? get() = PROMO.takeIf { promo }
     }
 
     private fun shoot(
@@ -980,6 +1011,9 @@ class BookingConfirmedScreenshotTest {
                     whereToStand = if (arabic) WHERE_AR else WHERE_EN,
                     host = BookingFixtures.host(if (arabic) "أشرف البحر" else "Ashraf El Bahr"),
                     canReview = case.canReview,
+                    total = case.total,
+                    listTotal = MoneyDto(amount = 900, currencyCode = "EGP"),
+                    promo = case.appliedPromo,
                 ).let {
                     // The fixture drops the host off an unpaid status, as the server does; this case puts it back.
                     if (case ==
@@ -1050,6 +1084,10 @@ class BookingConfirmedScreenshotTest {
 
     private companion object {
         const val REF = "BRL-7K4M2X9P"
+
+        // MPC-M1: 900 before the code, 90 off.
+        val PROMO_TOTAL = MoneyDto(amount = 810, currencyCode = "EGP")
+        val PROMO = AppliedPromoDto("SUMMER25", MoneyDto(amount = 90, currencyCode = "EGP"))
 
         // When the ticket under the update gate was last confirmed by the server (MU-M1).
         val UPDATE_KEPT_AT: Instant = Instant.parse("2026-11-19T08:42:00Z")

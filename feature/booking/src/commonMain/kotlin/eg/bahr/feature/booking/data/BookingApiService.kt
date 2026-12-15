@@ -18,6 +18,8 @@ import eg.bahr.feature.booking.model.ChangePickupRequest
 import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
+import eg.bahr.feature.booking.model.PromoPreviewDto
+import eg.bahr.feature.booking.model.PromoPreviewRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.model.TicketCodeDto
 import io.ktor.client.HttpClient
@@ -58,6 +60,15 @@ internal class BookingApiService(
                 withInstallSecret()
                 setBody(request)
             }
+        }
+
+    /**
+     * `previewPromoCode` (MPC-B1): what a hold with this code would charge, or why the code does not apply (a 200 either
+     * way). Public and rate-limited per device (RATE_LIMITED), so the checkout asks only for a code worth asking about.
+     */
+    suspend fun previewPromo(request: PromoPreviewRequest): AppResult<PromoPreviewDto> =
+        callApi {
+            client.post("promo/preview") { setBody(request) }
         }
 
     /**

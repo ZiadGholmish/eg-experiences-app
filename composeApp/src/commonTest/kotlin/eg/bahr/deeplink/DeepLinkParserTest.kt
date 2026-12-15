@@ -36,6 +36,19 @@ class DeepLinkParserTest {
     }
 
     @Test
+    fun `a promo code in a trip or campaign link is read upper case - MPC-M1`() {
+        assertEquals(
+            DeepLink.Trip("burullus-dawn", AppLanguage.ENGLISH, promoCode = "SUMMER25"),
+            prod.parse("https://bahr.eg/t/burullus-dawn?lang=en&code=summer25"),
+        )
+        assertEquals(DeepLink.Collection("all-in-trips", promoCode = "EID10"), prod.parse("https://bahr.eg/c/all-in-trips?code=EID10"))
+        // Not a code's shape: the link still opens, without a code.
+        listOf("abc", "A".repeat(21), "SUMMER%2025", "SUM-MER", "", "سمر2025").forEach { code ->
+            assertEquals(DeepLink.Trip("burullus-dawn"), prod.parse("https://bahr.eg/t/burullus-dawn?code=$code"), "code=$code is no code")
+        }
+    }
+
+    @Test
     fun `a share link opens its trip`() {
         assertTrip("burullus-dawn", "https://bahr.eg/t/burullus-dawn")
         assertTrip("a", "https://bahr.eg/t/a")

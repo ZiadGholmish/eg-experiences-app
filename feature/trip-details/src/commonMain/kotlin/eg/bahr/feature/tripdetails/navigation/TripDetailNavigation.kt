@@ -20,7 +20,7 @@ import eg.bahr.feature.tripdetails.presentation.TripDetailScreen
 
 /**
  * [onContinue] gets the trip and the picked date (a UUID string, as the contract has it); it is only
- * called for a bookable date.
+ * called for a bookable date. MPC-M1: with them the link's promo code ([TripDetailRoute.promoCode]), null without one.
  *
  * M4-M10: [onHostClick] opens the host's page from the host card (only when the server sent the host's
  * slug), usually feature:host's `navigateToHostProfile`. Between the trip page and the host page the card's
@@ -42,7 +42,7 @@ import eg.bahr.feature.tripdetails.presentation.TripDetailScreen
  */
 fun NavGraphBuilder.tripDetailScreen(
     onBack: () -> Unit,
-    onContinue: (slug: String, departureId: String) -> Unit,
+    onContinue: (slug: String, departureId: String, promoCode: String?) -> Unit,
     onHostClick: ((HostLink) -> Unit)? = null,
     onSeeAllReviews: ((slug: String, title: String) -> Unit)? = null,
     pushPrompt: (@Composable (onDone: () -> Unit) -> Unit)? = null,
@@ -60,7 +60,7 @@ fun NavGraphBuilder.tripDetailScreen(
                 pushPrompt = pushPrompt,
                 onSignIn = onSignIn,
                 onBack = onBack,
-                onContinue = onContinue,
+                onContinue = { tripSlug, departureId -> onContinue(tripSlug, departureId, route.promoCode) },
                 // Null when the app wires no host page: the card then stays as it was, not tappable.
                 onHostClick =
                     onHostClick?.let { open ->

@@ -23,4 +23,9 @@ data class TripDetailRoute(
      * counts are hints, and the place may be gone by the tap.
      */
     val placeOpened: Boolean = false,
+    /**
+     * MPC-M1: the promo code of the link the page was opened by (`?code=`, or a campaign page's link): handed on with the
+     * picked date, so the hold is placed with it. Null: none.
+     */
+    val promoCode: String? = null,
 )

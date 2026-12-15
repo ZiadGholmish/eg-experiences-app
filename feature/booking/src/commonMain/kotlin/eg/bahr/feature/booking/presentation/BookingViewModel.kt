@@ -187,6 +187,10 @@ internal data class BookingUiState(
  *
  * Signed in, "Your details" starts with the account's name and phone (MP-M5); a guest's starts empty. Either way the
  * fields are the hold's lead contact only: editing them never changes the account.
+ *
+ * [promoCode] (MPC-M1) is a shared link's code: the hold is placed with it, so its use is reserved for this booking while
+ * the seats are held. A code the server refuses (CONFLICT `PROMO_*`, before any seat is claimed) must not cost the
+ * person their seats: the hold is placed again at once without it, and the checkout shows the code with the reason.
  */
 internal class BookingViewModel(
     private val slug: String,
@@ -196,7 +200,11 @@ internal class BookingViewModel(
     private val clock: Clock = Clock.System,
     /** The "about to expire" reminder (M3-M7): scheduled with the hold, gone with a stored hold found over. */
     private val reminders: HoldReminderSchedule = NoHoldReminderSchedule,
+    promoCode: String? = null,
 ) : ViewModel() {
+    /** The link's code (MPC-M1), until the server refuses it: a later hold from this screen goes without it. */
+    private var promoToSend: String? = promoCode?.trim()?.takeIf { it.isNotEmpty() }
+
     private val _uiState = MutableStateFlow(BookingUiState(selectedDepartureId = departureId))
     val uiState: StateFlow<BookingUiState> = _uiState.asStateFlow()
 
@@ -355,17 +363,21 @@ internal class BookingViewModel(
                 guest = GuestRequest(name = state.guestName.trim(), phone = state.cleanGuestPhone),
                 note = state.cleanNote,
                 pickupId = state.selectedPickupIdOrNull,
+                promoCode = promoToSend,
             )
         viewModelScope.launch {
             // One hold at a time. The back stack guards this within a session (navigateToBooking);
             // after a restart, or once a link reset the stack, only the stored hold knows.
             when (val existing = liveStoredHold()) {
                 is StoredHoldCheck.Live -> {
-                    // No hold is placed, so nothing took the note: the checkout sends it with the payment (MN-M1).
+                    // No hold is placed, so nothing took the note: the checkout sends it with the payment (MN-M1). Nor the
+                    // link's code (MPC-M1): the checkout offers it, unless the hold is already priced with it.
+                    val route = existing.route
+                    val offered = request.promoCode?.takeUnless { it.equals(route.promoCode, ignoreCase = true) }
                     _uiState.update {
                         it.copy(
                             isPlacingHold = false,
-                            held = existing.route.copy(note = request.note, pickupId = request.pickupId),
+                            held = route.copy(note = request.note, pickupId = request.pickupId, offeredPromoCode = offered),
                             heldAlready = true,
                         )
                     }
@@ -377,38 +389,60 @@ internal class BookingViewModel(
                 }
                 StoredHoldCheck.None -> Unit
             }
-            when (val result = repository.placeHold(request)) {
-                is AppResult.Success -> {
-                    val seats = result.data
-                    val receivedAt = clock.now()
-                    val route = holdRouteOf(seats, request)
-                    // Stored before the hold screen opens, so there is never a live hold on screen
-                    // that a restart would forget.
-                    val stored = storeHold(StoredHold(seats.ref, request.guest.phone, seats.holdExpiresAt, seats.serverNow))
-                    // Only a stored hold gets a reminder: its tap reads the hold back with the stored phone, and
-                    // without one would have to say the seats were released while they are still held.
-                    val deadline = HoldDeadline.from(seats.holdExpiresAt, seats.serverNow, receivedAt)
-                    if (stored && deadline != null) {
-                        reminders.onHeld(seats.ref, deadline, _uiState.value.trip?.title, request.partySize)
-                    }
-                    _uiState.update { it.copy(isPlacingHold = false, held = route, heldAlready = false) }
-                }
+            place(request)
+        }
+    }
 
-                is AppResult.Failure -> {
-                    val block = result.error.asHoldBlocked()
-                    if (block != null) {
-                        onHoldBlocked(block.retryAfterSeconds)
-                        return@launch
-                    }
-                    if (result.error.isPickupRefused()) {
-                        onPickupRefused()
-                        return@launch
-                    }
-                    _uiState.update { it.copy(isPlacingHold = false, holdError = result.error) }
-                    // The seat counts on screen were wrong (someone else took the seats, or booking
-                    // closed): re-read them rather than let the user try the same date again blind.
-                    if (result.error.isStaleDates()) refreshDepartures()
+    /**
+     * `placeHold`. [refusedPromo] is the code (and its `PROMO_*` reason) a first try was refused for: this try goes without
+     * it, and the checkout says why it is not applied.
+     */
+    private suspend fun place(
+        request: PlaceHoldRequest,
+        refusedPromo: Pair<String, String>? = null,
+    ) {
+        when (val result = repository.placeHold(request)) {
+            is AppResult.Success -> {
+                val seats = result.data
+                val receivedAt = clock.now()
+                val route = holdRouteOf(seats, request, refusedPromo)
+                // Stored before the hold screen opens, so there is never a live hold on screen
+                // that a restart would forget.
+                // MPC-M1: with its departure, so the hold reopened from here can still price a promo code.
+                val stored =
+                    storeHold(StoredHold(seats.ref, request.guest.phone, seats.holdExpiresAt, seats.serverNow, route.departureId))
+                // Only a stored hold gets a reminder: its tap reads the hold back with the stored phone, and
+                // without one would have to say the seats were released while they are still held.
+                val deadline = HoldDeadline.from(seats.holdExpiresAt, seats.serverNow, receivedAt)
+                if (stored && deadline != null) {
+                    reminders.onHeld(seats.ref, deadline, _uiState.value.trip?.title, request.partySize)
                 }
+                _uiState.update { it.copy(isPlacingHold = false, held = route, heldAlready = false) }
+            }
+
+            is AppResult.Failure -> {
+                val block = result.error.asHoldBlocked()
+                if (block != null) {
+                    onHoldBlocked(block.retryAfterSeconds)
+                    return
+                }
+                if (result.error.isPickupRefused()) {
+                    onPickupRefused()
+                    return
+                }
+                // MPC-M1: the link's code does not apply; nothing was claimed. The seats are what the person asked for,
+                // so they are held without it at once, and the checkout shows the code with the reason.
+                val refusal = result.error.promoRefusal()
+                val code = request.promoCode
+                if (refusal != null && code != null) {
+                    promoToSend = null
+                    place(request.copy(promoCode = null), refusedPromo = code to refusal)
+                    return
+                }
+                _uiState.update { it.copy(isPlacingHold = false, holdError = result.error) }
+                // The seat counts on screen were wrong (someone else took the seats, or booking
+                // closed): re-read them rather than let the user try the same date again blind.
+                if (result.error.isStaleDates()) refreshDepartures()
             }
         }
     }
@@ -417,6 +451,7 @@ internal class BookingViewModel(
     private fun holdRouteOf(
         seats: HeldSeatsDto,
         request: PlaceHoldRequest,
+        refusedPromo: Pair<String, String>?,
     ) = HoldRoute(
         ref = seats.ref,
         holdExpiresAt = seats.holdExpiresAt,
@@ -430,6 +465,16 @@ internal class BookingViewModel(
         // MK-M1 (review #6): this hold took the pickup itself, so checkout sends none; sending it again could only fail
         // (PICKUP_UNKNOWN) if staff took it off meanwhile, after they had already moved this hold.
         pickupId = null,
+        // MPC-M1: what the checkout's live promo preview prices, and the hold's own code as the server priced it.
+        departureId = seats.departureId ?: request.departureId,
+        partySize = seats.partySize ?: request.partySize,
+        listTotalAmount = seats.promo?.let { seats.listTotal?.amount },
+        listTotalPiastres = seats.promo?.let { seats.listTotal?.amountPiastres },
+        promoCode = seats.promo?.code,
+        promoDiscountAmount = seats.promo?.discount?.amount,
+        promoDiscountPiastres = seats.promo?.discount?.amountPiastres,
+        offeredPromoCode = refusedPromo?.first,
+        offeredPromoRefusal = refusedPromo?.second,
     )
 
     /**

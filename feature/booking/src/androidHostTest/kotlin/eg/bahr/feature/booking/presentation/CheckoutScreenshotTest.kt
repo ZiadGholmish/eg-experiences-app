@@ -22,14 +22,17 @@ import eg.bahr.core.designsystem.theme.BahrTheme
 import eg.bahr.core.localization.ProvideAppLanguage
 import eg.bahr.core.network.ApiErrorCodes
 import eg.bahr.core.network.ApiErrorReasons
+import eg.bahr.core.network.MoneyDto
 import eg.bahr.core.network.auth.SessionState
 import eg.bahr.core.testing.captureScreenshot
 import eg.bahr.feature.booking.data.BookingFixtures
 import eg.bahr.feature.booking.data.FakeActiveHoldStore
 import eg.bahr.feature.booking.data.FakeBookingRepository
 import eg.bahr.feature.booking.di.CheckoutConfig
+import eg.bahr.feature.booking.model.AppliedPromoDto
 import eg.bahr.feature.booking.model.BookingDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
+import eg.bahr.feature.booking.model.PromoPreviewDto
 import eg.bahr.feature.booking.navigation.HoldRoute
 import eg.bahr.feature.booking.presentation.components.METHOD_CARD_TAG
 import eg.bahr.feature.booking.presentation.components.METHOD_TEST_CASH_TAG
@@ -74,6 +77,9 @@ class CheckoutScreenshotTest {
             totalAmount = 900,
             totalCurrency = "EGP",
             guestPhone = "+201012345678",
+            // A hold placed on this install (MPC-M1): a promo code can be priced, so "Have a promo code?" shows.
+            departureId = DEPARTURE,
+            partySize = 2,
         )
 
     /** What the server says the booking is now. */
@@ -138,6 +144,26 @@ class CheckoutScreenshotTest {
     @Test fun awaitingWalletArabic() = snapAwaitingWallet(AppLanguage.ARABIC)
 
     @Test fun awaitingWalletEnglish() = snapAwaitingWallet(AppLanguage.ENGLISH)
+
+    @Test fun promoPreviewArabic() = snapPromoPreview(AppLanguage.ARABIC)
+
+    @Test fun promoPreviewEnglish() = snapPromoPreview(AppLanguage.ENGLISH)
+
+    @Test fun promoHeldArabic() = snapPromoHeld(AppLanguage.ARABIC)
+
+    @Test fun promoHeldEnglish() = snapPromoHeld(AppLanguage.ENGLISH)
+
+    @Test fun promoRefusedArabic() = snapPromoRefused(AppLanguage.ARABIC)
+
+    @Test fun promoRefusedEnglish() = snapPromoRefused(AppLanguage.ENGLISH)
+
+    @Test fun promoNotHereArabic() = snapPromoNotHere(AppLanguage.ARABIC)
+
+    @Test fun promoNotHereEnglish() = snapPromoNotHere(AppLanguage.ENGLISH)
+
+    @Test fun promoUncheckedArabic() = snapPromoUnchecked(AppLanguage.ARABIC)
+
+    @Test fun promoUncheckedEnglish() = snapPromoUnchecked(AppLanguage.ENGLISH)
 
     private fun snapVodafoneCash(language: AppLanguage) {
         show(language, viewModel(language))
@@ -289,12 +315,66 @@ class CheckoutScreenshotTest {
         capture("checkout_test_cash", language)
     }
 
+    /** MPC-M1: a code typed and previewed: its discount line, the old total struck through, the pay button's new total. */
+    private fun snapPromoPreview(language: AppLanguage) {
+        val vm = viewModel(language)
+        show(language, vm)
+        compose.runOnUiThread {
+            vm.openPromo()
+            vm.onPromoTextChange("eid10")
+            vm.applyPromo()
+        }
+        capture("checkout_promo_preview", language)
+    }
+
+    /** MPC-M1: the hold placed with a link's code: "SUMMER25 applied" with Remove, no field. */
+    private fun snapPromoHeld(language: AppLanguage) {
+        val route =
+            hold.copy(
+                totalAmount = 700,
+                listTotalAmount = 900,
+                promoCode = "SUMMER25",
+                promoDiscountAmount = 200,
+            )
+        show(language, viewModel(language, route = route, heldPromo = AppliedPromoDto("SUMMER25", MoneyDto(200, "EGP"))), route)
+        capture("checkout_promo_held", language)
+    }
+
+    /** MPC-M1: a link's code the hold refused (expired): in the field with the reason, the full price. */
+    private fun snapPromoRefused(language: AppLanguage) {
+        val route = hold.copy(offeredPromoCode = "OLD10", offeredPromoRefusal = ApiErrorReasons.PROMO_EXPIRED)
+        show(language, viewModel(language, route = route), route)
+        capture("checkout_promo_refused", language)
+    }
+
+    /** MPC-M1 review #1: a hold reopened with no departure stored with it offers no new code, and says so. */
+    private fun snapPromoNotHere(language: AppLanguage) {
+        val route = hold.copy(departureId = null)
+        show(language, viewModel(language, route = route), route)
+        capture("checkout_promo_not_here", language)
+    }
+
+    /** MPC-M1 review #4: a code that could not be checked (too many tries): the reason, and how to pay without it. */
+    private fun snapPromoUnchecked(language: AppLanguage) {
+        val limited = AppResult.Failure(AppError.Api(ApiErrorCodes.RATE_LIMITED, "slow down", 429))
+        val vm = viewModel(language, preview = limited)
+        show(language, vm)
+        compose.runOnUiThread {
+            vm.openPromo()
+            vm.onPromoTextChange("eid10")
+            vm.applyPromo()
+        }
+        capture("checkout_promo_unchecked", language)
+    }
+
     private fun viewModel(
         language: AppLanguage,
         payment: AppResult<PaymentStartedDto> = AppResult.Success(BookingFixtures.paymentStarted()),
         route: HoldRoute = hold,
         paymentMethods: List<String>? = null,
         abandon: AppResult<BookingDto>? = null,
+        heldPromo: AppliedPromoDto? = null,
+        preview: AppResult<PromoPreviewDto>? = null,
     ): HoldViewModel {
         val arabic = language == AppLanguage.ARABIC
         val repository =
@@ -310,10 +390,24 @@ class CheckoutScreenshotTest {
                             placeName = if (arabic) "عبد المنعم رياض" else "Abdel Moneim Riad",
                             paymentMethods = paymentMethods,
                             paymentAttemptsLeft = attemptsLeft,
+                            total = MoneyDto(if (heldPromo != null) 700 else 900, "EGP"),
+                            listTotal = MoneyDto(900, "EGP"),
+                            promo = heldPromo,
                         ),
                     )
                 },
                 startPayment = { _, _ -> payment },
+                previewPromo = { request ->
+                    preview ?: AppResult.Success(
+                        PromoPreviewDto(
+                            code = request.code,
+                            applies = true,
+                            listTotal = MoneyDto(900, "EGP"),
+                            discount = MoneyDto(90, "EGP"),
+                            total = MoneyDto(810, "EGP"),
+                        ),
+                    )
+                },
             ).apply {
                 abandon?.let { answer -> abandonPayment = { answer } }
                 session.value =
@@ -371,5 +465,6 @@ class CheckoutScreenshotTest {
     private companion object {
         const val SETTLE_MS = 1_000L
         val START: Instant = Instant.parse("2026-10-09T19:27:30Z")
+        const val DEPARTURE = "0199c3a0-5eed-7000-8000-000000000601"
     }
 }

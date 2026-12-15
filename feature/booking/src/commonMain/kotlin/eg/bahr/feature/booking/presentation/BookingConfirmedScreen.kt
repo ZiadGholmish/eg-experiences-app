@@ -100,6 +100,7 @@ import eg.bahr.core.localization.generated.resources.ticket_overline_confirmed
 import eg.bahr.core.localization.generated.resources.ticket_overline_expired
 import eg.bahr.core.localization.generated.resources.ticket_overline_unknown
 import eg.bahr.core.localization.generated.resources.ticket_overline_unpaid
+import eg.bahr.core.localization.generated.resources.ticket_promo_value
 import eg.bahr.core.localization.generated.resources.ticket_qr_description
 import eg.bahr.core.localization.generated.resources.ticket_qr_failed
 import eg.bahr.core.localization.generated.resources.ticket_qr_none_called_off
@@ -118,6 +119,7 @@ import eg.bahr.core.localization.generated.resources.ticket_row_owed_to_host
 import eg.bahr.core.localization.generated.resources.ticket_row_paid
 import eg.bahr.core.localization.generated.resources.ticket_row_party
 import eg.bahr.core.localization.generated.resources.ticket_row_pickup
+import eg.bahr.core.localization.generated.resources.ticket_row_promo
 import eg.bahr.core.localization.generated.resources.ticket_row_refund
 import eg.bahr.core.localization.generated.resources.ticket_row_return
 import eg.bahr.core.localization.generated.resources.ticket_screenshot_note
@@ -730,6 +732,20 @@ private fun TicketRows(booking: BookingDto) {
             pluralStringResource(Res.plurals.booking_party_count, booking.partySize, booking.partySize),
         )
         MoneyRow(booking, arabic)
+        // MPC-M1: the receipt's discount line, "SUMMER25 · −90 EGP" ("SUMMER25 · خصم 90 ج.م"); kept with the booking, so offline too.
+        booking.promo?.let { promo ->
+            TicketRow(
+                icon = BahrIcons.Sell,
+                key = stringResource(Res.string.ticket_row_promo),
+                value =
+                    stringResource(
+                        Res.string.ticket_promo_value,
+                        BahrFormat.ltr(promo.code),
+                        BahrFormat.money(promo.discount.amount, promo.discount.amountPiastres, promo.discount.currencyCode, arabic),
+                    ),
+                valueTag = TICKET_PROMO_TAG,
+            )
+        }
         // Cancelled (M6-B10's `cancellation`): what the cancellation gives back and where that money is.
         booking.cancellation?.let { RefundRow(it, arabic) }
         booking.host?.let { host ->
@@ -1381,6 +1397,7 @@ private val BUS_AHEAD = setOf(TicketState.Confirmed, TicketState.Unpaid)
 internal const val TICKET_REF_TAG = "ticket_ref"
 internal const val TICKET_NOTE_TAG = "ticket_note"
 internal const val TICKET_MONEY_TAG = "ticket_money"
+internal const val TICKET_PROMO_TAG = "ticket_promo"
 internal const val TICKET_WHATSAPP_TAG = "ticket_whatsapp"
 
 /** For tests (M6-M1 review #11): the host's phone, kept whole. */

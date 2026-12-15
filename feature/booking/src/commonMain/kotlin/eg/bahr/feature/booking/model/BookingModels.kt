@@ -156,6 +156,11 @@ internal data class PlaceHoldRequest(
     val note: String? = null,
     /** Since MK-B1: where the party boards, one of the trip's pickups; required when it has 2+, left out when it has none. */
     val pickupId: String? = null,
+    /**
+     * Since MPC-B1: a promo code (a shared link's `?code=`, MPC-M1): the hold is priced with it and its use reserved while
+     * held. One that does not apply is CONFLICT with a `PROMO_*` reason before any seat is claimed. Left out when none.
+     */
+    val promoCode: String? = null,
 )
 
 /** openapi `PlaceHoldRequest.note` / `StartPaymentRequest.note` `maxLength`, counted in Unicode code points (MN-B1). */
@@ -200,6 +205,10 @@ internal data class HeldSeatsDto(
      * (`PaymentMethod.offered`). Absent (an older server): card and Vodafone Cash.
      */
     val paymentMethods: List<String>? = null,
+    /** Since MPC-B1: the seats before any promo code; equals [total] without one. */
+    val listTotal: MoneyDto? = null,
+    /** Since MPC-B1: the code the hold is priced with; absent without one. */
+    val promo: AppliedPromoDto? = null,
 )
 
 /**
@@ -289,6 +298,47 @@ internal data class BookingDto(
      * answer is stored), so the ticket shows it offline, and replaced by `changeMyBookingPickup`'s answer.
      */
     val pickup: PickupDto? = null,
+    /** Since MPC-B1: the seats before the promo code; present only with [promo]. */
+    val listTotal: MoneyDto? = null,
+    /**
+     * Since MPC-B1: the code the booking is priced with (the receipt's discount line); [total] is after it. Absent without
+     * one, and on a hold that lapsed or was released. Kept with the booking on the phone (the raw answer is stored), so
+     * the ticket shows the discount offline too.
+     */
+    val promo: AppliedPromoDto? = null,
+)
+
+/**
+ * openapi `AppliedPromo` (MPC-B1): the code a booking is priced with and what it took off. The contract never says who
+ * pays for it.
+ */
+@Serializable
+internal data class AppliedPromoDto(
+    val code: String,
+    val discount: MoneyDto,
+)
+
+/** openapi `PromoPreviewRequest` (`previewPromoCode`, MPC-B1). [code] as typed: the server ignores case and spaces. */
+@Serializable
+internal data class PromoPreviewRequest(
+    val code: String,
+    val departureId: String,
+    val partySize: Int,
+)
+
+/**
+ * openapi `PromoPreview` (MPC-B1): what a hold with [code] would charge now. A refusal is a 200 with [applies] false and
+ * [refusal] set (the contract's `PromoRefusal`, a string so a value added later cannot fail the decode); [discount] is
+ * zero then. Reserves nothing: a code that applies now may be used up by the time it is used.
+ */
+@Serializable
+internal data class PromoPreviewDto(
+    val code: String,
+    val applies: Boolean,
+    val refusal: String? = null,
+    val listTotal: MoneyDto,
+    val discount: MoneyDto,
+    val total: MoneyDto,
 )
 
 /**
@@ -450,6 +500,12 @@ internal data class StartPaymentRequest(
      * [note] is, for a hold that step handed over without placing it (`HoldRoute.pickupId`).
      */
     val pickupId: String? = null,
+    /**
+     * Since MPC-B1: a promo code given at checkout. Another code than the hold's replaces it, a blank one takes the code
+     * off, left out (or the hold's own) keeps it. Priced before the provider is asked, so the provider charges the
+     * discounted amount; refusals are CONFLICT with a `PROMO_*` reason, or `PRICE_CHANGED`.
+     */
+    val promoCode: String? = null,
 )
 
 /** openapi `StartPaymentRequest.payer`: who pays. [phone] is the Vodafone Cash number when paying with it. */

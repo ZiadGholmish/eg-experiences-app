@@ -10,6 +10,11 @@ import kotlinx.serialization.Serializable
 data class BookingRoute(
     val slug: String,
     val departureId: String,
+    /**
+     * MPC-M1: a promo code from the link the trip was opened by (`?code=` on `/t/{slug}` or a campaign's `/c/{slug}`): the
+     * hold is placed with it, so its use is kept for this booking while the seats are held. Null: none.
+     */
+    val promoCode: String? = null,
 )
 
 /**
@@ -57,6 +62,26 @@ data class HoldRoute(
      * the hold's own pickup.
      */
     val pickupId: String? = null,
+    /**
+     * MPC-M1: the date the seats are on and how many, which the checkout's live promo preview prices (`previewPromoCode`).
+     * Null for a hold reopened from a read (`Booking` carries no departure id): a code typed then is checked when paying.
+     */
+    val departureId: String? = null,
+    val partySize: Int? = null,
+    /** MPC-M1: the seats before the hold's promo code (`HeldSeats.listTotal`), in [totalCurrency]; null without one. */
+    val listTotalAmount: Long? = null,
+    val listTotalPiastres: Long? = null,
+    /** MPC-M1: the code the hold is priced with (`HeldSeats.promo`) and what it took off, in [totalCurrency]. */
+    val promoCode: String? = null,
+    val promoDiscountAmount: Long? = null,
+    val promoDiscountPiastres: Long? = null,
+    /**
+     * MPC-M1: a link's code the hold is not priced with: the date + party step handed over a hold it did not place, or
+     * the hold refused the code ([offeredPromoRefusal], a `PROMO_*` reason) and was placed without it. The checkout starts
+     * with it in its field, saying why when refused.
+     */
+    val offeredPromoCode: String? = null,
+    val offeredPromoRefusal: String? = null,
 )
 
 /**

@@ -95,7 +95,9 @@ internal fun BookingScreen(
     modifier: Modifier = Modifier,
     holdEnded: Boolean? = null,
     onHoldEndedHandled: () -> Unit = {},
-    viewModel: BookingViewModel = koinViewModel { parametersOf(slug, departureId) },
+    /** MPC-M1: the link's promo code, placed with the hold. */
+    promoCode: String? = null,
+    viewModel: BookingViewModel = koinViewModel { parametersOf(slug, departureId, promoCode) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

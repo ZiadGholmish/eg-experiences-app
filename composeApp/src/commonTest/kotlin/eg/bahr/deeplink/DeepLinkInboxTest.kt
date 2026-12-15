@@ -279,6 +279,17 @@ class DeepLinkInboxTest {
         assertEquals(listOf("collection:all-in-trips"), destinations.calls)
     }
 
+    @Test
+    fun `a link's promo code is handed on with the trip or the campaign`() {
+        // MPC-M1: the code rides to the trip page (and from there to the hold), or to the campaign's page.
+        inbox.offer("https://bahr.eg/t/burullus-dawn?code=summer25")
+        inbox.dispatch(parser, opened)
+        inbox.offer("https://bahr.eg/c/all-in-trips?code=EID10")
+        inbox.dispatch(parser, opened)
+
+        assertEquals(listOf("trip:burullus-dawn#SUMMER25", "collection:all-in-trips#EID10"), opened.calls)
+    }
+
     private class RecordingDestinations : DeepLinkDestinations {
         val calls = mutableListOf<String>()
 
@@ -294,12 +305,17 @@ class DeepLinkInboxTest {
             slug: String,
             date: String?,
             placeOpened: Boolean,
+            promoCode: String?,
         ) {
-            calls += "trip:$slug" + (date?.let { "@$it" } ?: "") + (if (placeOpened) ":place-opened" else "")
+            calls += "trip:$slug" + (date?.let { "@$it" } ?: "") + (if (placeOpened) ":place-opened" else "") +
+                (promoCode?.let { "#$it" } ?: "")
         }
 
-        override fun openCollection(slug: String) {
-            calls += "collection:$slug"
+        override fun openCollection(
+            slug: String,
+            promoCode: String?,
+        ) {
+            calls += "collection:$slug" + (promoCode?.let { "#$it" } ?: "")
         }
 
         override fun openList() {

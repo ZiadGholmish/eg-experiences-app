@@ -15,12 +15,17 @@ import kotlinx.coroutines.flow.map
  * anonymous `GET /bookings/{ref}?phone=` needs; [holdExpiresAt] and [serverNow] are the server's
  * instants (ISO-8601) from the answer that placed the hold, the countdown's full length.
  * Everything a screen shows comes from that fresh read, never from here.
+ *
+ * [departureId] (MPC-M1): the departure the seats are on, which `Booking` does not carry, so a hold reopened from here
+ * can still have a promo code priced (`previewPromoCode` asks for it). Optional: a hold stored by an older version
+ * has none, and is still a hold.
  */
 data class StoredHold(
     val ref: String,
     val guestPhone: String,
     val holdExpiresAt: String,
     val serverNow: String,
+    val departureId: String? = null,
 )
 
 /**
@@ -53,6 +58,7 @@ class PreferencesActiveHoldStore(
                 guestPhone = preferences[phoneKey] ?: return@map null,
                 holdExpiresAt = preferences[expiresKey] ?: return@map null,
                 serverNow = preferences[serverNowKey] ?: return@map null,
+                departureId = preferences[departureKey],
             )
         }
 
@@ -62,6 +68,8 @@ class PreferencesActiveHoldStore(
             preferences[phoneKey] = hold.guestPhone
             preferences[expiresKey] = hold.holdExpiresAt
             preferences[serverNowKey] = hold.serverNow
+            // Replaced whole: a hold without one must not keep the last hold's.
+            if (hold.departureId != null) preferences[departureKey] = hold.departureId else preferences.remove(departureKey)
         }
     }
 
@@ -72,6 +80,7 @@ class PreferencesActiveHoldStore(
                 preferences.remove(phoneKey)
                 preferences.remove(expiresKey)
                 preferences.remove(serverNowKey)
+                preferences.remove(departureKey)
             }
         }
     }
@@ -81,5 +90,6 @@ class PreferencesActiveHoldStore(
         val phoneKey = stringPreferencesKey("active_hold_phone")
         val expiresKey = stringPreferencesKey("active_hold_expires_at")
         val serverNowKey = stringPreferencesKey("active_hold_server_now")
+        val departureKey = stringPreferencesKey("active_hold_departure_id")
     }
 }

@@ -1328,4 +1328,29 @@
     <string name="date_sheet_not_moved">حجزك ماتنقلش، لسه على ميعاده. تقدر تجرب تاني.</string>
     <string name="ticket_moved_to">اتنقل ليوم %1$s. دي تذكرتك الجديدة، والقديمة مبقتش تشتغل.</string>
     <string name="scan_moved_to">الحجز ده اتنقل ليوم %1$s. خلّي المسافر يفتح أحدث تذكرة في التطبيق، أو اكتب رقم الحجز في اليوم ده.</string>
+    <!-- MPC-M1: promo codes at checkout and on the ticket. -->
+    <string name="promo_have_code">معاك كود خصم؟</string>
+    <string name="promo_label">كود الخصم</string>
+    <string name="promo_apply">طبّق</string>
+    <string name="promo_remove">شيل الكود</string>
+    <string name="promo_checking">بنشوف الكود…</string>
+    <string name="promo_applied">كود %1$s اتطبق: هتوفر %2$s</string>
+    <string name="promo_not_here">مينفعش تضيف كود جديد للمقاعد دي من الموبايل ده.</string>
+    <string name="promo_price_moved">سعر الرحلة اتغير بعد ما حجزت المقاعد، فمينفعش نتأكد من الكود ده هنا.</string>
+    <string name="promo_clear_to_pay">دوس طبّق تجرب تاني، أو امسح الكود وادفع من غيره.</string>
+    <string name="promo_invalid_shape">الكود من 4 لـ 20 حرف أو رقم.</string>
+    <string name="promo_discount">خصم (%1$s)</string>
+    <string name="promo_minus">%1$s</string>
+    <string name="promo_was">كان %1$s</string>
+    <string name="promo_refused_unknown">الكود ده مش موجود. اتأكد منه وجرب تاني.</string>
+    <string name="promo_refused_expired">الكود ده خلص وقته.</string>
+    <string name="promo_refused_not_started">الكود ده لسه مبدأش.</string>
+    <string name="promo_refused_paused">الكود ده متوقف دلوقتي.</string>
+    <string name="promo_refused_exhausted">الكود ده خلص، اتستخدم كله.</string>
+    <string name="promo_refused_not_applicable">الكود ده مش شغال على الرحلة دي.</string>
+    <string name="promo_refused_already_used">إنت استخدمت الكود ده قبل كده.</string>
+    <string name="promo_refused_generic">الكود ده مينفعش يتستخدم.</string>
+    <string name="booking_pay_price_changed">السعر اتغير قبل ما الدفع يبدأ. مفيش فلوس اتخصمت: راجع الإجمالي وادفع تاني.</string>
+    <string name="ticket_row_promo">كود الخصم</string>
+    <string name="ticket_promo_value">%1$s · خصم %2$s</string>
 </resources>

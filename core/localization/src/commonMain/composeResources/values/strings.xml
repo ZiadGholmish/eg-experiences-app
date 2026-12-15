@@ -1271,4 +1271,29 @@
     <string name="date_sheet_not_moved">Your booking didn’t move: it’s still on its date. You can try again.</string>
     <string name="ticket_moved_to">Moved to %1$s. This is your new ticket; the old one no longer works.</string>
     <string name="scan_moved_to">This booking moved to %1$s. Ask the traveller to open their latest ticket in the app, or type the reference on that day.</string>
+    <!-- MPC-M1: promo codes at checkout and on the ticket. -->
+    <string name="promo_have_code">Have a promo code?</string>
+    <string name="promo_label">Promo code</string>
+    <string name="promo_apply">Apply</string>
+    <string name="promo_remove">Remove</string>
+    <string name="promo_checking">Checking the code…</string>
+    <string name="promo_applied">%1$s applied: you save %2$s</string>
+    <string name="promo_not_here">A new code can’t be added to these seats on this phone.</string>
+    <string name="promo_price_moved">The trip’s price changed after you held these seats, so this code can’t be checked here.</string>
+    <string name="promo_clear_to_pay">Tap Apply to try again, or clear the code to pay without it.</string>
+    <string name="promo_invalid_shape">A code is 4 to 20 letters or numbers.</string>
+    <string name="promo_discount">Discount (%1$s)</string>
+    <string name="promo_minus">−%1$s</string>
+    <string name="promo_was">Was %1$s</string>
+    <string name="promo_refused_unknown">We couldn’t find this code. Check it and try again.</string>
+    <string name="promo_refused_expired">This code has expired.</string>
+    <string name="promo_refused_not_started">This code isn’t active yet.</string>
+    <string name="promo_refused_paused">This code is paused for now.</string>
+    <string name="promo_refused_exhausted">This code has been used up.</string>
+    <string name="promo_refused_not_applicable">This code doesn’t work for this trip.</string>
+    <string name="promo_refused_already_used">You’ve already used this code.</string>
+    <string name="promo_refused_generic">This code can’t be used.</string>
+    <string name="booking_pay_price_changed">The price changed before your payment started. Nothing was charged: check the total and pay again.</string>
+    <string name="ticket_row_promo">Promo code</string>
+    <string name="ticket_promo_value">%1$s · −%2$s</string>
 </resources>

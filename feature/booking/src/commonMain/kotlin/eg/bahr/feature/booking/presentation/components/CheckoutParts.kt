@@ -51,6 +51,7 @@ import eg.bahr.core.localization.generated.resources.booking_method_vf
 import eg.bahr.core.localization.generated.resources.booking_method_vf_note
 import eg.bahr.core.localization.generated.resources.booking_pay_attempts_exhausted
 import eg.bahr.core.localization.generated.resources.booking_pay_pickup_gone
+import eg.bahr.core.localization.generated.resources.booking_pay_price_changed
 import eg.bahr.core.localization.generated.resources.booking_pay_too_late
 import eg.bahr.core.localization.generated.resources.booking_pay_with
 import eg.bahr.core.localization.generated.resources.booking_payer_card_name
@@ -277,6 +278,8 @@ internal fun PaymentProblem(
             attemptsExhausted -> stringResource(Res.string.booking_pay_attempts_exhausted)
             error is AppError.Api && error.code == ApiErrorCodes.HOLD_EXPIRED -> stringResource(Res.string.booking_pay_too_late)
             error is AppError.Api && error.reason == ApiErrorReasons.PICKUP_UNKNOWN -> stringResource(Res.string.booking_pay_pickup_gone)
+            // MPC-M1: the price moved before the payment started; nothing was charged, the total above is read again.
+            error is AppError.Api && error.reason == ApiErrorReasons.PRICE_CHANGED -> stringResource(Res.string.booking_pay_price_changed)
             error != null -> error.localizedMessage()
             declined -> stringResource(Res.string.error_payment_declined)
             else -> return

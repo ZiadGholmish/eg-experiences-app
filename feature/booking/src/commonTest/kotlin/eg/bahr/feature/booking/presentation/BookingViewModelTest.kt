@@ -247,7 +247,9 @@ class BookingViewModelTest {
             advanceUntilIdle()
 
             assertNotNull(vm.uiState.value.held)
-            assertEquals(StoredHold(held().ref, "01012345678", held().holdExpiresAt, held().serverNow), store.hold.value)
+            // With its departure (MPC-M1), so the hold reopened from the store can still price a promo code.
+            val departure = held().departureId ?: "dep-1"
+            assertEquals(StoredHold(held().ref, "01012345678", held().holdExpiresAt, held().serverNow, departure), store.hold.value)
         }
 
     @Test

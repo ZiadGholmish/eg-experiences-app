@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -91,9 +93,13 @@ import eg.bahr.feature.booking.model.laterReturnDate
 import eg.bahr.feature.booking.navigation.HoldRoute
 import eg.bahr.feature.booking.presentation.components.BookingThumbnail
 import eg.bahr.feature.booking.presentation.components.BookingTopBar
+import eg.bahr.feature.booking.presentation.components.DiscountRow
 import eg.bahr.feature.booking.presentation.components.PayerFields
 import eg.bahr.feature.booking.presentation.components.PaymentMethods
 import eg.bahr.feature.booking.presentation.components.PaymentProblem
+import eg.bahr.feature.booking.presentation.components.PromoActions
+import eg.bahr.feature.booking.presentation.components.PromoSection
+import eg.bahr.feature.booking.presentation.components.StruckTotal
 import eg.bahr.feature.booking.presentation.components.SummaryRow
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -126,6 +132,8 @@ internal fun HoldScreen(
     onSignIn: () -> Unit = {},
     alreadyHeldNotice: Boolean = false,
     onAlreadyHeldNoticeSeen: () -> Unit = {},
+    offeredPromoCode: String? = null,
+    onOfferedPromoTaken: () -> Unit = {},
     reminderPrompt: (@Composable (onDone: () -> Unit) -> Unit)? = null,
     onReminderPromptDone: () -> Unit = {},
     viewModel: HoldViewModel = koinViewModel { parametersOf(hold) },
@@ -137,6 +145,19 @@ internal fun HoldScreen(
     val paid by rememberUpdatedState(onPaid)
     val signIn by rememberUpdatedState(onSignIn)
     val alreadyHeldNoticeSeen by rememberUpdatedState(onAlreadyHeldNoticeSeen)
+    val offeredPromoTaken by rememberUpdatedState(onOfferedPromoTaken)
+    val promoActions =
+        remember(viewModel) {
+            PromoActions(
+                onOpen = viewModel::openPromo,
+                onTextChange = viewModel::onPromoTextChange,
+                onApply = viewModel::applyPromo,
+                onClear = viewModel::clearPromo,
+                onRemoveHoldCode = viewModel::removeHoldPromo,
+            )
+        }
+    // MPC-M1: the hold's price, a previewed code's or the hold's before its code; all the server's figures.
+    val price = state.price
 
     // STARTED, not composition: also covers coming back from the background, and back from a trip a
     // link opened over this screen. Each start re-reads the deadline from the server.
@@ -155,6 +176,13 @@ internal fun HoldScreen(
         if (!state.phase.isEnded || state.isEndReported) return@LaunchedEffect
         viewModel.onEndReported()
         if (state.phase == HoldPhase.Paid) paid(state.ref) else ended(state.phase == HoldPhase.Expired)
+    }
+
+    // MPC-M1: a link's code opened while these seats were held came back here; offered (and priced) once.
+    LaunchedEffect(offeredPromoCode) {
+        val code = offeredPromoCode ?: return@LaunchedEffect
+        viewModel.offerPromo(code)
+        offeredPromoTaken()
     }
 
     // The hosted checkout (M3-M1). Cleared only once the browser hands back (onCheckoutClosed), so the key does not
@@ -205,15 +233,14 @@ internal fun HoldScreen(
             }
             TripSummary(state.booking)
             // The fields each reads, not the whole state: those skip the 500 ms ticks (Compose audit L15).
-            TotalPanel(
-                partySize = state.booking?.partySize,
-                totalAmount = state.totalAmount,
-                totalPiastres = state.totalPiastres,
-                totalCurrency = state.totalCurrency,
-            )
+            TotalPanel(partySize = state.booking?.partySize, price = price)
             // The form until a payment is under way; then the progress line above says what happens.
             if (!state.payment.isUnderWay) {
                 val editable = state.payment == PaymentStep.Choosing && !state.phase.isEnded
+                // MPC-M1: "Have a promo code?" under the total it changes; not once no payment can start any more.
+                if (!state.attemptsExhausted) {
+                    PromoSection(promo = state.promo, holdPromo = state.holdPromo, enabled = editable, actions = promoActions)
+                }
                 PaymentProblem(error = state.paymentError, declined = state.declined, attemptsExhausted = state.attemptsExhausted)
                 // No picker once this hold takes no more payment attempts: only the pay bar's "hold again" goes on.
                 if (!state.attemptsExhausted) {
@@ -232,9 +259,9 @@ internal fun HoldScreen(
         }
         PayBar(
             look = payBarLook(state),
-            totalAmount = state.totalAmount,
-            totalPiastres = state.totalPiastres,
-            totalCurrency = state.totalCurrency,
+            totalAmount = price.total.amount,
+            totalPiastres = price.total.amountPiastres,
+            totalCurrency = price.total.currencyCode,
             phone = state.payer.takeIf { state.method == PaymentMethod.VodafoneCash && it.phoneValid }?.cleanPhone,
             testCash = state.method == PaymentMethod.TestCash,
             onPay = viewModel::pay,
@@ -352,13 +379,14 @@ private fun SecondaryLine(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** The server's total (from the hold), and the party once the booking is re-read. No client arithmetic. */
+/**
+ * The server's total (from the hold, or a previewed code's, MPC-M1), and the party once the booking is re-read. With a
+ * code, its discount line and the total before it struck through beside the one to pay. No client arithmetic.
+ */
 @Composable
 private fun TotalPanel(
     partySize: Int?,
-    totalAmount: Long,
-    totalPiastres: Long?,
-    totalCurrency: String,
+    price: CheckoutPrice,
 ) {
     Column(
         modifier =
@@ -376,14 +404,21 @@ private fun TotalPanel(
                 value = pluralStringResource(Res.plurals.booking_party_count, it, it),
             )
         }
-        Row(modifier = Modifier.fillMaxWidth()) {
+        if (price.discounted && price.code != null && price.discount != null) DiscountRow(price.code, price.discount)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(BahrSpacing.sm),
+        ) {
             Text(
                 text = stringResource(Res.string.booking_total),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
+            if (price.discounted) price.listTotal?.let { StruckTotal(it) }
+            val total = price.total
             Text(
-                text = BahrFormat.money(totalAmount, totalPiastres, totalCurrency, BahrTheme.locale.isArabic),
+                text = BahrFormat.money(total.amount, total.amountPiastres, total.currencyCode, BahrTheme.locale.isArabic),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary,
             )

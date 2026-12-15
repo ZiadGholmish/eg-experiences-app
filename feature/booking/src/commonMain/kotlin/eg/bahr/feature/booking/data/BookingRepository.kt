@@ -26,6 +26,8 @@ import eg.bahr.feature.booking.model.ChangeBookingDateRequest
 import eg.bahr.feature.booking.model.HeldSeatsDto
 import eg.bahr.feature.booking.model.PaymentStartedDto
 import eg.bahr.feature.booking.model.PlaceHoldRequest
+import eg.bahr.feature.booking.model.PromoPreviewDto
+import eg.bahr.feature.booking.model.PromoPreviewRequest
 import eg.bahr.feature.booking.model.StartPaymentRequest
 import eg.bahr.feature.booking.model.TicketCodeDto
 import kotlinx.coroutines.flow.StateFlow
@@ -46,6 +48,9 @@ internal interface BookingRepository {
     suspend fun departuresFor(slug: String): AppResult<List<BookingDepartureDto>>
 
     suspend fun placeHold(request: PlaceHoldRequest): AppResult<HeldSeatsDto>
+
+    /** `previewPromoCode` (MPC-M1): the checkout's live preview of a code. Reserves nothing. */
+    suspend fun previewPromo(request: PromoPreviewRequest): AppResult<PromoPreviewDto>
 
     /**
      * `getBooking`. Signed in and with no [phone] (a booking's details), the answer is kept on the phone (MO-M1) and the
@@ -179,6 +184,8 @@ internal class DefaultBookingRepository(
     override suspend fun departuresFor(slug: String): AppResult<List<BookingDepartureDto>> = api.departuresFor(slug)
 
     override suspend fun placeHold(request: PlaceHoldRequest): AppResult<HeldSeatsDto> = api.placeHold(request)
+
+    override suspend fun previewPromo(request: PromoPreviewRequest): AppResult<PromoPreviewDto> = api.previewPromo(request)
 
     override suspend fun bookingByRef(
         ref: String,

@@ -39,11 +39,15 @@ class AndroidPushTest {
             slug: String,
             date: String?,
             placeOpened: Boolean,
+            promoCode: String?,
         ) {
             trips += Triple(slug, date, placeOpened)
         }
 
-        override fun openCollection(slug: String) = Unit
+        override fun openCollection(
+            slug: String,
+            promoCode: String?,
+        ) = Unit
 
         override fun openList() = Unit
     }

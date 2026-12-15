@@ -34,6 +34,8 @@ data class CollectionRoute(
     val slug: String,
     val title: String? = null,
     val sharedKey: String? = null,
+    /** MPC-M1: the campaign link's promo code (`/c/{slug}?code=`), handed to every trip opened from the page. */
+    val promoCode: String? = null,
 )
 
 /** Account → Liked trips (MP-M1): the signed-in account's liked trips, newest like first. */
