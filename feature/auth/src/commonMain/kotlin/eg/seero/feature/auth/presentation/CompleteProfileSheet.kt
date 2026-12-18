@@ -42,6 +42,8 @@ import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.account_name_invalid
 import eg.seero.core.localization.generated.resources.account_phone_placeholder
 import eg.seero.core.localization.generated.resources.auth_profile_body
+import eg.seero.core.localization.generated.resources.auth_profile_body_name
+import eg.seero.core.localization.generated.resources.auth_profile_body_phone
 import eg.seero.core.localization.generated.resources.auth_profile_later
 import eg.seero.core.localization.generated.resources.auth_profile_later_note
 import eg.seero.core.localization.generated.resources.auth_profile_name
@@ -123,7 +125,7 @@ private fun sheetProps(
     footnote = stringResource(Res.string.auth_profile_later_note),
 )
 
-/** The `how_to_reg` disc, why, the name (prefilled) and the mobile, and an error if the save failed. */
+/** The `how_to_reg` disc, why, the name (prefilled) and the mobile (each only if the account lacks it), and an error if the save failed. */
 @Composable
 private fun ColumnScope.CompleteProfileForm(
     state: CompleteProfileUiState,
@@ -142,10 +144,35 @@ private fun ColumnScope.CompleteProfileForm(
         )
     }
     Text(
-        text = stringResource(Res.string.auth_profile_body),
+        text =
+            stringResource(
+                when {
+                    // GAP-M1: the why names only what is asked.
+                    !state.askPhone -> Res.string.auth_profile_body_name
+                    !state.askName -> Res.string.auth_profile_body_phone
+                    else -> Res.string.auth_profile_body
+                },
+            ),
         style = MaterialTheme.typography.bodyLarge,
         color = SeeroTheme.colors.onSurfaceSecondary,
     )
+    if (state.askName) NameField(state, actions)
+    if (state.askPhone) PhoneField(state, actions)
+    state.error?.let { error ->
+        Text(
+            text = error.localizedMessage(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onErrorContainer,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
+        )
+    }
+}
+
+@Composable
+private fun NameField(
+    state: CompleteProfileUiState,
+    actions: CompleteProfileActions,
+) {
     SeeroFormField(
         props =
             SeeroFormField.Props(
@@ -153,12 +180,27 @@ private fun ColumnScope.CompleteProfileForm(
                 value = state.name,
                 onValueChange = actions.onName,
                 enabled = !state.saving,
-                support = state.prompt?.provider?.let { stringResource(Res.string.auth_profile_name_from, it.providerName()) },
+                // Only for the account's own name: a booking's (GAP-M1) did not come from the provider.
+                support =
+                    state.prompt
+                        ?.takeIf { it.nameFromAccount }
+                        ?.provider
+                        ?.let { stringResource(Res.string.auth_profile_name_from, it.providerName()) },
                 error = if (state.nameInvalid) stringResource(Res.string.account_name_invalid) else null,
                 keyboard = SeeroFormField.Keyboard.Name,
+                // The last field asked: Done saves.
+                imeAction = if (state.askPhone) ImeAction.Next else ImeAction.Done,
+                onImeAction = if (state.askPhone) ({}) else actions.onSave,
                 testTag = PROFILE_NAME_TAG,
             ),
     )
+}
+
+@Composable
+private fun PhoneField(
+    state: CompleteProfileUiState,
+    actions: CompleteProfileActions,
+) {
     SeeroFormField(
         props =
             SeeroFormField.Props(
@@ -177,14 +219,6 @@ private fun ColumnScope.CompleteProfileForm(
                 testTag = PROFILE_PHONE_TAG,
             ),
     )
-    state.error?.let { error ->
-        Text(
-            text = error.localizedMessage(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = c.onErrorContainer,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Assertive },
-        )
-    }
 }
 
 /**

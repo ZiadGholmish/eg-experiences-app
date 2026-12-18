@@ -17,7 +17,14 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.content.OutgoingContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -61,7 +68,10 @@ class AuthApiServiceTest {
 
     private fun HttpRequestData.bodyText() = (body as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString().orEmpty()
 
-    private fun setUp(answer: (HttpRequestData) -> String): Pair<DefaultAuthRepository, Pair<AuthSession, MemoryStore>> {
+    private fun setUp(
+        scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        answer: (HttpRequestData) -> String,
+    ): Pair<DefaultAuthRepository, Pair<AuthSession, MemoryStore>> {
         val store = MemoryStore()
         val session = AuthSession(store)
         val client =
@@ -77,7 +87,7 @@ class AuthApiServiceTest {
                 deviceIds = DeviceIdSource { DEVICE },
                 installSecrets = MemorySecrets(),
             )
-        return DefaultAuthRepository(AuthApiService(client), session) to (session to store)
+        return DefaultAuthRepository(AuthApiService(client), session, scope) to (session to store)
     }
 
     @Test
@@ -127,6 +137,34 @@ class AuthApiServiceTest {
             assertNull(patch.headers["X-Device-Id"])
             assertNull(patch.headers["X-Install-Secret"], "the secret goes only where the contract asks for it")
             assertEquals(SessionState.SignedIn("Sara Ali", profileComplete = true, providers = setOf("google")), session.state.value)
+        }
+
+    /**
+     * GAP-M1 R2-1: the ask for an account signed in elsewhere reads `getMe` on the repository's own scope, so the call
+     * returns at once and nothing of the caller's (the popped sign-in screen) has to stay alive. The account has a phone
+     * but no name: only the name is asked, prefilled from the booking.
+     */
+    @Test
+    fun `the missing-profile ask reads me on the repository's own scope`() =
+        runTest {
+            val (repository, _) =
+                setUp { request ->
+                    if (request.url.encodedPath.endsWith("/auth/google")) SIGN_IN else ACCOUNT_WITHOUT_NAME
+                }
+            repository.signIn(AuthProvider.Google, "google.jwt", RAW_NONCE, appleName = null)
+            repository.closeProfilePrompt()
+
+            repository.askForMissingProfile(ContactHint.of(name = "Sara Ali", phone = "01012345678"))
+
+            val prompt =
+                withContext(Dispatchers.Default) {
+                    withTimeout(PROMPT_TIMEOUT_MS) { repository.profilePrompt.filterNotNull().first() }
+                }
+            assertEquals(HttpMethod.Get, requests.last().method)
+            assertEquals("Bearer at", requests.last().headers[HttpHeaders.Authorization])
+            assertEquals("Sara Ali", prompt.name)
+            assertTrue(prompt.askName)
+            assertFalse(prompt.askPhone, "the account's phone is kept, not asked")
         }
 
     @Test
@@ -204,6 +242,13 @@ class AuthApiServiceTest {
             """{"success":true,"data":{"accessToken":"at","accessTokenExpiresAt":"2099-10-13T10:15:00+03:00","refreshToken":"rt",""" +
                 """"refreshTokenExpiresAt":"2099-11-12T10:00:00+03:00","roles":["CUSTOMER"],"newAccount":true,""" +
                 """"account":{"id":"8a5d2c1e-0b7f-4e3a-9c6d-1f2e3a4b5c6d","locale":"ar","providers":["google"],"profileComplete":false}}}"""
+
+        const val PROMPT_TIMEOUT_MS = 5_000L
+
+        /** openapi `Account` from `getMe`: a phone but no name, so not complete. */
+        const val ACCOUNT_WITHOUT_NAME =
+            """{"success":true,"data":{"id":"8a5d2c1e-0b7f-4e3a-9c6d-1f2e3a4b5c6d","phone":"+201099998888",""" +
+                """"locale":"ar","providers":["google"],"profileComplete":false}}"""
 
         /** openapi `Account` after `updateMe`. */
         const val ACCOUNT =

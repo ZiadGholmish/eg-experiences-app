@@ -17,7 +17,8 @@ val authModule =
     module {
         single { AuthApiService(get()) }
         single<AuthRepository> { DefaultAuthRepository(get(), get()) }
-        viewModel { SignInViewModel(get()) }
+        // The sign-in sheet passes checkout's ContactHint (GAP-M1); the Profile/Alerts buttons pass nothing.
+        viewModel { params -> SignInViewModel(get(), hint = params.getOrNull()) }
         viewModel { DeleteAccountViewModel(get()) }
         viewModel { CompleteProfileViewModel(get()) }
     }

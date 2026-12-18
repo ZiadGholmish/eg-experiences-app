@@ -202,4 +202,35 @@ class CompleteProfileViewModelTest {
             assertNull(repository.draft.value)
             assertNull(vm.uiState.value.prompt)
         }
+
+    /** GAP-M1: only the fields the account lacks are checked and sent; the server keeps the rest. */
+    @Test
+    fun `only the asked phone is checked and sent - the account's name is left as it is`() =
+        runViewModelTest {
+            val repository = FakeAuthRepository(initial = signedIn)
+            repository.askForProfile(ask.copy(name = "", askName = false, phone = "01012345678"))
+            val vm = CompleteProfileViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save()
+            advanceUntilIdle()
+
+            assertFalse(vm.uiState.value.nameInvalid, "a name that is not asked is never flagged")
+            assertEquals(null to "01012345678", repository.profiles.single())
+        }
+
+    @Test
+    fun `only the asked name is checked and sent`() =
+        runViewModelTest {
+            val repository = FakeAuthRepository(initial = signedIn)
+            repository.askForProfile(ask.copy(name = "Sara Ali", askPhone = false))
+            val vm = CompleteProfileViewModel(repository)
+            advanceUntilIdle()
+
+            vm.save()
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.phoneProblem)
+            assertEquals("Sara Ali" to null, repository.profiles.single())
+        }
 }

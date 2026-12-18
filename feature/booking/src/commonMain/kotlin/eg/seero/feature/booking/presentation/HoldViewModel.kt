@@ -196,7 +196,8 @@ internal data class HoldUiState(
  * way back to them.
  *
  * **Checkout (M3-M1).** [pay] checks the payer's fields, asks for a sign-in when nobody is signed in (paying needs a
- * customer's token; the sign-in sheet, no OTP), then `startPayment`s. From then on the booking is PAYMENT_PENDING and
+ * customer's token; the sign-in sheet, no OTP), then `startPayment`s. Since GAP-M1 (user 2026-12-18) a sign-in asked for by
+ * the pay button goes on to pay by itself once it is done and the profile is complete ([resumePayIfSignedIn]). From then on the booking is PAYMENT_PENDING and
  * the answer comes from polling `getBooking` (every [POLL] while the screen shows, and at once when it comes back from
  * the browser), never assumed:
  * - CONFIRMED (or COMPLETED) → [HoldPhase.Paid]: the stored hold and its reminder are forgotten.
@@ -257,6 +258,18 @@ internal class HoldViewModel(
      */
     private var pickupToSend: String? = hold.pickupId
 
+    /**
+     * GAP-M1: the pay button asked for a sign-in, and the payment goes on by itself once it is done ([resumePayIfSignedIn]).
+     * Dropped when the sheet is closed signed out, or when the person pays themselves.
+     */
+    private var payAfterSignIn = false
+
+    /**
+     * Seen signed out since [payAfterSignIn] was set. Resuming needs a new sign-in, not the token that was just refused:
+     * resuming under that one would only be refused again, and again.
+     */
+    private var signedOutSinceAsked = false
+
     private val _uiState =
         MutableStateFlow(
             HoldUiState(
@@ -264,7 +277,7 @@ internal class HoldViewModel(
                 totalAmount = hold.totalAmount,
                 totalCurrency = hold.totalCurrency,
                 totalPiastres = hold.totalPiastres,
-                payer = PayerForm.prefilled(hold.guestPhone),
+                payer = PayerForm.prefilled(hold.guestPhone, hold.guestName),
                 checkoutReturnUrl = checkout.returnUrlFor(hold.ref),
                 holdListTotal = hold.listTotalAmount?.let { MoneyDto(it, hold.totalCurrency, hold.listTotalPiastres) },
                 holdPromo =
@@ -289,6 +302,9 @@ internal class HoldViewModel(
         // The payer's name from the account once someone is signed in (M3-M1), unless one was typed already.
         viewModelScope.launch {
             repository.session.collect { session ->
+                if (session is SessionState.SignedOut) signedOutSinceAsked = true
+                // The sheet's Save completes the profile while this screen shows under it: the payment goes on now.
+                resumePayIfSignedIn()
                 val name = (session as? SessionState.SignedIn)?.accountName?.takeIf { it.isNotBlank() } ?: return@collect
                 _uiState.update { if (it.payer.name.isBlank()) it.copy(payer = it.payer.copy(name = name)) else it }
             }
@@ -317,12 +333,42 @@ internal class HoldViewModel(
                     }
                 }
         }
+        // Back from the sign-in sheet: closed signed out, the person decides again; signed in, the payment goes on.
+        if (payAfterSignIn && repository.session.value is SessionState.SignedOut) payAfterSignIn = false
+        resumePayIfSignedIn()
+    }
+
+    /**
+     * GAP-M1 (user 2026-12-18; M3-M1 had the person tap pay again): after a sign-in the pay button asked for, the payment
+     * starts without a second tap, but only
+     * - while this screen shows ([ticker]): not under the sign-in sheet, which is still up when the session flips;
+     * - once the profile is complete: the hosted checkout must not open over "One more step" (after its Later, a tap on
+     *   pay goes on as before);
+     * - after a new sign-in ([signedOutSinceAsked]).
+     * [pay] itself still checks the rest (offline, the phase, a promo code to price first).
+     */
+    private fun resumePayIfSignedIn() {
+        if (!payAfterSignIn || !signedOutSinceAsked || ticker?.isActive != true) return
+        val session = repository.session.value as? SessionState.SignedIn ?: return
+        if (!session.profileComplete) return
+        payAfterSignIn = false
+        pay()
+    }
+
+    /** The pay button needs a sign-in: the sheet opens, and the payment goes on after it ([resumePayIfSignedIn]). */
+    private fun askSignInToPay(state: HoldUiState): HoldUiState {
+        payAfterSignIn = true
+        signedOutSinceAsked = repository.session.value !is SessionState.SignedIn
+        return state.copy(payment = PaymentStep.Choosing, signInRequested = true)
     }
 
     /** The screen is hidden: stop ticking (the deadline does not move, so nothing is lost). */
     fun onStop() {
         ticker?.cancel()
         ticker = null
+        // GAP-M1: hidden while signed in, the sign-in a payment waited for is over (the sheet pushed over this screen hides
+        // it signed out). The person has moved on ("Later", then elsewhere): coming back must not start a payment untapped.
+        if (payAfterSignIn && repository.session.value is SessionState.SignedIn) payAfterSignIn = false
     }
 
     /**
@@ -576,8 +622,8 @@ internal class HoldViewModel(
 
     /**
      * The pay button. Fields first, then the sign-in (asked here, only when paying: the sign-in sheet, no OTP), then
-     * `startPayment`. After a sign-in the person taps pay again: nothing is charged, or sent to their phone, without
-     * a tap made while signed in.
+     * `startPayment`. Since GAP-M1 (user 2026-12-18) the payment goes on by itself after that sign-in
+     * ([resumePayIfSignedIn]): the pay tap made before it is the decision, and the payer's fields are the ones it checked.
      */
     fun pay() {
         val state = _uiState.value
@@ -608,9 +654,11 @@ internal class HoldViewModel(
         }
         viewModelScope.launch {
             if (repository.currentSession() !is SessionState.SignedIn) {
-                _uiState.update { it.copy(payment = PaymentStep.Choosing, signInRequested = true) }
+                _uiState.update(::askSignInToPay)
                 return@launch
             }
+            // Paying now: a sign-in asked for earlier has nothing left to resume.
+            payAfterSignIn = false
             val request =
                 StartPaymentRequest(
                     method = state.method.wire,
@@ -678,9 +726,8 @@ internal class HoldViewModel(
             return
         }
         when (code) {
-            // The token was refused or is not a customer's: sign in (again), then pay.
-            ApiErrorCodes.UNAUTHORIZED, ApiErrorCodes.IDENTITY_REQUIRED ->
-                _uiState.update { it.copy(payment = PaymentStep.Choosing, signInRequested = true) }
+            // The token was refused or is not a customer's: sign in (again), then pay (by itself after a new sign-in).
+            ApiErrorCodes.UNAUTHORIZED, ApiErrorCodes.IDENTITY_REQUIRED -> _uiState.update(::askSignInToPay)
             // Already started (another tap, another device) or paid: the booking says which.
             ApiErrorCodes.CONFLICT -> {
                 _uiState.update { it.copy(payment = PaymentStep.Choosing) }

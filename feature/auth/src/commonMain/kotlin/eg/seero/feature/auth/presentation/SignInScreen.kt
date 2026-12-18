@@ -37,12 +37,14 @@ import eg.seero.core.localization.generated.resources.auth_body
 import eg.seero.core.localization.generated.resources.auth_close
 import eg.seero.core.localization.generated.resources.auth_privacy_note
 import eg.seero.core.localization.generated.resources.auth_title
+import eg.seero.feature.auth.data.ContactHint
 import eg.seero.feature.auth.data.ProviderResult
 import eg.seero.feature.auth.data.ProviderSignIn
 import eg.seero.feature.auth.data.rememberProviderSignIn
 import eg.seero.feature.auth.model.AuthProvider
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /**
  * The sign-in sheet (M3-M0), opened only when needed: from My trips now, from checkout in M3-M1. The
@@ -50,13 +52,15 @@ import org.koin.compose.viewmodel.koinViewModel
  * buttons (Apple first where it is offered), a privacy line. Since M3-M0b the name and phone a first
  * sign-in still needs are asked in the app-wide sheet ([CompleteProfileSheet]) once this closes.
  *
- * [onDone] when signed in; [onClose] to leave signed out.
+ * [onDone] when signed in; [onClose] to leave signed out. [hint] (GAP-M1): the booking's name and phone when checkout
+ * opened it, so the profile sheet does not ask for them again.
  */
 @Composable
 internal fun SignInScreen(
     onDone: () -> Unit,
     onClose: () -> Unit,
-    viewModel: SignInViewModel = koinViewModel(),
+    hint: ContactHint? = null,
+    viewModel: SignInViewModel = koinViewModel { parametersOf(hint) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val providerSignIn = rememberProviderSignIn()

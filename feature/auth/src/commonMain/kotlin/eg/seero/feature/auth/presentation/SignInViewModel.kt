@@ -6,7 +6,7 @@ import eg.seero.core.common.result.AppError
 import eg.seero.core.common.result.AppResult
 import eg.seero.core.network.auth.SessionState
 import eg.seero.feature.auth.data.AuthRepository
-import eg.seero.feature.auth.data.ProfilePrompt
+import eg.seero.feature.auth.data.ContactHint
 import eg.seero.feature.auth.data.ProviderResult
 import eg.seero.feature.auth.data.newRawNonce
 import eg.seero.feature.auth.data.sha256Hex
@@ -48,9 +48,12 @@ internal data class SignInUiState(
  * handoff §2), over whatever screen is showing.
  *
  * Branches on the error code only. A cancelled provider sheet is no error.
+ *
+ * [hint] (GAP-M1): the booking's name and phone when checkout opened the sheet, for the profile sheet's missing fields.
  */
 internal class SignInViewModel(
     private val repository: AuthRepository,
+    private val hint: ContactHint? = null,
     private val nonces: () -> String = ::newRawNonce,
     private val hash: (String) -> String = ::sha256Hex,
 ) : ViewModel() {
@@ -66,6 +69,9 @@ internal class SignInViewModel(
                     _uiState.value = SignInUiState()
                 }
             }.launchIn(viewModelScope)
+        // Opened while already signed in with an incomplete profile: the repository asks for what is missing, on its own
+        // scope, as this screen is popped at once (GAP-M1 R2-1).
+        if (repository.session.value is SessionState.SignedIn) repository.askForMissingProfile(hint)
     }
 
     /**
@@ -73,15 +79,9 @@ internal class SignInViewModel(
      * details still missing.
      */
     private fun initialState(): SignInUiState =
-        when (val session = repository.session.value) {
-            is SessionState.SignedIn -> {
-                if (!session.profileComplete) {
-                    repository.askForProfile(
-                        ProfilePrompt(session.accountName.orEmpty(), phone = "", provider = session.providers.firstOrNull()),
-                    )
-                }
-                SignInUiState(step = SignInUiState.Step.Done)
-            }
+        when (repository.session.value) {
+            // The missing details are asked in init.
+            is SessionState.SignedIn -> SignInUiState(step = SignInUiState.Step.Done)
             else -> SignInUiState()
         }
 
@@ -112,7 +112,7 @@ internal class SignInViewModel(
         result: ProviderResult.Success,
     ) {
         viewModelScope.launch {
-            when (val signIn = repository.signIn(request.provider, result.idToken, request.rawNonce, result.fullName)) {
+            when (val signIn = repository.signIn(request.provider, result.idToken, request.rawNonce, result.fullName, hint)) {
                 // An incomplete profile is asked for by the repository's sheet, not here.
                 is AppResult.Success -> _uiState.update { it.copy(busy = null, step = SignInUiState.Step.Done) }
                 is AppResult.Failure -> _uiState.update { it.copy(busy = null, error = signIn.error) }

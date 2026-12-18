@@ -212,6 +212,8 @@ class BookingViewModelTest {
             assertEquals(900, route.totalAmount)
             assertEquals("EGP", route.totalCurrency)
             assertEquals("01012345678", route.guestPhone)
+            // GAP-M1: the name goes on too, for the checkout's payer fields.
+            assertEquals("ندى حسن", route.guestName)
 
             vm.onHeldHandled()
             assertNull(vm.uiState.value.held)
@@ -272,6 +274,8 @@ class BookingViewModelTest {
             assertTrue(vm.uiState.value.heldAlready)
             assertEquals(stored.ref, route.ref)
             assertEquals(stored.guestPhone, route.guestPhone)
+            // GAP-M1: what was typed now, for the checkout's payer name.
+            assertEquals("ندى حسن", route.guestName)
             // The fresh read's pair for the countdown, so it is right before the hold screen's own
             // re-read; the placement's pair only for the bar's 100 % (15 minutes).
             assertEquals(heldBooking().holdExpiresAt, route.holdExpiresAt)

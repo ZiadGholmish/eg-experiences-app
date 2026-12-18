@@ -513,7 +513,8 @@ internal fun AppNavHost(
                         upcomingTrips.refresh()
                         navController.navigateToPaidBooking(ref)
                     },
-                    onSignIn = { navController.navigateToSignIn() },
+                    // GAP-M1: the booking's contact goes with it, so a first sign-in's profile sheet does not ask again.
+                    onSignIn = { name, phone -> navController.navigateToSignIn(contactName = name, contactPhone = phone) },
                     reminderPrompt = { onDone -> PushPromptSlot(onDone = onDone, reason = PushPromptReason.HoldReminder) },
                 )
 

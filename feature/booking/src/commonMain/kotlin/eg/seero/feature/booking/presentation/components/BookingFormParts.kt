@@ -312,7 +312,8 @@ internal fun PartyStepper(
 /**
  * "Your details": the name and mobile number the hold is made under (`PlaceHoldRequest.guest`). The
  * number is typed and shown left to right in both languages, and flagged once the field is left with
- * something the contract's `Phone` pattern would refuse.
+ * something the contract's `Phone` pattern would refuse. Each field stays above the keyboard and the sticky bar
+ * ([keepInViewWithKeyboard], GAP-M1).
  */
 @Composable
 internal fun GuestDetails(
@@ -338,7 +339,7 @@ internal fun GuestDetails(
             shape = SeeroTheme.shapes.medium,
             colors = SeeroTextFields.colors(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth().testTag(NAME_FIELD_TAG),
+            modifier = Modifier.fillMaxWidth().keepInViewWithKeyboard().testTag(NAME_FIELD_TAG),
         )
         OutlinedTextField(
             value = phoneText.value,
@@ -353,7 +354,11 @@ internal fun GuestDetails(
             colors = SeeroTextFields.colors(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onDone() }),
-            modifier = Modifier.fillMaxWidth().testTag(PHONE_FIELD_TAG).onFocusChanged { phoneFocused = it.isFocused },
+            modifier =
+                Modifier.fillMaxWidth().keepInViewWithKeyboard().testTag(PHONE_FIELD_TAG).onFocusChanged {
+                    phoneFocused =
+                        it.isFocused
+                },
         )
     }
 }

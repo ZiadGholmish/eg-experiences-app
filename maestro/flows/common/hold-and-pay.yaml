@@ -1,6 +1,7 @@
 # The way to the payment every booking flow shares: Home → the suite's seeded trip → its date and two people → hold →
-# the payer → pay → the fake sign-in at the payment gate (IDENTITY_GATE AT_CHECKOUT) → pay again. Ends right after that
-# second tap: the caller checks what the payment did.
+# pay (the payer is the guest, prefilled) → the fake sign-in at the payment gate (IDENTITY_GATE AT_CHECKOUT) and its
+# profile sheet saved as filled in → the payment goes on without a second tap (GAP-M1). Ends there: the caller checks
+# what the payment did.
 #
 # Env (the calling flow passes its own): PHONE (the guest's mobile, unique per platform, language and flow), GUEST
 # (a name), PAYER (optional: the payer's mobile when it is not the guest's, e.g. a fake provider's scripted number).
@@ -93,19 +94,36 @@ appId: ${APP_ID}
       # The pay button names the number the request goes to: fail here, not at the provider, if the typing missed.
       - assertVisible:
           text: .*${PAYER}.*
-- tapOn:
-    id: checkout_payer_name
-- inputText: ${GUEST}
-- runFlow: dismiss-keyboard.yaml
+# GAP-M1: the payer's name is the guest's, typed once on the form; nothing to type here.
+- assertVisible:
+    text: ${GUEST}
 - takeScreenshot: ${PLATFORM}-${LANG}-${FLOW}-4-hold
 - tapOn:
     id: hold_pay
 
-# Paying needs an account (IDENTITY_GATE AT_CHECKOUT): sign in with the fake provider, put the profile off, pay again.
-- runFlow: fake-sign-in.yaml
+# Paying needs an account (IDENTITY_GATE AT_CHECKOUT): sign in with the fake provider. "One more step" asks only for
+# what the account lacks, already filled in from the booking (GAP-M1): Save, and the payment goes on by itself.
 - extendedWaitUntil:
     visible:
-      id: hold_pay
+      id: sign_in_google
     timeout: 15000
+- takeScreenshot: ${PLATFORM}-${LANG}-sign-in
 - tapOn:
-    id: hold_pay
+    id: sign_in_google
+# The sheet comes after the sign-in's round trip; an account already complete gets none (then the payment goes on).
+- extendedWaitUntil:
+    notVisible:
+      id: sign_in_google
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: profile_save
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: profile_save
+    commands:
+      - tapOn:
+          id: profile_save

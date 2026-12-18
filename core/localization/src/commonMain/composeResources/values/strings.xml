@@ -468,6 +468,9 @@
     <string name="auth_privacy_note">We use your name and number only for your bookings, and so your host can reach you.</string>
     <string name="auth_profile_title">One more step</string>
     <string name="auth_profile_body">We need your name and mobile number so the host knows who’s coming and can call you on the day.</string>
+    <!-- GAP-M1: the why when the account lacks only the name, or only the mobile. -->
+    <string name="auth_profile_body_name">We need your name so the host knows who’s coming.</string>
+    <string name="auth_profile_body_phone">We need your mobile number so the host can call you on the day.</string>
     <string name="auth_profile_name">Full name</string>
     <string name="auth_profile_phone">Mobile number</string>
     <string name="auth_profile_save">Save</string>

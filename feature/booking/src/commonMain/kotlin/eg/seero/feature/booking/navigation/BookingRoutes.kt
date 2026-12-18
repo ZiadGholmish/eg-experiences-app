@@ -83,6 +83,13 @@ data class HoldRoute(
      */
     val offeredPromoCode: String? = null,
     val offeredPromoRefusal: String? = null,
+    /**
+     * GAP-M1 (user 2026-12-18, "ask for name and phone once"): the name typed on the date + party step, which with
+     * [guestPhone] is the booking's contact and the payer: checkout starts its payer fields with both (editable), and a
+     * sign-in at checkout fills the account's missing fields from them. Null for a hold reopened from a read (the
+     * customer's `Booking` carries no guest name): the account's name stands in then.
+     */
+    val guestName: String? = null,
 )
 
 /**

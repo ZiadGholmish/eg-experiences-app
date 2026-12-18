@@ -36,8 +36,13 @@ internal data class CompleteProfileUiState(
      */
     val saved: Boolean = false,
 ) {
-    val nameInvalid: Boolean get() = checked && !PersonName.isValid(name)
-    val phoneProblem: MobileProblem? get() = if (checked) PhoneNumbers.mobileProblem(PhoneNumbers.normalizeMobile(phone)) else null
+    /** GAP-M1: only what the account lacks is shown, checked and sent. */
+    val askName: Boolean get() = prompt?.askName ?: true
+    val askPhone: Boolean get() = prompt?.askPhone ?: true
+
+    val nameInvalid: Boolean get() = checked && askName && !PersonName.isValid(name)
+    val phoneProblem: MobileProblem?
+        get() = if (checked && askPhone) PhoneNumbers.mobileProblem(PhoneNumbers.normalizeMobile(phone)) else null
     val digits: Int get() = PhoneNumbers.normalizeMobile(phone).length
 }
 
@@ -46,6 +51,9 @@ internal data class CompleteProfileUiState(
  * without a name or phone, over whatever screen is showing. The name is prefilled from the provider.
  * Save checks the name (2–60) and the Egyptian mobile ([PhoneNumbers]) first, then sends them
  * normalised; Later closes it, and checkout asks again.
+ *
+ * GAP-M1 (user 2026-12-18): only the fields the account lacks ([ProfilePrompt.askName], [ProfilePrompt.askPhone]) are
+ * shown, checked and sent; checkout's sign-in prefills them with the booking's contact.
  *
  * Follows the repository's app-wide [AuthRepository.profilePrompt]: a new ask starts the form over.
  */
@@ -124,7 +132,12 @@ internal class CompleteProfileViewModel(
         if (checked.nameInvalid || checked.phoneProblem != null) return
         _uiState.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
-            when (val result = repository.updateProfile(PersonName.clean(state.name), PhoneNumbers.normalizeMobile(state.phone))) {
+            val result =
+                repository.updateProfile(
+                    name = PersonName.clean(state.name).takeIf { state.askName },
+                    phone = PhoneNumbers.normalizeMobile(state.phone).takeIf { state.askPhone },
+                )
+            when (result) {
                 is AppResult.Success -> {
                     // Flagged before the ask closes, so the reset that follows the closing keeps it.
                     _uiState.update { it.copy(saved = true) }

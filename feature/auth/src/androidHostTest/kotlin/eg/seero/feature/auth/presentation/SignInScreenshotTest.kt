@@ -128,6 +128,26 @@ class SignInScreenshotTest {
             }
         }
 
+    // GAP-M1: the account has its name (from Google), so only the mobile is asked, prefilled with the booking's.
+    private val phoneOnly =
+        CompleteProfileUiState(
+            prompt = prompt.copy(phone = "01012345678", askName = false),
+            name = prompt.name,
+            phone = "01012345678",
+        )
+
+    @Test
+    fun completeProfilePhoneOnlyArabic() =
+        shoot("complete_profile_phone_only", AppLanguage.ARABIC) {
+            SheetFrame { CompleteProfileContent(phoneOnly, CompleteProfileActions()) }
+        }
+
+    @Test
+    fun completeProfilePhoneOnlyEnglish() =
+        shoot("complete_profile_phone_only", AppLanguage.ENGLISH) {
+            SheetFrame { CompleteProfileContent(phoneOnly, CompleteProfileActions()) }
+        }
+
     @Test
     fun completeProfileErrorArabic() =
         shoot("complete_profile_error", AppLanguage.ARABIC) {
