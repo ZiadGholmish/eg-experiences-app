@@ -3,8 +3,8 @@
 // (`getAppConfig`), the forced update screen and the offered update's banner, which :composeApp lays over every tab.
 // The Profile tab's root; a feature like the others, so it depends on core:* only.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

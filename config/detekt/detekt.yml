@@ -1,5 +1,5 @@
 # detekt for the app (M3-M17): overrides on top of detekt's default rules (buildUponDefaultConfig = true), as in
-# bahr-be's config/detekt/detekt.yml. Keep this short and justify each entry. Each one matches a style the app keeps on
+# seero-be's config/detekt/detekt.yml. Keep this short and justify each entry. Each one matches a style the app keeps on
 # purpose (AGENTS.md, the ktlint overrides in build-logic's Spotless.kt, detekt's own Compose guidance at
 # detekt.dev/docs/introduction/compose), never a finding that was only inconvenient. Findings that are real get fixed.
 config:
@@ -28,7 +28,7 @@ complexity:
     # with defaults (the optional knobs of a component or a test fixture) are not what makes a call hard to read, and
     # a composable takes its state and event lambdas as parameters (Compose's state hoisting) rather than an object to
     # unpack. So do the non-composable halves of Compose UI the app is built from: a lazy list's
-    # `LazyListScope.section(...)` and a feature's `NavGraphBuilder.xScreen(callbacks)` (bahr-modularization skill),
+    # `LazyListScope.section(...)` and a feature's `NavGraphBuilder.xScreen(callbacks)` (seero-modularization skill),
     # whose callbacks grow with the screen. 8 instead of 6 for those; constructors keep the default 7.
     functionThreshold: 8
     ignoreDefaultParameters: true
@@ -36,9 +36,9 @@ complexity:
   TooManyFunctions:
     # Off. In this layout a type's functions are its contract, one per item: an ApiService has one per endpoint, a
     # repository interface one per use, the Room DAO one per query, a view model one per user intent (passed to the
-    # screen as `vm::intent`), BahrFormat one per format, a feature's navigation file a route, `xScreen` and
+    # screen as `vm::intent`), SeeroFormat one per format, a feature's navigation file a route, `xScreen` and
     # `navigateToX` per screen. Each new endpoint or intent would trip it again, so a baseline cannot hold it. Size
-    # stays checked by LargeClass, LongMethod and CyclomaticComplexMethod. (bahr-be keeps it on and suppresses it at
+    # stays checked by LargeClass, LongMethod and CyclomaticComplexMethod. (seero-be keeps it on and suppresses it at
     # 40 places, which is the same verdict.)
     active: false
 
@@ -71,7 +71,7 @@ naming:
   MatchingDeclarationName:
     # The feature layout names files after what they expose, not after their one class: `XNavigation.kt` holds the
     # `@Serializable` route and the `NavGraphBuilder.xScreen` / `NavController.navigateToX` extensions, `XScreen.kt` the
-    # screen and its actions holder (bahr-modularization skill). detekt counts only the class and asks for `XRoute.kt`.
+    # screen and its actions holder (seero-modularization skill). detekt counts only the class and asks for `XRoute.kt`.
     active: false
 
 performance:
@@ -94,7 +94,7 @@ style:
   MagicNumber:
     excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidHostTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/*.kts']
     # detekt's Compose guidance: a named property is the named constant the rule asks for. Design tokens
-    # (`val Teal40 = Color(0xFF0E7C86)`, BahrMotion's curves) cannot be `const`, and they mirror tokens.json value
+    # (`val Teal40 = Color(0xFF0E7C86)`, SeeroMotion's curves) cannot be `const`, and they mirror tokens.json value
     # for value.
     ignorePropertyDeclaration: true
   MaxLineLength:
@@ -120,16 +120,16 @@ Compose:
     # reports `onMarkPaid`, a request).
     active: false
   CompositionLocalAllowlist:
-    # The theme's own locals (BahrTheme's colours, type, shapes, motion, locale, shimmer clock), the navigation shell's
+    # The theme's own locals (SeeroTheme's colours, type, shapes, motion, locale, shimmer clock), the navigation shell's
     # (back swipe, shared elements, the media viewer) and the iOS app-locale override, each provided once for every
     # screen. A new one is added here, in review.
     allowedCompositionLocals:
-      - LocalBahrColors
-      - LocalBahrType
-      - LocalBahrShapes
-      - LocalBahrLocale
-      - LocalBahrReducedMotion
-      - LocalBahrShimmerClock
+      - LocalSeeroColors
+      - LocalSeeroType
+      - LocalSeeroShapes
+      - LocalSeeroLocale
+      - LocalSeeroReducedMotion
+      - LocalSeeroShimmerClock
       - LocalBackSwipe
       - LocalSharedTransitionScope
       - LocalNavVisibilityScope

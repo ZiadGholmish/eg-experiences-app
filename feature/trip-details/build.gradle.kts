@@ -1,7 +1,7 @@
 // The trip page (M3-M16, split from feature:trips): hero, overview, story, dates and the waiting list.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

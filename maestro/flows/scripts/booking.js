@@ -1,5 +1,5 @@
 // What the server says of this flow's booking: the one booking of PHONE (the guest's mobile, unique per platform,
-// language and flow), read through the console's API as the stack's fixture staff account (bahr-be
+// language and flow), read through the console's API as the stack's fixture staff account (seero-be
 // stack/fixtures/V1__e2e_first_admin.sql; not a secret: the stack is local and fresh per run). Retries while the
 // booking is not yet in STATUS, since the app shows a result as soon as it reads it, and the console reads the same row.
 //
@@ -10,7 +10,7 @@ var xhr = { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/j
 
 var signIn = http.post(admin + '/admin/auth/sign-in', {
   headers: xhr,
-  body: JSON.stringify({ email: 'admin@e2e.bahr.invalid', password: 'e2e-admin-password-not-secret' }),
+  body: JSON.stringify({ email: 'admin@e2e.seero.invalid', password: 'e2e-admin-password-not-secret' }),
 });
 if (signIn.status !== 200) throw new Error('staff sign-in: HTTP ' + signIn.status);
 var token = json(signIn.body).data.session.accessToken;

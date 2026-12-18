@@ -1,6 +1,6 @@
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

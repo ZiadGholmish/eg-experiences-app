@@ -3,7 +3,7 @@
 //
 // `keys` names each entry's string in core:localization (values/strings.xml, values-ar/strings.xml); run.sh checks every
 // one against both files before a run (maestro/support/check-strings.mjs), so a changed copy fails at once, not mid-flow.
-// `total` is not a resource: it is BahrFormat.money of the server's total for the flows' 2 × 300 EGP.
+// `total` is not a resource: it is SeeroFormat.money of the server's total for the flows' 2 × 300 EGP.
 var keys = {
   morePeople: 'booking_party_increase',
   later: 'auth_profile_later',

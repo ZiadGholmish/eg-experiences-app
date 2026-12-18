@@ -1,9 +1,9 @@
-import eg.bahr.buildlogic.localSetting
+import eg.seero.buildlogic.localSetting
 
 // The shared app module: NavHost, Koin start, deep links, the platform entry functions (no screens). A KMP library
 // since M3-M13 (AGP 9): the Android application is :androidApp, the iOS framework Xcode links is built here.
 plugins {
-    id("bahr.kmp.app")
+    id("seero.kmp.app")
 }
 
 kotlin {
@@ -79,7 +79,7 @@ kotlin {
         }
         // The tab host's Compose tests on Robolectric (M4-M8): back stacks and scroll kept per tab, the
         // bar on tab roots only. No screenshots here: the app module cannot run Roborazzi (the bar's
-        // goldens are core:designsystem's). junit, Robolectric and Compose ui-test come from bahr.kmp.app.
+        // goldens are core:designsystem's). junit, Robolectric and Compose ui-test come from seero.kmp.app.
         getByName("androidHostTest").dependencies {
             // TestNavHostController for AppNavHost's root mapping (M4-M9, M4-M8 review #6).
             implementation(libs.androidx.navigation.testing)

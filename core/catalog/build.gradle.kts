@@ -1,13 +1,13 @@
 // What the trip-listing screens share (M4-M1c): Home (feature:home), the category page, "See all" and
 // search (feature:trip-listing, feature:search), the map (feature:map), and since M3-M16 the
 // review, host and page pieces two or more of feature:trip-details, feature:host and feature:reviews share. No screens: wire shapes, the `GET /trips` read,
-// the paged list's parts, the trip card and the waiting-list memory. bahr-modularization graph:
+// the paged list's parts, the trip card and the waiting-list memory. seero-modularization graph:
 // core:catalog → core:common, core:network, core:datastore, core:localization, core:designsystem.
 plugins {
-    id("bahr.kmp.library")
-    id("bahr.kmp.compose")
+    id("seero.kmp.library")
+    id("seero.kmp.compose")
     // The full-screen viewer's goldens (MV-M3).
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.screenshots")
     alias(libs.plugins.kotlinSerialization)
 }
 

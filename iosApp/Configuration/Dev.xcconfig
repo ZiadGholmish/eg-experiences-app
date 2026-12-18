@@ -1,7 +1,7 @@
 #include "Config.xcconfig"
 
 // The Dev build configuration and the "iosApp Dev" scheme (M3-M19a): a debug build of the deployed dev
-// environment, the iOS counterpart of Android's `devDebug`. Bundle id eg.bahr.app.dev, the id the dev
+// environment, the iOS counterpart of Android's `devDebug`. Bundle id eg.seero.app.dev, the id the dev
 // backend lists in AUTH_APPLE_CLIENT_IDS and the dev Firebase/Google clients are made for.
 APP_ENVIRONMENT = dev
 
@@ -13,18 +13,18 @@ BASE_URL = https:/$()/d1epegbe1ipzwy.cloudfront.net/api/v1/
 APP_LINK_HOST = d1epegbe1ipzwy.cloudfront.net
 
 // Associated Domains, Sign in with Apple and Push Notifications (iosApp.entitlements). A device build
-// needs the eg.bahr.app.dev App ID to have all three capabilities (docs/setup-signin-push.md).
+// needs the eg.seero.app.dev App ID to have all three capabilities (docs/setup-signin-push.md).
 CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements
 
 // Kotlin's embedAndSignAppleFrameworkForXcode infers the framework's build type from CONFIGURATION, and
 // knows only Debug and Release: a Dev build links the debug framework (debuggable, fast to build).
 KOTLIN_FRAMEWORK_BUILD_TYPE = debug
 
-PRODUCT_BUNDLE_IDENTIFIER = eg.bahr.app.dev
-DISPLAY_NAME = Bahr Dev
+PRODUCT_BUNDLE_IDENTIFIER = eg.seero.app.dev
+DISPLAY_NAME = Seero Dev
 
-// Google Sign-In client ids for eg.bahr.app.dev, gitignored. Without the file Google is hidden and the
+// Google Sign-In client ids for eg.seero.app.dev, gitignored. Without the file Google is hidden and the
 // sign-in sheet offers Apple only. See SignIn.private.xcconfig.example. The `?` makes it optional.
 #include? "SignIn.dev.private.xcconfig"
 // Checkout (M3-M1): where the hosted checkout returns (the server must list it in PAYMENT_RETURN_URL_PREFIXES).
-PAYMENT_RETURN_URL = eg.bahr.app.dev:/$()/checkout
+PAYMENT_RETURN_URL = eg.seero.app.dev:/$()/checkout

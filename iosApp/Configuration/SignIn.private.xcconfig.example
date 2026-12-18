@@ -1,8 +1,8 @@
 // Google Sign-In on iOS (M3-M0; one file per environment since M3-M19a). Copy to the gitignored file of the
 // environment you build and fill in its two values:
-//   SignIn.dev.private.xcconfig    Dev configuration ("iosApp Dev" scheme), bundle id eg.bahr.app.dev
-//   SignIn.local.private.xcconfig  Debug configuration (Local), bundle id eg.bahr.app.local
-//   SignIn.prod.private.xcconfig   Release configuration (Prod), bundle id eg.bahr.app
+//   SignIn.dev.private.xcconfig    Dev configuration ("iosApp Dev" scheme), bundle id eg.seero.app.dev
+//   SignIn.local.private.xcconfig  Debug configuration (Local), bundle id eg.seero.app.local
+//   SignIn.prod.private.xcconfig   Release configuration (Prod), bundle id eg.seero.app
 // The values: the iOS OAuth client id that Google Cloud made for that bundle id, and the same id reversed,
 // which is the URL scheme Google Sign-In returns to. The environment's backend must list the client id in
 // AUTH_GOOGLE_CLIENT_IDS. Without the file the Google button is hidden and the sheet offers Apple only (Local:

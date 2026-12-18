@@ -1,8 +1,8 @@
 // My trips (M3-M0, user decisions 2026-10-12): the fifth tab, Upcoming · Waiting list · Past for the
 // signed-in account (one list of sections since MV-M2), a sign-in prompt otherwise. A feature like the others: core:* only.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

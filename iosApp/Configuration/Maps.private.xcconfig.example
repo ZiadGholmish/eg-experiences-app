@@ -3,8 +3,8 @@
 // `Maps.private.xcconfig` (gitignored) and paste the key below. With no key in local.properties the
 // task leaves a hand-copied file alone. Never commit the real file.
 //
-// The key is restricted to this app's bundle ids in the Google Cloud console (eg.bahr.app,
-// eg.bahr.app.local, eg.bahr.app.dev). Note: xcodebuild prints the build environment in its log, so
+// The key is restricted to this app's bundle ids in the Google Cloud console (eg.seero.app,
+// eg.seero.app.local, eg.seero.app.dev). Note: xcodebuild prints the build environment in its log, so
 // a build with a real key has it in that log; CI builds keep the key empty (the map then shows its
 // pins on a plain ground). An iOS key also ships inside the app's Info.plist: the bundle-id
 // restriction is the real protection.

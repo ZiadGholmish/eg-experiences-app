@@ -1,12 +1,12 @@
-import eg.bahr.buildlogic.GenerateLocalNetworkSecurityConfigTask
-import eg.bahr.buildlogic.localSetting
+import eg.seero.buildlogic.GenerateLocalNetworkSecurityConfigTask
+import eg.seero.buildlogic.localSetting
 
 // The Android application (M3-M13): AGP 9 keeps `com.android.application` out of Kotlin Multiplatform modules, so
 // the APK is built here around the shared `:composeApp` library. Only the manifest, launcher resources, BuildConfig,
 // the flavors and the Application/Activity shells live here; the wiring stays in :composeApp (its androidMain
-// `startApp` / `onDeepLink`). bahr-modularization graph: :androidApp → :composeApp only.
+// `startApp` / `onDeepLink`). seero-modularization graph: :androidApp → :composeApp only.
 plugins {
-    id("bahr.android.app")
+    id("seero.android.app")
     // Firebase config (M3-M19a): reads androidApp/src/<flavor>/google-services.json when it is there. Always
     // applied, so dropping the file in turns it on with no build change; a flavor without one builds as before
     // (`missingGoogleServicesStrategy` below). The Firebase SDK and push itself come with M3-M5.
@@ -42,8 +42,8 @@ val localLanHost: String = localSetting("LOCAL_LAN_HOST", "")
 
 // Where the hosted checkout returns to (M3-M1): `<application id>://checkout`, which the manifest claims. The server
 // takes a return link only under a prefix it lists (PAYMENT_RETURN_URL_PREFIXES). The local api lists
-// eg.bahr.app.local://checkout by default; the local flavor still sends none unless local.properties sets
-// LOCAL_PAYMENT_RETURN_URL=eg.bahr.app.local://checkout, so it keeps working against an api that predates that prefix.
+// eg.seero.app.local://checkout by default; the local flavor still sends none unless local.properties sets
+// LOCAL_PAYMENT_RETURN_URL=eg.seero.app.local://checkout, so it keeps working against an api that predates that prefix.
 val localPaymentReturnUrl: String = commandLineOr("LOCAL_PAYMENT_RETURN_URL") { localSetting("LOCAL_PAYMENT_RETURN_URL") }
 
 // Google Maps key (M4-M2) from the gitignored local.properties (or the CI's environment); never committed. An
@@ -68,7 +68,7 @@ if (androidMapsKey.isEmpty()) logger.warn("MAPS_API_KEY_ANDROID is not set: the 
 googleServices {
     // A flavor without its google-services.json (every flavor on a fresh checkout) still builds: the app then has
     // no Firebase config and push stays off (M3-M5). The file is per flavor because each Firebase app is made
-    // for one package (eg.bahr.app.dev, …), and the plugin refuses a file with no client for the variant's id.
+    // for one package (eg.seero.app.dev, …), and the plugin refuses a file with no client for the variant's id.
     missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
 }
 
@@ -82,12 +82,12 @@ dependencies {
 }
 
 android {
-    // Keeps BuildConfig in `eg.bahr`, where the entry points import it from (and the application id below
+    // Keeps BuildConfig in `eg.seero`, where the entry points import it from (and the application id below
     // unchanged, so signing and App Links verification are the same app).
-    namespace = "eg.bahr"
+    namespace = "eg.seero"
 
     defaultConfig {
-        applicationId = "eg.bahr.app"
+        applicationId = "eg.seero.app"
         versionCode = 1
         versionName = "0.1"
         // AndroidManifest.xml → com.google.android.geo.API_KEY. Restrict the key to this app's package
@@ -122,14 +122,14 @@ android {
             versionNameSuffix = "-dev"
             buildConfigField("String", "BASE_URL", "\"https://d1epegbe1ipzwy.cloudfront.net/api/v1/\"")
             appLinks(host = "d1epegbe1ipzwy.cloudfront.net", allowsHttp = false)
-            paymentReturn("eg.bahr.app.dev://checkout")
+            paymentReturn("eg.seero.app.dev://checkout")
         }
         create("prod") {
             dimension = "environment"
             googleSignIn(googleServerClientId("prod"))
             buildConfigField("String", "BASE_URL", "\"https://api.example.invalid/api/v1/\"")
-            appLinks(host = "bahr.eg", allowsHttp = false)
-            paymentReturn("eg.bahr.app://checkout")
+            appLinks(host = "seero.eg", allowsHttp = false)
+            paymentReturn("eg.seero.app://checkout")
         }
     }
 }

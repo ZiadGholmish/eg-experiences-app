@@ -1,11 +1,11 @@
-# Bahr — mobile app
+# Seero — mobile app
 
-Kotlin Multiplatform app for booking day trips in Egypt (package root `eg.bahr`).
+Kotlin Multiplatform app for booking day trips in Egypt (package root `eg.seero`).
 Android and iOS share one Compose Multiplatform UI.
 
-Client of the Bahr backend (`../bahr-be`). One `/api/v1/**` contract serves this app
+Client of the Seero backend (`../seero-be`). One `/api/v1/**` contract serves this app
 and the web client — no route exists for one client only. The contract is
-`../bahr-be/docs/api/openapi.yaml` (`../docs/api/openapi.yaml` is a symlink to it);
+`../seero-be/docs/api/openapi.yaml` (`../docs/api/openapi.yaml` is a symlink to it);
 the plan is `../docs/PLAN.md`.
 
 ## Tech stack
@@ -28,13 +28,13 @@ the plan is `../docs/PLAN.md`.
 
 ```
 mobile-app/
-├── build-logic/           # Convention plugins: bahr.kmp.library / .feature / .app, bahr.android.app, …
+├── build-logic/           # Convention plugins: seero.kmp.library / .feature / .app, seero.android.app, …
 ├── androidApp/            # The Android application: manifest, flavors, BuildConfig, Application/Activity shells
 ├── composeApp/            # Shared app (KMP library): entry points, DI wiring, nav graph (no screens); the iOS framework
 ├── core/
 │   ├── common/            # AppResult, AppError, AppLanguage
 │   ├── network/           # ApiEnvelope, MoneyDto, callApi, HttpClient factory
-│   ├── designsystem/      # BahrTheme, tokens, BahrFormat, shared components
+│   ├── designsystem/      # SeeroTheme, tokens, SeeroFormat, shared components
 │   ├── localization/      # ar/en strings, RTL provider, error messages
 │   ├── datastore/         # Persisted settings
 │   └── testing/           # Test-only: runViewModelTest, screenshot helper
@@ -51,7 +51,7 @@ AGP 9 does not let the Kotlin Multiplatform plugin share a module with
 `:composeApp` only and calls its `startApp` / `onDeepLink` (`composeApp/src/androidMain`),
 as Swift calls the iOS ones. A `core` module never depends on a `feature` module, and a feature never depends
 on another feature; `./gradlew :architecture-tests:test` enforces the whole graph
-(see `../.claude/skills/bahr-modularization/SKILL.md`).
+(see `../.claude/skills/seero-modularization/SKILL.md`).
 
 ## Getting started
 
@@ -64,10 +64,10 @@ cp local.properties.example local.properties   # then set sdk.dir
 ```
 
 Run Android against a local backend — start the api deployable first, which
-listens on **8084** (see `../bahr-be/AGENTS.md`):
+listens on **8084** (see `../seero-be/AGENTS.md`):
 
 ```bash
-cd ../bahr-be && make infra-up
+cd ../seero-be && make infra-up
 SECURITY_JWT_SECRET='local-dev-signing-key-at-least-32-bytes!!' ./gradlew :api:bootRun
 ```
 
@@ -112,7 +112,7 @@ it when the router hands the Mac a new one. `./gradlew -p build-logic test`
 |---|---|---|
 | `local` | `LOCAL_BASE_URL` from `local.properties`, default `http://10.0.2.2:8084/api/v1/`; plain HTTP also to `LOCAL_LAN_HOST` when set (localDebug) | `LOCAL_APP_LINK_HOST`, default `localhost`; http and https |
 | `dev` | `https://d1epegbe1ipzwy.cloudfront.net/api/v1/` (the deployed dev api) | `d1epegbe1ipzwy.cloudfront.net` |
-| `prod` | placeholder — no prod host deployed yet | `bahr.eg` |
+| `prod` | placeholder — no prod host deployed yet | `seero.eg` |
 
 ### iOS
 
@@ -129,7 +129,7 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
 
 `Configuration/*.xcconfig` are the iOS counterpart of the Android product
 flavors: `Debug` builds against `Local.xcconfig`, `Dev` (scheme `iosApp Dev`,
-bundle id `eg.bahr.app.dev`, M3-M19a) against `Dev.xcconfig`, `LocalOptimized`
+bundle id `eg.seero.app.dev`, M3-M19a) against `Dev.xcconfig`, `LocalOptimized`
 (the Local app with the optimised Kotlin framework, see below) against
 `LocalOptimized.xcconfig`, `Release` against `Prod.xcconfig`. Real Google/Apple sign-in and push need ids and files only the
 account owner has; `docs/setup-signin-push.md` lists each one and where it goes,
@@ -185,9 +185,9 @@ anyone can run one without that team; a device build needs their own.
 
 **Use `LocalOptimized` for any iPhone build you try or show.** A `Debug` build links the **debug** Kotlin/Native framework: unoptimised, it
 scrolls with hitches and runs warm by itself, so never judge smoothness or heat
-on it. A `Release` build signs only with the `eg.bahr.app` profile (push, Sign
+on it. A `Release` build signs only with the `eg.seero.app` profile (push, Sign
 in with Apple, associated domains). The `LocalOptimized` configuration is the
-Local app (bundle id `eg.bahr.app.local`, the LAN api, development signing,
+Local app (bundle id `eg.seero.app.local`, the LAN api, development signing,
 fake sign-in) with the **release** framework:
 
 ```bash
@@ -196,7 +196,7 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
   -destination 'id=<xcodebuild device id>' -allowProvisioningUpdates \
   BASE_URL="http://$(ipconfig getifaddr en0):8084/api/v1/" build
 xcrun devicectl device install app --device <devicectl id> \
-  <derived data>/Build/Products/LocalOptimized-iphoneos/Bahr.app
+  <derived data>/Build/Products/LocalOptimized-iphoneos/Seero.app
 ```
 
 `-configuration LocalOptimized` picks `Configuration/LocalOptimized.xcconfig`
@@ -219,9 +219,9 @@ framework's build type from `CONFIGURATION` when it is named `Debug` or
 default; the `iosApp` scheme's Test action stays empty, so it needs no api) opens
 Home, a trip page, My trips, Hosts and host
 mode (Departures, a manifest, Earnings: it signs in with the host account given
-as `TEST_RUNNER_BAHR_UITEST_HOST_EMAIL`/`TEST_RUNNER_BAHR_UITEST_HOST_PASSWORD`
+as `TEST_RUNNER_SEERO_UITEST_HOST_EMAIL`/`TEST_RUNNER_SEERO_UITEST_HOST_PASSWORD`
 on the xcodebuild line, and skips them without one; the manifest is the row whose
-day label `TEST_RUNNER_BAHR_UITEST_MANIFEST_DAY` gives, e.g. `"Fri 20 Nov"`, else the
+day label `TEST_RUNNER_SEERO_UITEST_MANIFEST_DAY` gives, e.g. `"Fri 20 Nov"`, else the
 first). Each test first waits for something only the loaded list shows and fails
 on a skeleton or an error page; My trips is skipped when signed out
 and flings each down and back up at a fixed speed. It measures nothing itself
@@ -230,18 +230,18 @@ does not see Compose's Metal layer); something outside the app does. Not part of
 any gate: it needs a running local api with data.
 
 **On the simulator**, the app's frame probe (Debug and LocalOptimized only, and
-only with `TEST_RUNNER_BAHR_UITEST_FRAME_PROBE=1`: on a phone its 120 Hz display
+only with `TEST_RUNNER_SEERO_UITEST_FRAME_PROBE=1`: on a phone its 120 Hz display
 link would itself cost frames) logs the main thread's late frames every 5 s while
 the tests run; Instruments' Animation
 Hitches does not run on a simulator. Good for comparing two builds, not for
 absolute numbers:
 
 ```bash
-TEST_RUNNER_BAHR_UITEST_FRAME_PROBE=1 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosAppScrollTests \
+TEST_RUNNER_SEERO_UITEST_FRAME_PROBE=1 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosAppScrollTests \
   -configuration LocalOptimized \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' BASE_URL="http://localhost:8084/api/v1/" \
   -only-testing:iosAppUITests/ScrollHitchTests/testHomeScroll test
-xcrun simctl spawn booted log show --last 10m --predicate 'eventMessage CONTAINS "BahrFrameProbe"'
+xcrun simctl spawn booted log show --last 10m --predicate 'eventMessage CONTAINS "SeeroFrameProbe"'
 ```
 
 **On the iPhone** (the real numbers), Instruments' Animation Hitches records the
@@ -255,13 +255,13 @@ app while the test scrolls it:
    progress"), so build once with `xcodebuild -scheme iosAppScrollTests
    -configuration LocalOptimized -destination 'id=<xcodebuild id>'
    -allowProvisioningUpdates BASE_URL=… build-for-testing` and run the test in
-   attach mode: `TEST_RUNNER_BAHR_UITEST_ATTACH=1
+   attach mode: `TEST_RUNNER_SEERO_UITEST_ATTACH=1
    xcodebuild test-without-building -xctestrun <…>.xctestrun -destination
    'id=<xcodebuild id>' -only-testing:iosAppUITests/ScrollHitchTests/testHostsScroll`
    (`TEST_RUNNER_` hands the variable to the test; the test waits up to 2 min for
    the app). Once xcodebuild has installed the app (its log says "Start Test at"),
    start it with `xcrun devicectl device process launch --device <devicectl id>
-   --terminate-existing --json-output launch.json eg.bahr.app.local` and take the
+   --terminate-existing --json-output launch.json eg.seero.app.local` and take the
    pid from `launch.json` (`result.process.processIdentifier`).
 3. At once: `xcrun xctrace record --template 'Animation Hitches' --device
    <xcodebuild id> --attach <pid> --time-limit 100s --output hosts.trace`.
@@ -279,7 +279,7 @@ app while the test scrolls it:
 `https://<host>/c/{slug}` (MC-M1) opens a campaign's page (a collection of trips) the same way.
 Android claims both with an App Links intent filter (`autoVerify="true"`), iOS with the Associated
 Domains entitlement (`applinks:<host>`). The backend proves the app owns the host by serving
-`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` (bahr-be M1-B5).
+`/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` (seero-be M1-B5).
 
 - **One parser for both platforms**: `composeApp/.../deeplink/DeepLink.kt`. It accepts only the
   flavor's host (any port), https (plus http in `local`), `/t/{slug}` or `/c/{slug}` with an optional
@@ -303,7 +303,7 @@ With the api running locally (it serves the share page itself at `http://localho
 # the trailing package name sends the intent straight to this app, so it works
 # before (and without) App Links verification.
 adb shell am start -W -a android.intent.action.VIEW \
-  -d "https://localhost/t/burullus-dawn" eg.bahr.app.local
+  -d "https://localhost/t/burullus-dawn" eg.seero.app.local
 ```
 
 The trip page opens over the list; back goes to the list. Run it again while the app is open and it
@@ -322,7 +322,7 @@ package. Verification needs three things to match:
    ./gradlew :androidApp:signingReport   # the `localDebug` variant's "SHA-256" line
    ```
 
-   and start the api with it (the package name already defaults to `eg.bahr.app.local` in
+   and start the api with it (the package name already defaults to `eg.seero.app.local` in
    `api-local.yml`):
 
    ```bash
@@ -338,12 +338,12 @@ package. Verification needs three things to match:
 3. **Ask Android to verify**, then read the result:
 
    ```bash
-   adb shell pm verify-app-links --re-verify eg.bahr.app.local
-   adb shell pm get-app-links eg.bahr.app.local      # want: <tunnel host>: verified
+   adb shell pm verify-app-links --re-verify eg.seero.app.local
+   adb shell pm get-app-links eg.seero.app.local      # want: <tunnel host>: verified
    ```
 
 To skip verification while developing, approve the host by hand instead:
-`adb shell pm set-app-links-user-selection --user 0 --package eg.bahr.app.local true localhost`.
+`adb shell pm set-app-links-user-selection --user 0 --package eg.seero.app.local true localhost`.
 
 ### Universal Links (iOS)
 
@@ -375,16 +375,16 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
 - **Screenshots:** Roborazzi on Robolectric (Android JVM, native graphics), in
   each module's `src/androidHostTest/` (AGP 9's name for Android unit tests); goldens are committed in
   `src/androidHostTest/screenshots/`. The shots render through
-  `ProvideAppLanguage` + `BahrTheme` like the app, on an English "device", so the
+  `ProvideAppLanguage` + `SeeroTheme` like the app, on an English "device", so the
   Arabic goldens also prove the app language beats the device language and that
   the real Manrope / IBM Plex Sans Arabic faces load. Plain `testAndroidHostTest`
   (part of `build`) renders them without comparing; only `verify…` fails on a
   pixel difference.
 - **Static checks (M3-M17):**
   - **detekt** runs on every module and every source set (`commonMain`, `androidMain`, `iosMain` and the
-    tests), from the `bahr.kmp.library` / `bahr.kmp.app` / `bahr.android.app` conventions (build-logic
+    tests), from the `seero.kmp.library` / `seero.kmp.app` / `seero.android.app` conventions (build-logic
     `Detekt.kt`), with mrmans0n's Compose rules. One config, `config/detekt/detekt.yml`, on top of detekt's
-    defaults like bahr-be's; every override there says why. `./gradlew detekt` (or `:module:detekt`);
+    defaults like seero-be's; every override there says why. `./gradlew detekt` (or `:module:detekt`);
     reports in `<module>/build/reports/detekt/`. A module's `detekt-baseline.xml`, when there is one, lists
     findings that are known and deferred; each is explained in the table below.
   - **Android Lint** on the Android side of every module (`lint`), and on the app with its dependencies
@@ -392,7 +392,7 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
     Warnings are errors; `lint.xml` turns off only the checks that disagree with a deliberate choice
     (each with its reason). Reports in `<module>/build/reports/lint-results*.html`. In-code suppressions, each with
     its reason next to it: `@SuppressLint`/`@Suppress` on `PushPermissions.NOTIFICATIONS` (InlinedApi),
-    `holdRemindersInUse` and `ContinueBookingViewModel.lifecycle` (StaticFieldLeak), `bahrAnimateItem`
+    `holdRemindersInUse` and `ContinueBookingViewModel.lifecycle` (StaticFieldLeak), `seeroAnimateItem`
     (ModifierFactoryExtensionFunction), and `tools:ignore="UnusedAttribute"` on the manifest's `<application>`
     (`enableOnBackInvokedCallback`, read from API 33 only).
   - **detekt baseline** (M3-M17): 17 findings known and deferred, in the modules' `detekt-baseline.xml`. Each is
@@ -401,7 +401,7 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
 
     | Rule | Where | Why it waits |
     |---|---|---|
-    | CyclomaticComplexMethod (9) | `BahrFormField`, `PhotoCorners` (TripCard), `TripListScreen`, `HoldScreen`, `DateRow` (BookingFormParts), `LineCard` (HostEarningsPane), `SeatBar` (ManifestParts), `TripMap` (iOS), `TripFacts` (TripOverview) | Deferred: each composable branches on its screen's state; splitting it is a refactor of its own, with a review of its goldens |
+    | CyclomaticComplexMethod (9) | `SeeroFormField`, `PhotoCorners` (TripCard), `TripListScreen`, `HoldScreen`, `DateRow` (BookingFormParts), `LineCard` (HostEarningsPane), `SeatBar` (ManifestParts), `TripMap` (iOS), `TripFacts` (TripOverview) | Deferred: each composable branches on its screen's state; splitting it is a refactor of its own, with a review of its goldens |
     | ContentSlotReused (2) | `TripListScreen` (`header`), `HostModeScreen` (`earnings`) | The fix (`movableContentOf`) keeps the slot's state across the loading/loaded switch: a behaviour change |
     | LongParameterList (2) | `startApp` (Android `AndroidEntry.kt`, iOS `MainViewController.kt`) | The platform entry points `:androidApp` and Swift call; a config object means changing both shells, iOS untestable here |
     | LongParameterList (2) | `TripMapNativeStart`, `TripMapNativeMarker` (feature:map iosMain, `TripMapNativeViews.kt`) | Plain values Swift builds (the Google Maps SDK bridge); same as above |
@@ -416,7 +416,7 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
     repository's shared git config, so it applies to every worktree: a worktree on a branch from before M3-M17
     (no `.githooks/`) runs no pre-commit hook at all.
 - **Transient errors** (the screen stays usable): inject `AppErrorController`
-  into the view model and call `show(error)`; the app root's `BahrErrorHost`
+  into the view model and call `show(error)`; the app root's `SeeroErrorHost`
   shows it as a localized snackbar. A message leaves the queue only when its
   snackbar times out, so one on screen during a language switch or an Activity
   recreation is shown again (in the new language, for a fresh 4 s); process
@@ -425,8 +425,8 @@ it signable by a personal team. `ContentView` hands every URL from `onOpenURL` /
 
 ### End to end against the e2e stack (ME-3)
 
-`maestro/run.sh` runs the app on the Android emulator and the iOS simulator against bahr-be's e2e stack (fresh images,
-empty volumes, fixed clock from Mon 4 Jan 2027 08:00 Cairo, no internet; `../bahr-be/AGENTS.md` → End-to-end system
+`maestro/run.sh` runs the app on the Android emulator and the iOS simulator against seero-be's e2e stack (fresh images,
+empty volumes, fixed clock from Mon 4 Jan 2027 08:00 Cairo, no internet; `../seero-be/AGENTS.md` → End-to-end system
 tests). Five Maestro flows, each in Arabic and in English, on each platform:
 
 - `maestro/flows/sign-in.yaml`: Profile → "Continue with Google" (the local build's fake sign-in) → profile put off →
@@ -445,13 +445,13 @@ The booking flows share `common/hold-and-pay.yaml` (browse → hold → the sign
 (the page) and `common/payment-refused.yaml` (the failure end).
 
 ```bash
-cd ../bahr-be
-docker compose -p bahr-e2e ps            # must be empty (or: make e2e-down)
+cd ../seero-be
+docker compose -p seero-e2e ps            # must be empty (or: make e2e-down)
 make e2e KEEP=1 ONLY=SEED                # build, start, seed SEED-01, keep it up (SKIP_BUILD=1 reuses the images)
 cd ../mobile-app
 ~/Library/Android/sdk/emulator/emulator -avd Pixel_9_Pro_XL &   # an emulator; never a physical phone
 maestro/run.sh                           # android and ios (or: maestro/run.sh android | ios)
-cd ../bahr-be && make e2e-down           # remove the stack (containers, networks, volumes)
+cd ../seero-be && make e2e-down           # remove the stack (containers, networks, volumes)
 ```
 
 Run it again on a fresh stack (`make e2e-down && make e2e KEEP=1 ONLY=SEED SKIP_BUILD=1`): the seed refuses a stack
@@ -464,10 +464,10 @@ How it works:
   and photo) and one date, Thu 7 Jan 2027 06:00, 40 seats. Each booking flow takes 2 (32 in a run; the failure
   flows keep theirs held).
 - **The app against the stack, no committed default changed.** Android: `-PLOCAL_BASE_URL=http://10.0.2.2:18084/api/v1/
-  -PLOCAL_PAYMENT_RETURN_URL=eg.bahr.app.local://checkout` (a `-P` beats `local.properties`,
+  -PLOCAL_PAYMENT_RETURN_URL=eg.seero.app.local://checkout` (a `-P` beats `local.properties`,
   `androidApp/build.gradle.kts`); iOS: `xcodebuild … BASE_URL=http://127.0.0.1:18084/api/v1/
-  PAYMENT_RETURN_URL=eg.bahr.app.local://checkout` (on the command line `//` is not an xcconfig comment). The stack
-  lists that return prefix (bahr-be ME-3b). Both are the `local`/Debug builds, whose fake sign-in makes the ID tokens
+  PAYMENT_RETURN_URL=eg.seero.app.local://checkout` (on the command line `//` is not an xcconfig comment). The stack
+  lists that return prefix (seero-be ME-3b). Both are the `local`/Debug builds, whose fake sign-in makes the ID tokens
   the stack's fake verifier takes. Note that a Gradle property also comes from `~/.gradle/gradle.properties` or an
   `ORG_GRADLE_PROJECT_LOCAL_BASE_URL` variable, and then beats `local.properties` too; it only ever reaches the `local`
   flavor's BuildConfig. Each flow starts with `clearState`, so a fresh install (a new device id in DataStore) signs in
@@ -477,7 +477,7 @@ How it works:
   reached the api at (`10.0.2.2:18084` from the emulator, `127.0.0.1:18084` from the simulator). It opens in a Custom
   Tab / `ASWebAuthenticationSession` (on iOS after the system's "… Wants to Use … to Sign In" alert, Continue). The
   flow taps the page's Pay or Fail button: the page posts the provider's signed callback itself and redirects (302) to
-  `eg.bahr.app.local://checkout/<ref>`. Android's Custom Tab hands that link to the app (`MainActivity`, `singleTask`),
+  `eg.seero.app.local://checkout/<ref>`. Android's Custom Tab hands that link to the app (`MainActivity`, `singleTask`),
   iOS's session closes on its scheme; the app then reads the booking from the server. Nothing runs on the runner's side
   and nothing is pressed to leave the browser. `scripts/booking.js` checks the result on the server: the guest's booking
   (one phone per platform, language and flow) read through the console as the stack's fixture staff account.
@@ -496,8 +496,8 @@ How it works:
 Env: `ANDROID_SERIAL` (default `emulator-5554`; anything not `emulator-…` is refused), `IOS_SIMULATOR` (`iPhone 17
 Pro`), `E2E_API_URL`/`E2E_ADMIN_URL`, `SKIP_BUILD=1` (install the last build). The runner neither
 starts nor stops the stack or the emulator; it boots the simulator if needed (shut it down with
-`xcrun simctl shutdown all`). It installs its builds as `eg.bahr.app.local` on the emulator and the simulator, replacing a local
-install there: afterwards "Bahr Local" points at the (removed) stack until you reinstall a local build.
+`xcrun simctl shutdown all`). It installs its builds as `eg.seero.app.local` on the emulator and the simulator, replacing a local
+install there: afterwards "Seero Local" points at the (removed) stack until you reinstall a local build.
 
 ## Known gaps
 

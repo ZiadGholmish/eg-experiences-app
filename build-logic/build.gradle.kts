@@ -15,7 +15,7 @@ dependencies {
 
     // The build logic's own unit tests (MV-M10). kotlin("test") follows Gradle's embedded Kotlin, which this
     // included build compiles with; the JUnit 4 flavour is picked from `useJUnit()` below. The root's `check` (so
-    // `./gradlew build`) depends on this `test` (bahr.root); alone: `./gradlew -p build-logic test`.
+    // `./gradlew build`) depends on this `test` (seero.root); alone: `./gradlew -p build-logic test`.
     testImplementation(kotlin("test"))
 }
 
@@ -26,36 +26,36 @@ tasks.test {
 gradlePlugin {
     plugins {
         register("kmpLibrary") {
-            id = "bahr.kmp.library"
-            implementationClass = "eg.bahr.buildlogic.KmpLibraryConventionPlugin"
+            id = "seero.kmp.library"
+            implementationClass = "eg.seero.buildlogic.KmpLibraryConventionPlugin"
         }
         register("kmpCompose") {
-            id = "bahr.kmp.compose"
-            implementationClass = "eg.bahr.buildlogic.KmpComposeConventionPlugin"
+            id = "seero.kmp.compose"
+            implementationClass = "eg.seero.buildlogic.KmpComposeConventionPlugin"
         }
         register("kmpScreenshots") {
-            id = "bahr.kmp.screenshots"
-            implementationClass = "eg.bahr.buildlogic.ScreenshotTestsConventionPlugin"
+            id = "seero.kmp.screenshots"
+            implementationClass = "eg.seero.buildlogic.ScreenshotTestsConventionPlugin"
         }
         register("kmpFeature") {
-            id = "bahr.kmp.feature"
-            implementationClass = "eg.bahr.buildlogic.KmpFeatureConventionPlugin"
+            id = "seero.kmp.feature"
+            implementationClass = "eg.seero.buildlogic.KmpFeatureConventionPlugin"
         }
         register("kmpApp") {
-            id = "bahr.kmp.app"
-            implementationClass = "eg.bahr.buildlogic.KmpAppConventionPlugin"
+            id = "seero.kmp.app"
+            implementationClass = "eg.seero.buildlogic.KmpAppConventionPlugin"
         }
         register("androidApp") {
-            id = "bahr.android.app"
-            implementationClass = "eg.bahr.buildlogic.AndroidAppConventionPlugin"
+            id = "seero.android.app"
+            implementationClass = "eg.seero.buildlogic.AndroidAppConventionPlugin"
         }
         register("architectureTests") {
-            id = "bahr.architecture-tests"
-            implementationClass = "eg.bahr.buildlogic.ArchitectureTestsConventionPlugin"
+            id = "seero.architecture-tests"
+            implementationClass = "eg.seero.buildlogic.ArchitectureTestsConventionPlugin"
         }
         register("root") {
-            id = "bahr.root"
-            implementationClass = "eg.bahr.buildlogic.RootConventionPlugin"
+            id = "seero.root"
+            implementationClass = "eg.seero.buildlogic.RootConventionPlugin"
         }
     }
 }

@@ -1,7 +1,7 @@
 <resources>
     <!-- Arabic — the default locale. Reviewed by a native speaker before
          release; these are first-pass translations. -->
-    <string name="app_name">بحر</string>
+    <string name="app_name">سيرو</string>
 
     <string name="trips_title">الرحلات</string>
     <string name="trips_empty">لا توجد رحلات بعد. تابعنا قريبًا.</string>
@@ -27,7 +27,7 @@
     <string name="search_start">اكتب حرفين على الأقل: اسم رحلة أو مكان أو نوع رحلة أو مضيف. بالعربي أو بالإنجليزي، الاتنين ينفعوا.</string>
     <string name="search_no_results">مفيش رحلة فيها كل كلمات «%1$s». جرّب كلمات أقل أو غيرها.</string>
     <!-- M4-M1: شعار الشريط العلوي في الرئيسية؛ بالحروف اللاتيني زي التصميم (اسم العلامة، مش كلمة تتترجم). -->
-    <string name="home_wordmark">bahr</string>
+    <string name="home_wordmark">seero</string>
     <!-- M4-M1: اللي بيقوله قارئ الشاشة لكل نقطة تحت الصور المتحركة؛ كل نقطة بتنقل لصورتها. -->
     <string name="home_slide_of">صورة %1$d من %2$d</string>
     <!-- M4-M7: السعر في الكبسولة البيضا على صورة الرئيسية؛ أرخص سعر للي الصورة بتودّي له. %1$s المبلغ بالعملة. -->
@@ -371,7 +371,7 @@
     <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
     <string name="ticket_qr_description">كود الركوب (QR) للحجز %1$s</string>
     <string name="ticket_qr_saved">إنت مش متصل دلوقتي. ده كود الركوب المحفوظ على موبايلك.</string>
-    <string name="ticket_qr_saved_update">حدّث بحر علشان التذكرة تتحدّث. ده كود الركوب المتسجل على موبايلك.</string>
+    <string name="ticket_qr_saved_update">حدّث سيرو علشان التذكرة تتحدّث. ده كود الركوب المتسجل على موبايلك.</string>
     <string name="ticket_qr_valid_on">صالح للركوب يوم %1$s</string>
     <string name="ticket_qr_failed">معرفناش نحمّل كود الركوب.</string>
     <string name="ticket_qr_unavailable">الحجز ده مبقاش ليه كود ركوب.</string>
@@ -475,11 +475,11 @@
     <string name="settings_language">اللغة</string>
     <string name="settings_language_arabic">العربية</string>
     <string name="settings_language_english">English</string>
-    <string name="settings_about_line">بحر بيحجزلك رحلات في كل مصر، بكراسي حقيقية ومواعيد قيام حقيقية. صفحات الرحلات والأسعار بتظهر باللغة اللي تختارها هنا.</string>
+    <string name="settings_about_line">سيرو بيحجزلك رحلات في كل مصر، بكراسي حقيقية ومواعيد قيام حقيقية. صفحات الرحلات والأسعار بتظهر باللغة اللي تختارها هنا.</string>
     <!-- The version as the build names it (e.g. 0.1), kept left to right inside Arabic. -->
     <string name="settings_version">الإصدار %1$s</string>
     <!-- Sign-in (M3-M0). -->
-    <string name="auth_title">سجّل دخولك في بحر</string>
+    <string name="auth_title">سجّل دخولك في سيرو</string>
     <string name="auth_body">سجّل دخولك عشان تشوف رحلاتك وتدفع الحجز. التصفح وحجز المقاعد مؤقتًا وقوائم الانتظار شغالين من غير حساب.</string>
     <string name="auth_continue_apple">المتابعة باستخدام Apple</string>
     <string name="auth_continue_google">المتابعة باستخدام Google</string>
@@ -542,13 +542,13 @@
     <!-- MV-M15: تبويب رحلاتي وفيه رحلات محجوزة جاية. -->
     <string name="nav_item_upcoming">%1$s، %2$s جاية</string>
     <string name="profile_title">حسابي</string>
-    <string name="profile_welcome_title">أهلًا بيك في بحر</string>
+    <string name="profile_welcome_title">أهلًا بيك في سيرو</string>
     <string name="profile_welcome_body">سجّل دخول عشان تدفع وتتابع حجوزاتك من أي موبايل.</string>
     <string name="profile_without_account">من غير حساب تقدر:</string>
     <string name="profile_can_browse">تتفرج على الرحلات والخريطة</string>
     <string name="profile_can_hold">تحجز أماكن مؤقتًا لمدة 15 دقيقة</string>
     <string name="profile_can_waitlist">تدخل قائمة الانتظار</string>
-    <string name="profile_about">عن بحر</string>
+    <string name="profile_about">عن سيرو</string>
     <string name="profile_personal_info">البيانات الشخصية</string>
     <string name="profile_name_phone">%1$s · %2$s</string>
     <string name="profile_provider_email">%1$s · %2$s</string>
@@ -764,13 +764,13 @@
     <string name="host_mode_exit">ارجع لتطبيق المسافر</string>
     <string name="host_tab_departures">المواعيد</string>
     <string name="host_sign_in_title">ادخل كمضيف</string>
-    <string name="host_sign_in_body">استخدم الإيميل وكلمة السر اللي بحر اداهوملك. الدخول ده لوضع المضيف بس، وحسابك كمسافر زي ما هو.</string>
+    <string name="host_sign_in_body">استخدم الإيميل وكلمة السر اللي سيرو اداهوملك. الدخول ده لوضع المضيف بس، وحسابك كمسافر زي ما هو.</string>
     <string name="host_sign_in_email">الإيميل</string>
     <string name="host_sign_in_password">كلمة السر</string>
     <string name="host_sign_in_email_missing">اكتب الإيميل بتاعك.</string>
     <string name="host_sign_in_password_missing">اكتب كلمة السر.</string>
     <string name="host_sign_in_submit">ادخل</string>
-    <string name="host_sign_in_refused">الإيميل وكلمة السر دول مانفعوش. راجعهم وجرّب تاني، أو كلّم بحر.</string>
+    <string name="host_sign_in_refused">الإيميل وكلمة السر دول مانفعوش. راجعهم وجرّب تاني، أو كلّم سيرو.</string>
     <string name="host_sign_in_rate_limited">محاولات كتير في وقت قصير. استنى كام دقيقة وجرّب تاني.</string>
     <string name="host_change_title">اختار كلمة سر جديدة</string>
     <string name="host_change_body">دي أول مرة تدخل، أو كلمة السر اتعملها ريسيت. اختار كلمة سر بتاعتك علشان تكمّل.</string>
@@ -780,13 +780,13 @@
     <string name="host_change_too_long">128 حرف بالكتير.</string>
     <string name="host_change_mismatch">كلمتين السر مش زي بعض.</string>
     <string name="host_change_save">احفظ وادخل</string>
-    <string name="host_change_rejected">كلمة السر دي مينفعش تتستخدم. اختار من 12 لـ128 حرف، ومش اللي بحر اداهالك.</string>
-    <string name="host_change_expired">الوقت خلص. ادخل تاني بكلمة السر اللي بحر اداهالك.</string>
+    <string name="host_change_rejected">كلمة السر دي مينفعش تتستخدم. اختار من 12 لـ128 حرف، ومش اللي سيرو اداهالك.</string>
+    <string name="host_change_expired">الوقت خلص. ادخل تاني بكلمة السر اللي سيرو اداهالك.</string>
     <string name="host_change_other_account">استخدم حساب تاني</string>
     <string name="host_suspended_title">حساب المضيف بتاعك موقوف</string>
-    <string name="host_suspended_body">مينفعش تستخدم وضع المضيف وحسابك موقوف. كلّم بحر علشان تعرف أكتر.</string>
+    <string name="host_suspended_body">مينفعش تستخدم وضع المضيف وحسابك موقوف. كلّم سيرو علشان تعرف أكتر.</string>
     <string name="host_not_active_title">حساب المضيف بتاعك مش مفعّل</string>
-    <string name="host_not_active_body">الحساب ده مينفعش يستخدم وضع المضيف لسه. كلّم بحر علشان تعرف أكتر.</string>
+    <string name="host_not_active_body">الحساب ده مينفعش يستخدم وضع المضيف لسه. كلّم سيرو علشان تعرف أكتر.</string>
     <string name="host_sign_out">اخرج من وضع المضيف</string>
     <string name="host_departures_title">مواعيدك</string>
     <string name="host_departures_body">كل مواعيد رحلاتك من النهارده. افتح أي ميعاد علشان تشوف مين في الأتوبيس.</string>
@@ -810,7 +810,7 @@
     <string name="host_profile_login_locked">مقفول دلوقتي</string>
     <string name="host_profile_login_disabled">متوقّف</string>
     <string name="host_profile_locked_until">مقفول لحد</string>
-    <string name="host_profile_read_only">علشان تغيّر بياناتك أو رحلة، كلّم بحر.</string>
+    <string name="host_profile_read_only">علشان تغيّر بياناتك أو رحلة، كلّم سيرو.</string>
     <string name="host_trip_line">%1$s · %2$s</string>
     <string name="host_trip_line_return">%1$s · %2$s ← %3$s</string>
     <string name="host_seats_booked">المقاعد المحجوزة</string>
@@ -834,7 +834,7 @@
     <string name="host_call_guest">اتصل بـ%1$s</string>
     <string name="host_mark_paid">سجّل إنه دفع</string>
     <string name="host_mark_paid_title">تسجّله مدفوع؟</string>
-    <string name="host_mark_paid_body">هتسجّل إن %1$s (%2$s) دفعلك. ساعتها عمولة بحر على الحجز ده بتبقى مستحقة.</string>
+    <string name="host_mark_paid_body">هتسجّل إن %1$s (%2$s) دفعلك. ساعتها عمولة سيرو على الحجز ده بتبقى مستحقة.</string>
     <string name="host_mark_paid_done">حجز %1$s اتسجّل مدفوع.</string>
     <string name="host_not_available_title">مش متاح</string>
     <string name="host_not_available_body">الميعاد ده مش من مواعيدك، أو مبقاش موجود.</string>
@@ -870,15 +870,15 @@
     <string name="host_scan_undone_anon">اتلغى الركوب.</string>
     <string name="host_scan_undo_closed">الركوب يتلغي يوم الرحلة بس.</string>
     <string name="host_scan_undo_not_available">الحجز ده مبقاش في الميعاد ده.</string>
-    <string name="host_scan_no_answer">مجاش رد من بحر. اتأكد من النت وجرّب تاني: نفس المسح عمره ما بيتحسب مرتين.</string>
+    <string name="host_scan_no_answer">مجاش رد من سيرو. اتأكد من النت وجرّب تاني: نفس المسح عمره ما بيتحسب مرتين.</string>
     <string name="host_scan_too_many">مسحت كتير في وقت قصير. جرّب تاني الساعة %1$s.</string>
     <string name="host_scan_too_many_unknown">مسحت كتير في وقت قصير. استنى كام دقيقة وجرّب تاني.</string>
     <string name="host_scan_camera_title">اسمح بالكاميرا عشان تمسح التذاكر</string>
-    <string name="host_scan_camera_body">بحر بيستخدم الكاميرا بس وانت فاتح الشاشة دي، عشان يقرا أكواد التذاكر. مفيش حاجة بتتسجّل.</string>
+    <string name="host_scan_camera_body">سيرو بيستخدم الكاميرا بس وانت فاتح الشاشة دي، عشان يقرا أكواد التذاكر. مفيش حاجة بتتسجّل.</string>
     <string name="host_scan_camera_allow">اسمح بالكاميرا</string>
-    <string name="host_scan_camera_denied_title">الكاميرا مقفولة على بحر</string>
+    <string name="host_scan_camera_denied_title">الكاميرا مقفولة على سيرو</string>
     <string name="host_scan_camera_denied_body">اسمح بيها عشان تمسح التذاكر، أو اكتب رقم كل حجز بإيدك.</string>
-    <string name="host_scan_camera_blocked_body">شغّل الكاميرا لبحر من إعدادات الموبايل، أو اكتب رقم كل حجز بإيدك.</string>
+    <string name="host_scan_camera_blocked_body">شغّل الكاميرا لسيرو من إعدادات الموبايل، أو اكتب رقم كل حجز بإيدك.</string>
     <string name="host_scan_open_settings">افتح الإعدادات</string>
     <string name="host_scan_no_camera_title">الجهاز ده مفيهوش كاميرا</string>
     <string name="host_scan_no_camera_body">اكتب رقم كل حجز بإيدك.</string>
@@ -957,11 +957,11 @@
     <string name="host_manual_note_review">ملاحظة</string>
     <string name="host_manual_review">راجع</string>
     <string name="host_manual_add">ضيف الحجز</string>
-    <string name="host_manual_what">المقاعد بتتحجز دلوقتي والحجز بيتأكد. بحر مش هيبعت للضيف أي رسالة عنه.</string>
+    <string name="host_manual_what">المقاعد بتتحجز دلوقتي والحجز بيتأكد. سيرو مش هيبعت للضيف أي رسالة عنه.</string>
     <string name="host_manual_added">الحجز اتضاف باسم %1$s.</string>
     <string name="host_manual_no_seats">المقاعد الفاضية في الميعاد ده مش كفاية.</string>
     <string name="host_manual_not_open">الميعاد ده مبقاش بياخد حجوزات.</string>
-    <string name="host_manual_rejected">بحر مقدرش ياخد البيانات دي. راجع الاسم والتليفون وجرّب تاني.</string>
+    <string name="host_manual_rejected">سيرو مقدرش ياخد البيانات دي. راجع الاسم والتليفون وجرّب تاني.</string>
     <string name="host_manual_retry_safe">مجاش رد من بحر، فممكن الحجز يكون اتسجّل خلاص. دوس «ضيف الحجز» تاني (نفس الحجز عمره ما بيتضاف مرتين)، أو اقفل وراجع القايمة.</string>
     <string name="host_manual_key_reused">اتبعت حجز من الفورم ده قبل كده ببيانات تانية، فمااتضافش حاجة جديدة. القايمة اتحدّثت: راجعها قبل ما تضيف تاني.</string>
     <string name="host_manual_check_list">راجع القايمة</string>
@@ -970,17 +970,17 @@
     <!-- M6-M2: أرباح المضيف (تبويب تالت في وضع المضيف) وفلوس الميعاد في قايمة الركاب. كل رقم من السيرفر. -->
     <string name="host_tab_earnings">الأرباح</string>
     <string name="host_earnings_title">أرباحك</string>
-    <string name="host_earnings_body">حسابك مع بحر. فلوس أي حجز بتتحسب في الشهر اللي رحلته فيه، والتحويل بيتحسب في الشهر اللي اتبعت فيه. بحر بتدفع رسوم الدفع.</string>
-    <string name="host_suspended_banner">حساب المضيف بتاعك موقوف: تقدر تشوف أرباحك وتحويلاتك بس، ومفيش حاجة تانية. كلّم بحر علشان تعرف أكتر.</string>
-    <string name="host_suspended_tab_body">مينفعش تستخدم ده وحسابك موقوف. أرباحك وتحويلاتك لسه مفتوحة ليك. كلّم بحر علشان تعرف أكتر.</string>
-    <string name="host_balance_label">المستحق ليك من بحر دلوقتي</string>
+    <string name="host_earnings_body">حسابك مع سيرو. فلوس أي حجز بتتحسب في الشهر اللي رحلته فيه، والتحويل بيتحسب في الشهر اللي اتبعت فيه. سيرو بتدفع رسوم الدفع.</string>
+    <string name="host_suspended_banner">حساب المضيف بتاعك موقوف: تقدر تشوف أرباحك وتحويلاتك بس، ومفيش حاجة تانية. كلّم سيرو علشان تعرف أكتر.</string>
+    <string name="host_suspended_tab_body">مينفعش تستخدم ده وحسابك موقوف. أرباحك وتحويلاتك لسه مفتوحة ليك. كلّم سيرو علشان تعرف أكتر.</string>
+    <string name="host_balance_label">المستحق ليك من سيرو دلوقتي</string>
     <string name="host_balance_as_of">لحد %1$s</string>
     <string name="host_balance_minus_note">السالب معناه إن عليك فلوس لبحر، زي العمولة على حجز الضيف دفعهولك كاش.</string>
-    <string name="host_commission_percent">عمولة بحر: %1$s% من كل حجز</string>
-    <string name="host_commission_fixed">عمولة بحر: %1$s على كل حجز، ومتزيدش عن الحجز نفسه</string>
-    <string name="host_commission_other">عمولة بحر</string>
-    <string name="host_commission_source_host">اتفاقك الخاص مع بحر.</string>
-    <string name="host_commission_source_default">اتفاق بحر العادي.</string>
+    <string name="host_commission_percent">عمولة سيرو: %1$s% من كل حجز</string>
+    <string name="host_commission_fixed">عمولة سيرو: %1$s على كل حجز، ومتزيدش عن الحجز نفسه</string>
+    <string name="host_commission_other">عمولة سيرو</string>
+    <string name="host_commission_source_host">اتفاقك الخاص مع سيرو.</string>
+    <string name="host_commission_source_default">اتفاق سيرو العادي.</string>
     <string name="host_commission_cash_charged">الحجوزات اللي الضيف بيدفعهالك كاش عليها العمولة كمان: بتتخصم من المستحق ليك.</string>
     <string name="host_commission_cash_waived">مفيش عمولة على الحجوزات اللي الضيف بيدفعهالك كاش.</string>
     <string name="host_month_previous">الشهر اللي فات</string>
@@ -988,12 +988,12 @@
     <string name="host_statement_title">كشف %1$s</string>
     <string name="host_statement_opening">المستحق ليك من قبل الشهر</string>
     <string name="host_statement_gross">اللي دفعه الضيوف في التطبيق</string>
-    <string name="host_statement_commission">عمولة بحر</string>
+    <string name="host_statement_commission">عمولة سيرو</string>
     <string name="host_statement_refunds">الفلوس اللي رجعت</string>
     <string name="host_statement_payouts">اللي اتحوّل لك</string>
     <string name="host_statement_net">صافي الشهر</string>
     <string name="host_statement_closing">المستحق ليك بعد الشهر</string>
-    <string name="host_statement_hint">المستحق بعد الشهر: اللي بحر مديونة لك بيه عن رحلاتك لحد آخر الشهر، ناقص التحويلات اللي اتبعتت لحد اليوم ده. الفلوس اللي بترجع بعد رحلة بتغيّر شهر الرحلة دي.</string>
+    <string name="host_statement_hint">المستحق بعد الشهر: اللي سيرو مديونة لك بيه عن رحلاتك لحد آخر الشهر، ناقص التحويلات اللي اتبعتت لحد اليوم ده. الفلوس اللي بترجع بعد رحلة بتغيّر شهر الرحلة دي.</string>
     <string name="host_statement_lines_title">حركة الفلوس</string>
     <string name="host_statement_empty">مفيش حاجة في كشفك الشهر ده.</string>
     <string name="host_statement_month_failed">الشهر ده محملش.</string>
@@ -1011,10 +1011,10 @@
     <string name="host_event_payout_voided">تحويل اترجع</string>
     <string name="host_event_other">حركة فلوس</string>
     <string name="host_payouts_title">التحويلات</string>
-    <string name="host_payouts_body">اللي بحر بعتهولك بتحويل بنكي أو إنستاباي بعد رحلاتك، الأحدث الأول.</string>
-    <string name="host_payouts_empty">مفيش تحويلات لسه. بحر بتبعتلك المستحق بعد كل رحلة، وبيظهر هنا.</string>
+    <string name="host_payouts_body">اللي سيرو بعتهولك بتحويل بنكي أو إنستاباي بعد رحلاتك، الأحدث الأول.</string>
+    <string name="host_payouts_empty">مفيش تحويلات لسه. سيرو بتبعتلك المستحق بعد كل رحلة، وبيظهر هنا.</string>
     <string name="host_payouts_failed">التحويلات محملتش.</string>
-    <string name="host_payouts_hint">استخدم مرجع التحويل علشان تلاقيه في حسابك في البنك أو إنستاباي. لو عندك أي سؤال كلّم فريق بحر.</string>
+    <string name="host_payouts_hint">استخدم مرجع التحويل علشان تلاقيه في حسابك في البنك أو إنستاباي. لو عندك أي سؤال كلّم فريق سيرو.</string>
     <string name="host_payout_status_paid">اتبعت</string>
     <string name="host_payout_status_void">اترجع</string>
     <string name="host_payout_status_other">حالة تانية</string>
@@ -1026,11 +1026,11 @@
     <string name="host_payout_for_dates">عن %1$s</string>
     <string name="host_money_title">فلوس الميعاد ده</string>
     <string name="host_money_gross">اتدفع في التطبيق</string>
-    <string name="host_money_commission">عمولة بحر</string>
+    <string name="host_money_commission">عمولة سيرو</string>
     <string name="host_money_share">ليك بعد العمولة والمرتجعات</string>
-    <string name="host_money_note">من حسابات بحر. الكاش اللي الضيف دفعهولك مش في «اتدفع في التطبيق»، بس عمولته في عمولة بحر.</string>
+    <string name="host_money_note">من حسابات سيرو. الكاش اللي الضيف دفعهولك مش في «اتدفع في التطبيق»، بس عمولته في عمولة سيرو.</string>
     <string name="host_money_refunds">المرتجعات</string>
-    <string name="host_money_negative">نصيبك تحت الصفر: عمولة بحر على الحجوزات اللي الضيوف دفعوهالك كاش أكتر من اللي اتدفع في التطبيق للميعاد ده. الفرق بيتخصم من المستحق ليك من بحر.</string>
+    <string name="host_money_negative">نصيبك تحت الصفر: عمولة سيرو على الحجوزات اللي الضيوف دفعوهالك كاش أكتر من اللي اتدفع في التطبيق للميعاد ده. الفرق بيتخصم من المستحق ليك من سيرو.</string>
     <string name="host_commission_hint">كل حجز بيفضل بالعمولة اللي اتدفع بيها، وأي تغيير في الاتفاق بيمشي على الحجوزات اللي تتدفع بعده.</string>
     <string name="host_line_taken_back_on">اترجع %1$s</string>
     <string name="host_payout_method_other">تحويل تاني</string>
@@ -1101,7 +1101,7 @@
     <string name="profile_guide">اشتغل مرشد رحلات</string>
     <string name="profile_guide_sub">البروفايل، كود الدعوة وأيام الأجازة</string>
     <string name="guide_title">مرشد رحلات</string>
-    <string name="guide_intro_title">اشتغل مرشد مع مضيفين بحر</string>
+    <string name="guide_intro_title">اشتغل مرشد مع مضيفين سيرو</string>
     <string name="guide_intro_body">المضيفين اللي يعرفوك يضيفوك لرحلاتهم بكود الدعوة بتاعك. هتشوف بس الرحلات اللي توافق عليها، وتمسح تذاكرها.</string>
     <string name="guide_intro_point_code">كود بتاعك تديه للمضيفين، من غير ما تستنى موافقة.</string>
     <string name="guide_intro_point_days">علّم الأيام اللي مش هتقدر تشتغل فيها، والمضيفين مش هيقدروا يحجزوك فيها.</string>
@@ -1139,7 +1139,7 @@
     <string name="guide_code_copy">انسخ</string>
     <string name="guide_code_copied">الكود اتنسخ</string>
     <string name="guide_code_new">كود جديد</string>
-    <string name="guide_code_share_text">ضيفني مرشد رحلات على بحر بالكود ده: %1$s</string>
+    <string name="guide_code_share_text">ضيفني مرشد رحلات على سيرو بالكود ده: %1$s</string>
     <string name="guide_rotate_title">تاخد كود جديد؟</string>
     <string name="guide_rotate_body">الكود الحالي هيبطل يشتغل مع المضيفين اللي لسه مضافوكش. اللي شغال معاهم خلاص هيفضلوا زي ما هم.</string>
     <string name="guide_rotate_confirm">هات كود جديد</string>
@@ -1171,7 +1171,7 @@
     <string name="guide_days_saved_notice">الأيام اتحفظت</string>
     <string name="guide_days_clear">امسح الكل</string>
     <string name="guide_suspended_title">بروفايل المرشد بتاعك متوقف</string>
-    <string name="guide_suspended_body">فريق بحر وقّفه، فالمضيفين مش هيقدروا يضيفوك ومش هينفع يتعدّل دلوقتي. كلّم دعم بحر علشان تحلوها.</string>
+    <string name="guide_suspended_body">فريق سيرو وقّفه، فالمضيفين مش هيقدروا يضيفوك ومش هينفع يتعدّل دلوقتي. كلّم دعم سيرو علشان تحلوها.</string>
     <!-- الاتنين الأول، زي weekdays_short: رؤوس عواميد النتيجة. -->
     <string-array name="weekdays_narrow">
         <item>ن</item>
@@ -1237,18 +1237,18 @@
     <string name="guide_not_assigned_body">المضيف شالك منها أو إنت انسحبت. ارجع لرحلاتك.</string>
 
     <!-- MU-M1: forced and offered app updates (no design in the handoff; copy written for this step). -->
-    <string name="error_upgrade_required">حدّث بحر علشان تشوف الجديد هنا.</string>
-    <string name="update_required_title">لازم تحدّث بحر</string>
-    <string name="update_required_body">النسخة دي من بحر مبقتش شغالة. حدّث التطبيق علشان تكمّل تتفرج على الرحلات وتحجز.</string>
-    <string name="update_required_action">حدّث بحر</string>
+    <string name="error_upgrade_required">حدّث سيرو علشان تشوف الجديد هنا.</string>
+    <string name="update_required_title">لازم تحدّث سيرو</string>
+    <string name="update_required_body">النسخة دي من سيرو مبقتش شغالة. حدّث التطبيق علشان تكمّل تتفرج على الرحلات وتحجز.</string>
+    <string name="update_required_action">حدّث سيرو</string>
     <string name="update_required_tickets">تذاكري</string>
     <string name="update_required_tickets_hint">تذاكرك المتسجلة على موبايلك بتفتح من غير تحديث.</string>
-    <string name="update_offer_title">فيه نسخة جديدة من بحر</string>
+    <string name="update_offer_title">فيه نسخة جديدة من سيرو</string>
     <string name="update_offer_body">حدّث علشان توصلك آخر التصليحات والتحسينات.</string>
     <string name="update_offer_action">حدّث</string>
     <string name="update_offer_dismiss">مش دلوقتي</string>
     <string name="update_ready_title">التحديث جاهز</string>
-    <string name="update_ready_body">افتح بحر من جديد علشان التحديث يخلص.</string>
+    <string name="update_ready_body">افتح سيرو من جديد علشان التحديث يخلص.</string>
     <string name="update_ready_action">افتح من جديد</string>
     <!-- MK-M1: نقط الركوب -->
     <string name="booking_pickup_title">هتركب منين</string>

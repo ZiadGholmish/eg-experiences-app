@@ -1,7 +1,7 @@
 // The category page and a Home row's "See all" (M3-M16, split from feature:trips).
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

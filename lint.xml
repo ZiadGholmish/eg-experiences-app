@@ -14,7 +14,7 @@
     <!-- targetSdk stays 36 while compileSdk is 37 (libs.versions.toml: Compose Multiplatform 1.12 needs compileSdk 37,
          runtime behaviour is unchanged on purpose). Raising it is its own step. -->
     <issue id="OldTargetApi" severity="ignore" />
-    <!-- The app turns language splits off (bahr.android.app: bundle.language.enableSplit = false), so every language's
+    <!-- The app turns language splits off (seero.android.app: bundle.language.enableSplit = false), so every language's
          resources are installed. A library module, where the locale change lives (core:localization), cannot see that
          setting and reports it anyway. -->
     <issue id="AppBundleLocaleChanges" severity="ignore" />

@@ -1,8 +1,8 @@
 // Home (M4-M1c, split out of feature:trips): the app bar, search entry, server-driven sections and
 // "All trips". Opens the trip lists, the trip page and the map through lambdas wired in :composeApp.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

@@ -6,19 +6,19 @@
 // Paying needs nothing from the runner (ME-3c): the stack serves the fake provider's checkout page, whose buttons post
 // the provider's callback themselves.
 //
-// The flows run against bahr-be's `make e2e KEEP=1 ONLY=SEED` (fixed clock: Mon 4 Jan 2027, 08:00 Cairo; no internet).
+// The flows run against seero-be's `make e2e KEEP=1 ONLY=SEED` (fixed clock: Mon 4 Jan 2027, 08:00 Cairo; no internet).
 // Fixed names, so a stack this suite already ran on is refused: start a fresh one (README → End to end).
 
 const ADMIN = process.env.E2E_ADMIN_URL ?? 'http://127.0.0.1:18082';
 const API = process.env.E2E_API_URL ?? 'http://127.0.0.1:18084';
 
-/** bahr-be stack/fixtures/V1__e2e_first_admin.sql (not a secret: the stack is local and fresh per run). */
-const SEED_ADMIN = { email: 'admin@e2e.bahr.invalid', password: 'e2e-admin-password-not-secret' };
+/** seero-be stack/fixtures/V1__e2e_first_admin.sql (not a secret: the stack is local and fresh per run). */
+const SEED_ADMIN = { email: 'admin@e2e.seero.invalid', password: 'e2e-admin-password-not-secret' };
 const XHR = { 'X-Requested-With': 'XMLHttpRequest' };
 
 /**
  * What the flows read (maestro/flows/*.yaml use the same names). One trip of the suite's own, so the flows never
- * share seats or names with bahr-be's catalogue: Thu 7 Jan 2027, 06:00, 40 seats. Each booking flow takes 2, and the
+ * share seats or names with seero-be's catalogue: Thu 7 Jan 2027, 06:00, 40 seats. Each booking flow takes 2, and the
  * failure flows keep theirs held: 4 booking flows × 2 languages × 2 platforms = 32 seats in one run.
  */
 export const WORLD = {
@@ -65,7 +65,7 @@ async function setup() {
   const used = await call(ADMIN, 'GET', `/admin/hosts?q=${WORLD.host.slug}`, { token });
   if (used.items.length > 0) {
     throw new Error(
-      "This e2e stack already holds the Maestro suite's data. Start a fresh one: in bahr-be, " +
+      "This e2e stack already holds the Maestro suite's data. Start a fresh one: in seero-be, " +
         '`make e2e-down && make e2e KEEP=1 ONLY=SEED SKIP_BUILD=1`.',
     );
   }

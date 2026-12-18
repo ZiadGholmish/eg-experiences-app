@@ -1,16 +1,16 @@
-# Agent instructions — Bahr mobile app
+# Agent instructions — Seero mobile app
 
 Kotlin Multiplatform + Compose Multiplatform. Android and iOS from one codebase.
-Client of the Bahr backend at `../bahr-be` — booking day trips in Egypt.
-Currency EGP, locales `ar` (default, RTL) and `en`. Package root `eg.bahr`.
+Client of the Seero backend at `../seero-be` — booking day trips in Egypt.
+Currency EGP, locales `ar` (default, RTL) and `en`. Package root `eg.seero`.
 
 Read before changing anything:
 - `../docs/PLAN.md` — the approved plan (§5b modules, §6 mobile architecture).
   Work on exactly one step at a time.
-- `../bahr-be/AGENTS.md` — the backend's rules.
-- `../bahr-be/docs/api/openapi.yaml` — the API contract and its source of truth.
+- `../seero-be/AGENTS.md` — the backend's rules.
+- `../seero-be/docs/api/openapi.yaml` — the API contract and its source of truth.
   `../docs/api/openapi.yaml` is a symlink to it; never edit a copy.
-- `../.claude/skills/bahr-modularization/SKILL.md` — module boundaries: the
+- `../.claude/skills/seero-modularization/SKILL.md` — module boundaries: the
   allowed dependency graph and the layout inside a feature.
 
 The Java backend in `../be/` is a superseded, read-only reference.
@@ -31,7 +31,7 @@ The Java backend in `../be/` is a superseded, read-only reference.
   suppression or baseline entry needs a comment saying why (README → Testing → Static checks).
 - `./gradlew allTests` — common tests on both targets.
 - `./gradlew :architecture-tests:test` — `ModuleGraphTest` (Konsist): the module
-  graph from the `bahr-modularization` skill, read from the real Gradle
+  graph from the `seero-modularization` skill, read from the real Gradle
   dependencies (`implementation` only, never `api`), plus no feature→feature or
   core→feature imports, no screens in `:composeApp`, no composables in `:androidApp`, no design literals in
   `feature/*`, the feature package layout, and `internal` outside a feature's
@@ -41,7 +41,7 @@ The Java backend in `../be/` is a superseded, read-only reference.
   change (tests and goldens live in each module's `src/androidHostTest/`, AGP 9's name for
   Android unit tests; not `verifyRoborazzi`, which also runs the iOS variant). `./gradlew koverHtmlReportMobile` — coverage. See README → Testing.
 
-Running the backend locally (in `../bahr-be`, see its `AGENTS.md`):
+Running the backend locally (in `../seero-be`, see its `AGENTS.md`):
 
 ```bash
 make infra-up    # Postgres 17 on localhost:5433
@@ -54,7 +54,7 @@ SECURITY_JWT_SECRET='local-dev-signing-key-at-least-32-bytes!!' ./gradlew :api:b
    backend serves `/api/v1/**` to this app *and* to the web client, and no route
    is ever added for one client only. If a screen needs a shape the web does not
    have, ask for a field or a query parameter on the existing endpoint. See
-   `../bahr-be/AGENTS.md` rule 1.
+   `../seero-be/AGENTS.md` rule 1.
 
 2. **Arabic is the default locale, and RTL is the default layout direction.**
    Never `left`/`right` — always `start`/`end`. Every string goes through
@@ -77,7 +77,7 @@ SECURITY_JWT_SECRET='local-dev-signing-key-at-least-32-bytes!!' ./gradlew :api:b
 
 6. **Money is `{ amount, currency }`, never a bare number, and the client never
    does money arithmetic.** Totals come from the server, which computes them
-   against a ledger. `BahrFormat.money` only formats.
+   against a ledger. `SeeroFormat.money` only formats.
 
 7. **No design literals in feature modules.** Colours, spacing, radii and type
    come from `core:designsystem`. See `docs/design-language.md`.
@@ -91,12 +91,12 @@ SECURITY_JWT_SECRET='local-dev-signing-key-at-least-32-bytes!!' ./gradlew :api:b
   Android application around `:composeApp` (AGP 9, M3-M13): manifest, flavors,
   BuildConfig and the `Application`/`Activity`/`Service`/`BroadcastReceiver` shells only, depending on
   `:composeApp` alone. The full graph is in
-  the `bahr-modularization` skill; a new edge is a plan change.
+  the `seero-modularization` skill; a new edge is a plan change.
 - **Build files are a few lines.** Shared setup lives in the `build-logic`
-  convention plugins: `bahr.kmp.library` (every `core:*`), `bahr.kmp.feature`
-  (adds the standard `core:*` edges and libraries), `bahr.kmp.app`
-  (`:composeApp`), `bahr.android.app` (`:androidApp`), `bahr.kmp.compose`,
-  `bahr.kmp.screenshots` (Roborazzi), `bahr.root`. A module's own build file declares only what is specific to it.
+  convention plugins: `seero.kmp.library` (every `core:*`), `seero.kmp.feature`
+  (adds the standard `core:*` edges and libraries), `seero.kmp.app`
+  (`:composeApp`), `seero.android.app` (`:androidApp`), `seero.kmp.compose`,
+  `seero.kmp.screenshots` (Roborazzi), `seero.root`. A module's own build file declares only what is specific to it.
   Convention plugins never add a `feature:*` edge.
 - Inside a feature: `model/` (wire DTOs), `data/` (api service + repository),
   `presentation/` (screen + view model, `components/` for parts), `navigation/`
@@ -118,7 +118,7 @@ SECURITY_JWT_SECRET='local-dev-signing-key-at-least-32-bytes!!' ./gradlew :api:b
   with a paged list also exposes that list as one `Flow<PagingData<T>>`, already
   `cachedIn(viewModelScope)` (AndroidX Paging; `PagingData` cannot live in a
   `StateFlow` UI state). The screen collects it with `collectAsLazyPagingItems()`.
-- **Numbers on screen go through `BahrFormat`** (Western digits, EGP, 24 h).
+- **Numbers on screen go through `SeeroFormat`** (Western digits, EGP, 24 h).
   Never `String.format`, `NumberFormat` or `java.text.*` for user-visible
   numbers. As a backstop, Android's process locale is the app language with
   `-u-nu-latn` (`ar-u-nu-latn`), so a stray platform formatter still prints

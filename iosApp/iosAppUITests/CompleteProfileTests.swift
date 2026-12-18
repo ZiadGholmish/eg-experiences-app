@@ -2,7 +2,7 @@ import XCTest
 
 /// The first-sign-in sheet's fields on iOS (bug fix, 2026-12-09): a name and a mobile number typed one key at a time, as
 /// a person does, stay in the order typed. The bug threw the cursor to the field's start after the first key into an
-/// empty field, so "01012345678" came out "10123456780" and "Mona Ali" "ona AliM" (BahrFormField's `FieldText`).
+/// empty field, so "01012345678" came out "10123456780" and "Mona Ali" "ona AliM" (SeeroFormField's `FieldText`).
 ///
 /// Needs the Local app (fake sign-in) against a local api, like the scroll tests, and an account the api has no name or phone
 /// for, so the sheet shows after signing in; it never saves, so the account stays that way. In the `iosAppScrollTests`

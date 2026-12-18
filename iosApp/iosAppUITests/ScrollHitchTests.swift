@@ -3,7 +3,7 @@ import XCTest
 /// Scripted scrolls for MV-M16 (smooth scrolling) and M3-M18 (heat): each test opens one list (Home, a trip page, My
 /// trips, Hosts, host mode's Departures, a manifest and Earnings) and flings it down and back up at a fixed speed, so
 /// two builds, or a build before and after a change, scroll the same way while something outside measures them:
-/// Instruments' Animation Hitches on a phone, the app's frame probe (opt-in, `TEST_RUNNER_BAHR_UITEST_FRAME_PROBE=1`)
+/// Instruments' Animation Hitches on a phone, the app's frame probe (opt-in, `TEST_RUNNER_SEERO_UITEST_FRAME_PROBE=1`)
 /// on the simulator. In its own scheme, `iosAppScrollTests`, so the app's Test action needs no api. Not part of any gate: it needs the Local app against a local api with data, and it reads no text, because the tab bar is
 /// the only native UI and the Compose content is reached by position or test tag. README → "Measuring scrolling".
 final class ScrollHitchTests: XCTestCase {
@@ -14,17 +14,17 @@ final class ScrollHitchTests: XCTestCase {
     /// Home's sections (carousel, rows, the trip list) from the top.
     func testHomeScroll() throws {
         let app = launch()
-        selectTab(app, BahrTabIndex.home)
+        selectTab(app, SeeroTabIndex.home)
         // A trip card's like button comes with Home's first page: not the skeleton, not an error. (The carousel's tag
         // does not reach the accessibility tree: its collection semantics replace it.)
-        requireLoaded(app, app.descendants(matching: .any)["bahr_like_button"].firstMatch, "Home")
+        requireLoaded(app, app.descendants(matching: .any)["seero_like_button"].firstMatch, "Home")
         measureFlings(app)
     }
 
     /// The first trip on Home opened: its hero, then the day, dates, host and reviews.
     func testTripPageScroll() throws {
         let app = launch()
-        selectTab(app, BahrTabIndex.home)
+        selectTab(app, SeeroTabIndex.home)
         // The first card of Home's first row, under the carousel: the middle of the screen is on it in either direction.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
         settle()
@@ -34,7 +34,7 @@ final class ScrollHitchTests: XCTestCase {
     /// My trips (the signed-in traveller's bookings and waiting lists).
     func testMyTripsScroll() throws {
         let app = launch()
-        selectTab(app, BahrTabIndex.myTrips)
+        selectTab(app, SeeroTabIndex.myTrips)
         if app.descendants(matching: .any)["mytrips_sign_in"].firstMatch.exists {
             throw XCTSkip("My trips is signed out: nothing to scroll.")
         }
@@ -51,7 +51,7 @@ final class ScrollHitchTests: XCTestCase {
     /// The Hosts tab's directory.
     func testHostsScroll() throws {
         let app = launch()
-        selectTab(app, BahrTabIndex.hosts)
+        selectTab(app, SeeroTabIndex.hosts)
         // "7 hosts" (Western digits in both languages) is shown only once the directory's first page is in.
         let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ .*")).firstMatch
         requireLoaded(app, count, "Hosts")
@@ -105,7 +105,7 @@ final class ScrollHitchTests: XCTestCase {
     /// Not a measurement: signs the simulator in (the Local build's fake sign-in) so My trips has a traveller.
     func testSignIn() throws {
         let app = launch()
-        selectTab(app, BahrTabIndex.profile)
+        selectTab(app, SeeroTabIndex.profile)
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Apple'")).firstMatch.tap()
         sleep(LAUNCH_SETTLE_SECONDS)
         attach(app, "signed in")
@@ -128,14 +128,14 @@ final class ScrollHitchTests: XCTestCase {
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         // The app's own frame-time log (Debug and LocalOptimized builds), only when asked for with
-        // `TEST_RUNNER_BAHR_UITEST_FRAME_PROBE=1`: Instruments' hitches do not run on the simulator, and on a phone the
+        // `TEST_RUNNER_SEERO_UITEST_FRAME_PROBE=1`: Instruments' hitches do not run on the simulator, and on a phone the
         // probe's 120 Hz display link would itself cost frames and power (M3-M18 measures an idle screen's cost).
-        if ProcessInfo.processInfo.environment["BAHR_UITEST_FRAME_PROBE"] == "1" {
-            app.launchEnvironment["BAHR_DEBUG_FRAME_PROBE"] = "1"
+        if ProcessInfo.processInfo.environment["SEERO_UITEST_FRAME_PROBE"] == "1" {
+            app.launchEnvironment["SEERO_DEBUG_FRAME_PROBE"] = "1"
         }
-        if ProcessInfo.processInfo.environment["BAHR_UITEST_ATTACH"] == "1" {
+        if ProcessInfo.processInfo.environment["SEERO_UITEST_ATTACH"] == "1" {
             // Over a wireless connection to a phone, XCUITest could not launch the app ("Failed to get launch
-            // progress", Xcode 26 / iOS 27). With `TEST_RUNNER_BAHR_UITEST_ATTACH=1 xcodebuild …` the test waits for the
+            // progress", Xcode 26 / iOS 27). With `TEST_RUNNER_SEERO_UITEST_ATTACH=1 xcodebuild …` the test waits for the
             // app to be started from outside (`xcrun devicectl device process launch`, after xcodebuild has installed
             // it), which also lets Instruments attach to it first.
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: ATTACH_WAIT_SECONDS), "the app was not started")
@@ -153,7 +153,7 @@ final class ScrollHitchTests: XCTestCase {
     private func openHostMode(_ app: XCUIApplication) throws {
         let any = app.descendants(matching: .any)
         if !any["host_tab_departures"].firstMatch.exists {
-            selectTab(app, BahrTabIndex.profile)
+            selectTab(app, SeeroTabIndex.profile)
             let row = any["profile_host_mode"].firstMatch
             if !row.exists { app.swipeUp() }
             row.tap()
@@ -162,7 +162,7 @@ final class ScrollHitchTests: XCTestCase {
         let email = any["host_sign_in_email"].firstMatch
         if email.waitForExistence(timeout: WAIT_SECONDS) {
             if HOST_EMAIL.isEmpty || HOST_PASSWORD.isEmpty {
-                throw XCTSkip("No host account given (TEST_RUNNER_BAHR_UITEST_HOST_EMAIL / _PASSWORD).")
+                throw XCTSkip("No host account given (TEST_RUNNER_SEERO_UITEST_HOST_EMAIL / _PASSWORD).")
             }
             email.tap()
             email.typeText(HOST_EMAIL)
@@ -230,7 +230,7 @@ final class ScrollHitchTests: XCTestCase {
 }
 
 /// The tab bar's buttons in the order XCUITest lists them (`AppTab`'s order: Home, Map, Hosts, My trips, Profile).
-private enum BahrTabIndex {
+private enum SeeroTabIndex {
     static let home = 0
     static let hosts = 2
     static let myTrips = 3
@@ -238,13 +238,13 @@ private enum BahrTabIndex {
 }
 
 /// The host account host mode signs in with: a local api's own, never committed. Given to the test runner as
-/// `TEST_RUNNER_BAHR_UITEST_HOST_EMAIL=… TEST_RUNNER_BAHR_UITEST_HOST_PASSWORD=… xcodebuild …`; without them the host
+/// `TEST_RUNNER_SEERO_UITEST_HOST_EMAIL=… TEST_RUNNER_SEERO_UITEST_HOST_PASSWORD=… xcodebuild …`; without them the host
 /// tests are skipped.
-private let HOST_EMAIL = ProcessInfo.processInfo.environment["BAHR_UITEST_HOST_EMAIL"] ?? ""
-private let HOST_PASSWORD = ProcessInfo.processInfo.environment["BAHR_UITEST_HOST_PASSWORD"] ?? ""
+private let HOST_EMAIL = ProcessInfo.processInfo.environment["SEERO_UITEST_HOST_EMAIL"] ?? ""
+private let HOST_PASSWORD = ProcessInfo.processInfo.environment["SEERO_UITEST_HOST_PASSWORD"] ?? ""
 /// The departure whose manifest is scrolled: its row's whole day label as the app shows it (e.g. "Fri 20 Nov"), from
-/// `TEST_RUNNER_BAHR_UITEST_MANIFEST_DAY`; without it, the first row.
-private let HOST_MANIFEST_DAY = ProcessInfo.processInfo.environment["BAHR_UITEST_MANIFEST_DAY"] ?? ""
+/// `TEST_RUNNER_SEERO_UITEST_MANIFEST_DAY`; without it, the first row.
+private let HOST_MANIFEST_DAY = ProcessInfo.processInfo.environment["SEERO_UITEST_MANIFEST_DAY"] ?? ""
 private let WAIT_SECONDS: TimeInterval = 10
 /// Rows My trips must show before it is worth scrolling.
 private let MY_TRIPS_MIN_ROWS = 3

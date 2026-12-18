@@ -1,8 +1,8 @@
 // Sign-in with Apple or Google, the first-sign-in profile and account deletion (M3-M0, user decisions
 // 2026-10-12). A feature like the others: core:* only.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

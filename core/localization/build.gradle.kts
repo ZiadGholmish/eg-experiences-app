@@ -1,12 +1,12 @@
 plugins {
-    id("bahr.kmp.library")
-    id("bahr.kmp.compose")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.library")
+    id("seero.kmp.compose")
+    id("seero.kmp.screenshots")
 }
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "eg.bahr.core.localization.generated.resources"
+    packageOfResClass = "eg.seero.core.localization.generated.resources"
 }
 
 kotlin {

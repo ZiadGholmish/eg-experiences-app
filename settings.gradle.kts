@@ -1,8 +1,8 @@
-rootProject.name = "Bahr"
+rootProject.name = "Seero"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {
-    // Convention plugins (bahr.kmp.library, bahr.kmp.feature, bahr.kmp.app, bahr.android.app, …).
+    // Convention plugins (seero.kmp.library, seero.kmp.feature, seero.kmp.app, seero.android.app, …).
     includeBuild("build-logic")
     repositories {
         google {
@@ -48,7 +48,7 @@ include(":core:database")
 // Scanning tickets onto a departure (MG-M3): the scan state machine host mode and guide mode share. No screens.
 include(":core:boarding")
 
-// Test-only: helpers for other modules' test source sets (bahr-modularization: core:testing → core:common).
+// Test-only: helpers for other modules' test source sets (seero-modularization: core:testing → core:common).
 include(":core:testing")
 
 // Feature modules — one per area of the `/api/v1/**` contract.
@@ -75,5 +75,5 @@ include(":feature:host-workspace")
 // Freelance trip guides (MG, PLAN MG): the guide profile from Profile (MG-M1); guide mode joins in MG-M2.
 include(":feature:guide")
 
-// JVM, test-only: ModuleGraphTest (Konsist) enforces the bahr-modularization rules.
+// JVM, test-only: ModuleGraphTest (Konsist) enforces the seero-modularization rules.
 include(":architecture-tests")

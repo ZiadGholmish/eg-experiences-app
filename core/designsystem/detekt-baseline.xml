@@ -2,6 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>CyclomaticComplexMethod:BahrFormField.kt$@Composable fun BahrFormField( modifier: Modifier = Modifier, props: BahrFormField.Props, )</ID>
+    <ID>CyclomaticComplexMethod:SeeroFormField.kt$@Composable fun SeeroFormField( modifier: Modifier = Modifier, props: SeeroFormField.Props, )</ID>
   </CurrentIssues>
 </SmellBaseline>

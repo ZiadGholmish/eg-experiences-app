@@ -1,6 +1,6 @@
 // Test-only helpers. Consumed from other modules' test source sets only, never from main.
 plugins {
-    id("bahr.kmp.library")
+    id("seero.kmp.library")
 }
 
 kotlin {

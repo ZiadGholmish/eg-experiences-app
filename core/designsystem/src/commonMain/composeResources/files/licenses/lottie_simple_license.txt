@@ -1,5 +1,5 @@
 Lottie animations in files/lottie/ (each licence read on the animation's own page on the date given; details in the
-burlus repo, docs/design/lottie-licences.md):
+seero repo, docs/design/lottie-licences.md):
 
   bell.json               "Notification Bell" by Shrikant Kamble (https://lottiefiles.com/shrikant.kamble), 2026-10-23
                           https://lottiefiles.com/free-animation/notification-bell-E16rrncEmK
@@ -18,7 +18,7 @@ burlus repo, docs/design/lottie-licences.md):
   no_connection.json      "Journey 404 animation" by Ala Chokri (https://lottiefiles.com/jgdjbzldro), 2026-11-17
                           https://lottiefiles.com/free-animation/journey-404-animation-sLenJRuIjP
 
-All of them are modified (derivative works): recoloured to the Bahr palette, fills and strokes renamed to colour
+All of them are modified (derivative works): recoloured to the Seero palette, fills and strokes renamed to colour
 roles, minified, and some trimmed, cropped or cleaned (each change is listed in docs/design/lottie-licences.md).
 They are distributed under the same licence, copied below from https://lottiefiles.com/page/license.
 

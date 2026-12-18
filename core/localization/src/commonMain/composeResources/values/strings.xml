@@ -1,7 +1,7 @@
 <resources>
     <!-- English. `values/` is the fallback bundle; `values-ar/` is what most
          users actually see, since Arabic is the default locale. -->
-    <string name="app_name">Bahr</string>
+    <string name="app_name">Seero</string>
 
     <!-- Trips -->
     <string name="trips_title">Trips</string>
@@ -28,7 +28,7 @@
     <string name="search_no_results">No trip matches all of “%1$s”. Try fewer or different words.</string>
     <!-- Home's app bar (M4-M1): the wordmark next to the logo tile. The handoff draws it in Latin
          letters in both languages: it is the brand's mark, not a word to translate. -->
-    <string name="home_wordmark">bahr</string>
+    <string name="home_wordmark">seero</string>
     <!-- Home's banner carousel (M4-M1): what a screen reader says for one of the dots under it, each
          of which jumps to its slide. %1$d is the slide's number, %2$d how many there are. -->
     <string name="home_slide_of">Slide %1$d of %2$d</string>
@@ -163,7 +163,7 @@
     <!-- M4-M5: a sold-out date this device is on the waiting list of: its date card and its trip card tag. -->
     <string name="waitlist_tag">Waiting list</string>
 
-    <!-- Formats. Day and month names are the date's words only; BahrFormat puts them in order
+    <!-- Formats. Day and month names are the date's words only; SeeroFormat puts them in order
          (weekday, day, month[, year]), which is the same in both languages. -->
     <string name="format_pair">%1$s · %2$s</string>
     <string name="format_rating_count">%1$s (%2$d)</string>
@@ -341,7 +341,7 @@
     <!-- M5-M4: the boarding QR on the ticket (getBookingTicket), and why a booking has none. -->
     <string name="ticket_qr_description">Boarding QR code for booking %1$s</string>
     <string name="ticket_qr_saved">You’re offline. This is the boarding code saved on your phone.</string>
-    <string name="ticket_qr_saved_update">Update Bahr to refresh this ticket. This is the boarding code saved on your phone.</string>
+    <string name="ticket_qr_saved_update">Update Seero to refresh this ticket. This is the boarding code saved on your phone.</string>
     <string name="ticket_qr_valid_on">Valid for boarding on %1$s</string>
     <string name="ticket_qr_failed">We couldn’t load your boarding code.</string>
     <string name="ticket_qr_unavailable">This booking has no boarding code any more.</string>
@@ -427,7 +427,7 @@
     <string name="settings_language">Language</string>
     <string name="settings_language_arabic">العربية</string>
     <string name="settings_language_english">English</string>
-    <string name="settings_about_line">Bahr books trips around Egypt with real seats and real departure times. Trip pages and prices come in the language you pick here.</string>
+    <string name="settings_about_line">Seero books trips around Egypt with real seats and real departure times. Trip pages and prices come in the language you pick here.</string>
     <!-- The version as the build names it (e.g. 0.1), kept left to right inside Arabic. -->
     <string name="settings_version">Version %1$s</string>
 
@@ -457,7 +457,7 @@
     <string name="action_retry">Try again</string>
     <!-- Sign-in (M3-M0, user decisions 2026-10-12): Apple or Google, only when needed. Not in the handoff;
          copy written for this step. The provider button labels follow Apple's and Google's own wording. -->
-    <string name="auth_title">Sign in to Bahr</string>
+    <string name="auth_title">Sign in to Seero</string>
     <string name="auth_body">Sign in to see your trips and to pay for a booking. Browsing, holding seats and waiting lists work without an account.</string>
     <string name="auth_continue_apple">Continue with Apple</string>
     <string name="auth_continue_google">Continue with Google</string>
@@ -511,7 +511,7 @@
     </plurals>
     <string name="error_account_unauthorized">You’ve been signed out. Sign in again.</string>
 
-    <!-- M3-M0b (handoff docs/design/HANDOFF-account-notifications.md, prototype "Bahr Account - Notifications"):
+    <!-- M3-M0b (handoff docs/design/HANDOFF-account-notifications.md, prototype "Seero Account - Notifications"):
          the bottom bar (option 1b), Profile, Edit personal info, the first-sign-in sheet, the delete dialog
          and the Alerts tab's empty and signed-out states. -->
     <string name="tab_alerts">Alerts</string>
@@ -523,7 +523,7 @@
     <!-- MV-M15: the My trips tab with booked trips still ahead, as a screen reader says it: %1$s is the tab, %2$s the count. -->
     <string name="nav_item_upcoming">%1$s, %2$s upcoming</string>
     <string name="profile_title">Profile</string>
-    <string name="profile_welcome_title">Welcome to Bahr</string>
+    <string name="profile_welcome_title">Welcome to Seero</string>
     <string name="profile_welcome_body">Sign in to pay and keep your bookings on any phone.</string>
     <string name="profile_without_account">Without an account you can:</string>
     <string name="profile_can_browse">Browse trips and the map</string>
@@ -599,7 +599,7 @@
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
     <string name="appearance_system">Same as phone</string>
-    <!-- Push pre-prompt (M3-M5, handoff §3; copy from docs/design/prototype/Bahr Account - Notifications.dc.html):
+    <!-- Push pre-prompt (M3-M5, handoff §3; copy from docs/design/prototype/Seero Account - Notifications.dc.html):
          a bottom sheet right after a waiting-list join, before the OS dialog. -->
     <string name="push_prompt_title">Want us to tell you when a seat opens?</string>
     <string name="push_prompt_body">We’ll notify you if someone cancels on this trip.</string>
@@ -610,7 +610,7 @@
     <!-- A tap on the "a place opened" push (M3-M5): the trip page opens on that date and says so in its band. -->
     <string name="trip_place_opened">A place opened on %1$s. Book now: the first to book gets it.</string>
     <!-- The "your hold is about to expire" reminder (M3-M7), a notification scheduled on the phone; copy from the
-         prototype's hold_expiring item (docs/design/prototype/Bahr Account - Notifications.dc.html). -->
+         prototype's hold_expiring item (docs/design/prototype/Seero Account - Notifications.dc.html). -->
     <plurals name="hold_reminder_title">
         <item quantity="one">Your seat hold ends in %1$d min</item>
         <item quantity="other">Your seat hold ends in %1$d min</item>
@@ -743,13 +743,13 @@
     <string name="host_mode_exit">Back to the traveller app</string>
     <string name="host_tab_departures">Departures</string>
     <string name="host_sign_in_title">Sign in as a host</string>
-    <string name="host_sign_in_body">Use the email and password Bahr gave you. This sign-in is for host mode only: your traveller account stays as it is.</string>
+    <string name="host_sign_in_body">Use the email and password Seero gave you. This sign-in is for host mode only: your traveller account stays as it is.</string>
     <string name="host_sign_in_email">Email</string>
     <string name="host_sign_in_password">Password</string>
     <string name="host_sign_in_email_missing">Enter your email.</string>
     <string name="host_sign_in_password_missing">Enter your password.</string>
     <string name="host_sign_in_submit">Sign in</string>
-    <string name="host_sign_in_refused">That email and password didn’t work. Check them and try again, or contact Bahr.</string>
+    <string name="host_sign_in_refused">That email and password didn’t work. Check them and try again, or contact Seero.</string>
     <string name="host_sign_in_rate_limited">Too many tries in a short time. Wait a few minutes, then try again.</string>
     <string name="host_change_title">Choose a new password</string>
     <string name="host_change_body">This is your first sign-in, or your password was reset. Choose your own password to carry on.</string>
@@ -759,13 +759,13 @@
     <string name="host_change_too_long">At most 128 characters.</string>
     <string name="host_change_mismatch">The two passwords aren’t the same.</string>
     <string name="host_change_save">Save and sign in</string>
-    <string name="host_change_rejected">This password can’t be used. Choose 12 to 128 characters, not the one Bahr gave you.</string>
-    <string name="host_change_expired">That took too long. Sign in again with the password Bahr gave you.</string>
+    <string name="host_change_rejected">This password can’t be used. Choose 12 to 128 characters, not the one Seero gave you.</string>
+    <string name="host_change_expired">That took too long. Sign in again with the password Seero gave you.</string>
     <string name="host_change_other_account">Use another account</string>
     <string name="host_suspended_title">Your host account is suspended</string>
-    <string name="host_suspended_body">You can’t use host mode while your account is suspended. Contact Bahr to find out more.</string>
+    <string name="host_suspended_body">You can’t use host mode while your account is suspended. Contact Seero to find out more.</string>
     <string name="host_not_active_title">Your host account isn’t active</string>
-    <string name="host_not_active_body">This account can’t use host mode yet. Contact Bahr to find out more.</string>
+    <string name="host_not_active_body">This account can’t use host mode yet. Contact Seero to find out more.</string>
     <string name="host_sign_out">Sign out of host mode</string>
     <string name="host_departures_title">Your dates</string>
     <string name="host_departures_body">Every date of your trips from today. Open one to see who’s on the bus.</string>
@@ -789,7 +789,7 @@
     <string name="host_profile_login_locked">Locked for now</string>
     <string name="host_profile_login_disabled">Disabled</string>
     <string name="host_profile_locked_until">Locked until</string>
-    <string name="host_profile_read_only">To change your details or a trip, contact Bahr.</string>
+    <string name="host_profile_read_only">To change your details or a trip, contact Seero.</string>
     <string name="host_trip_line">%1$s · %2$s</string>
     <string name="host_trip_line_return">%1$s · %2$s → %3$s</string>
     <string name="host_seats_booked">Seats booked</string>
@@ -813,7 +813,7 @@
     <string name="host_call_guest">Call %1$s</string>
     <string name="host_mark_paid">Mark paid</string>
     <string name="host_mark_paid_title">Mark as paid?</string>
-    <string name="host_mark_paid_body">Record that %1$s (%2$s) has paid you. Bahr’s commission on this booking is then due.</string>
+    <string name="host_mark_paid_body">Record that %1$s (%2$s) has paid you. Seero’s commission on this booking is then due.</string>
     <string name="host_mark_paid_done">%1$s’s booking is marked paid.</string>
     <string name="host_not_available_title">Not available</string>
     <string name="host_not_available_body">This isn’t one of your dates, or it no longer exists.</string>
@@ -840,7 +840,7 @@
     <string name="host_scan_wrong">Not for this trip</string>
     <string name="host_scan_wrong_body">This ticket is for another date or trip. Check the traveller’s booking.</string>
     <string name="host_scan_not_valid">This ticket can’t board</string>
-    <string name="host_scan_unreadable">This code isn’t a Bahr ticket, or it was changed.</string>
+    <string name="host_scan_unreadable">This code isn’t a Seero ticket, or it was changed.</string>
     <string name="host_scan_revoked">This booking was cancelled, refunded or changed after this code was made. Ask the traveller to open their latest ticket in the app.</string>
     <string name="host_scan_not_today">Tickets work only on the day of the trip.</string>
     <string name="host_scan_not_valid_other">This ticket doesn’t board on this date.</string>
@@ -849,15 +849,15 @@
     <string name="host_scan_undone_anon">Boarding undone.</string>
     <string name="host_scan_undo_closed">A boarding can only be undone on the day of the trip.</string>
     <string name="host_scan_undo_not_available">This booking isn’t on this date any more.</string>
-    <string name="host_scan_no_answer">No answer from Bahr. Check your connection and try again: the same scan is never counted twice.</string>
+    <string name="host_scan_no_answer">No answer from Seero. Check your connection and try again: the same scan is never counted twice.</string>
     <string name="host_scan_too_many">Too many scans in a short time. Try again at %1$s.</string>
     <string name="host_scan_too_many_unknown">Too many scans in a short time. Wait a few minutes, then try again.</string>
     <string name="host_scan_camera_title">Allow the camera to scan tickets</string>
-    <string name="host_scan_camera_body">Bahr uses the camera only while this screen is open, to read ticket codes. Nothing is recorded.</string>
+    <string name="host_scan_camera_body">Seero uses the camera only while this screen is open, to read ticket codes. Nothing is recorded.</string>
     <string name="host_scan_camera_allow">Allow the camera</string>
-    <string name="host_scan_camera_denied_title">The camera is off for Bahr</string>
+    <string name="host_scan_camera_denied_title">The camera is off for Seero</string>
     <string name="host_scan_camera_denied_body">Allow it to scan tickets, or type each booking reference instead.</string>
-    <string name="host_scan_camera_blocked_body">Turn the camera on for Bahr in your phone’s Settings, or type each booking reference instead.</string>
+    <string name="host_scan_camera_blocked_body">Turn the camera on for Seero in your phone’s Settings, or type each booking reference instead.</string>
     <string name="host_scan_open_settings">Open Settings</string>
     <string name="host_scan_no_camera_title">This device has no camera</string>
     <string name="host_scan_no_camera_body">Type each booking reference instead.</string>
@@ -924,12 +924,12 @@
     <string name="host_manual_note_review">Note</string>
     <string name="host_manual_review">Review</string>
     <string name="host_manual_add">Add booking</string>
-    <string name="host_manual_what">The seats are taken now and the booking is confirmed. Bahr sends the guest no message about it.</string>
+    <string name="host_manual_what">The seats are taken now and the booking is confirmed. Seero sends the guest no message about it.</string>
     <string name="host_manual_added">Booking added for %1$s.</string>
     <string name="host_manual_no_seats">There aren’t enough seats left on this date.</string>
     <string name="host_manual_not_open">This date no longer takes bookings.</string>
-    <string name="host_manual_rejected">Bahr couldn’t take these details. Check the name and phone and try again.</string>
-    <string name="host_manual_retry_safe">No answer from Bahr, so the booking may already be recorded. Press Add booking again (the same booking is never added twice), or close and check the list.</string>
+    <string name="host_manual_rejected">Seero couldn’t take these details. Check the name and phone and try again.</string>
+    <string name="host_manual_retry_safe">No answer from Seero, so the booking may already be recorded. Press Add booking again (the same booking is never added twice), or close and check the list.</string>
     <string name="host_manual_key_reused">A booking was already sent from this form with other details, so nothing new was added. The list has been refreshed: check it before adding again.</string>
     <string name="host_manual_check_list">Check the list</string>
     <string name="host_manual_check_notice">Your last booking may have gone through. The list below has been refreshed: check it before you add the booking again.</string>
@@ -937,30 +937,30 @@
     <!-- M6-M2: the host's earnings (a third host-mode tab) and a date's money on the manifest. Every figure is the server's. -->
     <string name="host_tab_earnings">Earnings</string>
     <string name="host_earnings_title">Your earnings</string>
-    <string name="host_earnings_body">Your account with Bahr. A booking’s money counts in the month its trip ran; a payout counts in the month it was sent. Bahr pays the payment fees.</string>
-    <string name="host_suspended_banner">Your host account is suspended: you can still see your earnings and payouts, nothing else. Contact Bahr to find out more.</string>
-    <string name="host_suspended_tab_body">You can’t use this while your account is suspended. Your earnings and payouts are still open to you. Contact Bahr to find out more.</string>
-    <string name="host_balance_label">What Bahr owes you now</string>
+    <string name="host_earnings_body">Your account with Seero. A booking’s money counts in the month its trip ran; a payout counts in the month it was sent. Seero pays the payment fees.</string>
+    <string name="host_suspended_banner">Your host account is suspended: you can still see your earnings and payouts, nothing else. Contact Seero to find out more.</string>
+    <string name="host_suspended_tab_body">You can’t use this while your account is suspended. Your earnings and payouts are still open to you. Contact Seero to find out more.</string>
+    <string name="host_balance_label">What Seero owes you now</string>
     <string name="host_balance_as_of">As of %1$s</string>
-    <string name="host_balance_minus_note">A minus means you owe Bahr, for example the commission on a booking a guest paid you in cash.</string>
-    <string name="host_commission_percent">Bahr’s commission: %1$s% of each booking</string>
-    <string name="host_commission_fixed">Bahr’s commission: %1$s per booking, never more than the booking</string>
-    <string name="host_commission_other">Bahr’s commission</string>
-    <string name="host_commission_source_host">Your own deal with Bahr.</string>
-    <string name="host_commission_source_default">Bahr’s standard deal.</string>
-    <string name="host_commission_cash_charged">Bookings a guest pays you in cash pay it too: it comes off what Bahr owes you.</string>
+    <string name="host_balance_minus_note">A minus means you owe Seero, for example the commission on a booking a guest paid you in cash.</string>
+    <string name="host_commission_percent">Seero’s commission: %1$s% of each booking</string>
+    <string name="host_commission_fixed">Seero’s commission: %1$s per booking, never more than the booking</string>
+    <string name="host_commission_other">Seero’s commission</string>
+    <string name="host_commission_source_host">Your own deal with Seero.</string>
+    <string name="host_commission_source_default">Seero’s standard deal.</string>
+    <string name="host_commission_cash_charged">Bookings a guest pays you in cash pay it too: it comes off what Seero owes you.</string>
     <string name="host_commission_cash_waived">No commission on bookings a guest pays you in cash.</string>
     <string name="host_month_previous">Previous month</string>
     <string name="host_month_next">Next month</string>
     <string name="host_statement_title">Statement for %1$s</string>
     <string name="host_statement_opening">Owed to you from before the month</string>
     <string name="host_statement_gross">Paid by guests in the app</string>
-    <string name="host_statement_commission">Bahr’s commission</string>
+    <string name="host_statement_commission">Seero’s commission</string>
     <string name="host_statement_refunds">Refunds</string>
     <string name="host_statement_payouts">Sent to you</string>
     <string name="host_statement_net">Net for the month</string>
     <string name="host_statement_closing">Owed to you after the month</string>
-    <string name="host_statement_hint">Owed after the month: what Bahr owes you for your trips up to the month’s end, less the payouts sent by then. A refund after a trip changes that trip’s month.</string>
+    <string name="host_statement_hint">Owed after the month: what Seero owes you for your trips up to the month’s end, less the payouts sent by then. A refund after a trip changes that trip’s month.</string>
     <string name="host_statement_lines_title">Money events</string>
     <string name="host_statement_empty">Nothing on your statement for this month.</string>
     <string name="host_statement_month_failed">This month couldn’t be loaded.</string>
@@ -978,10 +978,10 @@
     <string name="host_event_payout_voided">Payout taken back</string>
     <string name="host_event_other">Money movement</string>
     <string name="host_payouts_title">Payouts</string>
-    <string name="host_payouts_body">What Bahr sent you by bank transfer or InstaPay after your trips, newest first.</string>
-    <string name="host_payouts_empty">No payouts yet. Bahr sends what you’re owed after each trip; it shows here.</string>
+    <string name="host_payouts_body">What Seero sent you by bank transfer or InstaPay after your trips, newest first.</string>
+    <string name="host_payouts_empty">No payouts yet. Seero sends what you’re owed after each trip; it shows here.</string>
     <string name="host_payouts_failed">Payouts couldn’t be loaded.</string>
-    <string name="host_payouts_hint">Use the transfer reference to find it in your bank or InstaPay account. For any question, contact Bahr’s team.</string>
+    <string name="host_payouts_hint">Use the transfer reference to find it in your bank or InstaPay account. For any question, contact Seero’s team.</string>
     <string name="host_payout_status_paid">Sent</string>
     <string name="host_payout_status_void">Taken back</string>
     <string name="host_payout_status_other">Other</string>
@@ -993,11 +993,11 @@
     <string name="host_payout_for_dates">For %1$s</string>
     <string name="host_money_title">Money for this date</string>
     <string name="host_money_gross">Paid in the app</string>
-    <string name="host_money_commission">Bahr’s commission</string>
+    <string name="host_money_commission">Seero’s commission</string>
     <string name="host_money_share">Yours after commission and refunds</string>
-    <string name="host_money_note">From Bahr’s books. Cash a guest paid you isn’t in “Paid in the app”, but its commission is in Bahr’s.</string>
+    <string name="host_money_note">From Seero’s books. Cash a guest paid you isn’t in “Paid in the app”, but its commission is in Seero’s.</string>
     <string name="host_money_refunds">Refunds</string>
-    <string name="host_money_negative">Your part is below zero: Bahr’s commission on bookings guests paid you in cash is more than what was paid in the app for this date. The difference comes off what Bahr owes you.</string>
+    <string name="host_money_negative">Your part is below zero: Seero’s commission on bookings guests paid you in cash is more than what was paid in the app for this date. The difference comes off what Seero owes you.</string>
     <string name="host_commission_hint">A booking keeps the commission it was paid under; a change of deal applies to bookings paid after it.</string>
     <string name="host_line_taken_back_on">Taken back on %1$s</string>
     <string name="host_payout_method_other">Other transfer</string>
@@ -1060,7 +1060,7 @@
     <string name="profile_guide">Work as a trip guide</string>
     <string name="profile_guide_sub">Profile, invite code, days off</string>
     <string name="guide_title">Trip guide</string>
-    <string name="guide_intro_title">Guide trips for Bahr hosts</string>
+    <string name="guide_intro_title">Guide trips for Seero hosts</string>
     <string name="guide_intro_body">Hosts who know you add you to their trips with your invite code. You see only the trips you accept, and scan their tickets.</string>
     <string name="guide_intro_point_code">Your own code to give hosts. No approval to wait for.</string>
     <string name="guide_intro_point_days">Mark the days you can’t work, and hosts can’t book you on them.</string>
@@ -1098,7 +1098,7 @@
     <string name="guide_code_copy">Copy</string>
     <string name="guide_code_copied">Code copied</string>
     <string name="guide_code_new">New code</string>
-    <string name="guide_code_share_text">Add me as a trip guide on Bahr with my code: %1$s</string>
+    <string name="guide_code_share_text">Add me as a trip guide on Seero with my code: %1$s</string>
     <string name="guide_rotate_title">Get a new code?</string>
     <string name="guide_rotate_body">Your current code stops working for hosts who haven’t added you yet. Hosts you already work with keep you.</string>
     <string name="guide_rotate_confirm">Get new code</string>
@@ -1126,7 +1126,7 @@
     <string name="guide_days_saved_notice">Days saved</string>
     <string name="guide_days_clear">Clear all</string>
     <string name="guide_suspended_title">Your guide profile is paused</string>
-    <string name="guide_suspended_body">Bahr’s team paused it, so hosts can’t add you and it can’t be changed for now. Contact Bahr support to sort it out.</string>
+    <string name="guide_suspended_body">Seero’s team paused it, so hosts can’t add you and it can’t be changed for now. Contact Seero support to sort it out.</string>
     <!-- Monday first, like weekdays_short: the calendar's column heads. -->
     <string-array name="weekdays_narrow">
         <item>Mo</item>
@@ -1192,18 +1192,18 @@
     <string name="guide_not_assigned_body">The host took you off it, or you withdrew. Go back to your assignments.</string>
 
     <!-- MU-M1: forced and offered app updates (no design in the handoff; copy written for this step). -->
-    <string name="error_upgrade_required">Update Bahr to see what’s new here.</string>
-    <string name="update_required_title">Time to update Bahr</string>
-    <string name="update_required_body">This version of Bahr no longer works. Update the app to keep browsing and booking trips.</string>
-    <string name="update_required_action">Update Bahr</string>
+    <string name="error_upgrade_required">Update Seero to see what’s new here.</string>
+    <string name="update_required_title">Time to update Seero</string>
+    <string name="update_required_body">This version of Seero no longer works. Update the app to keep browsing and booking trips.</string>
+    <string name="update_required_action">Update Seero</string>
     <string name="update_required_tickets">My tickets</string>
     <string name="update_required_tickets_hint">Your saved tickets still open without updating.</string>
-    <string name="update_offer_title">A new version of Bahr is out</string>
+    <string name="update_offer_title">A new version of Seero is out</string>
     <string name="update_offer_body">Update for the latest fixes and improvements.</string>
     <string name="update_offer_action">Update</string>
     <string name="update_offer_dismiss">Not now</string>
     <string name="update_ready_title">The update is ready</string>
-    <string name="update_ready_body">Restart Bahr to finish updating.</string>
+    <string name="update_ready_body">Restart Seero to finish updating.</string>
     <string name="update_ready_action">Restart</string>
     <!-- MK-M1: pickup points -->
     <string name="booking_pickup_title">Pickup point</string>

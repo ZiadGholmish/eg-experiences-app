@@ -2,8 +2,8 @@
 // the broadcast and manual bookings, all through `/api/v1/host/` with host mode's own session and client
 // (core:network's HostSession / HostHttpClient). Named host-workspace like the web's: feature:host is the public host page.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

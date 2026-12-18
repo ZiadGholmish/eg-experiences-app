@@ -7,7 +7,7 @@ import UIKit
 /// `AppTab.entries` order: the shared code sends the titles by index. A selection stored by an older build as "alerts" restores as Home. The order, and everything about what a tab
 /// shows, is the shared code's (`AppTab` in composeApp); this only maps each one to an SF Symbol and a
 /// stable string for the stored selection.
-enum BahrTab: String, CaseIterable {
+enum SeeroTab: String, CaseIterable {
     case home, map, hosts, mytrips, profile
 
     var kotlin: AppTab {
@@ -46,7 +46,7 @@ enum BahrTab: String, CaseIterable {
     var selectedSymbol: String { symbol + ".fill" }
 
     /// The order the shared code sends titles in (`AppTab.entries`).
-    var index: Int { BahrTab.allCases.firstIndex(of: self) ?? 0 }
+    var index: Int { SeeroTab.allCases.firstIndex(of: self) ?? 0 }
 }
 
 /// What the SwiftUI `TabView` shows, driven by the shared code through `AppTabBar` (M4-M8). Swift
@@ -58,9 +58,9 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
 
     /// Where the selected tab is kept, so a relaunch after the system ended the app in the background
     /// comes back on the same tab. The language is kept by the shared code (DataStore).
-    private static let selectedKey = "bahr.selectedTab"
+    private static let selectedKey = "seero.selectedTab"
 
-    @Published private(set) var selected: BahrTab
+    @Published private(set) var selected: SeeroTab
     /// Empty until a Compose root has reported them; the bar stays hidden until then.
     @Published private(set) var titles: [String] = []
     @Published private(set) var languageTag = "ar"
@@ -75,25 +75,25 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
     /// The selected tab's colour, from the shared theme. Nil: the system accent.
     @Published private(set) var selectedTintColor: UIColor?
     /// Home starts on splash, which is not a tab root.
-    @Published private(set) var hiddenOn: Set<BahrTab> = [.home]
+    @Published private(set) var hiddenOn: Set<SeeroTab> = [.home]
     /// The selected tab's full-screen photo and video viewer is open (MV-M3): no status bar or home indicator meanwhile.
     /// The tab bar is already hidden for that tab through `hiddenOn` (MV-M8).
     @Published private(set) var fullScreen = false
 
     private override init() {
         let stored = UserDefaults.standard.string(forKey: Self.selectedKey)
-        selected = stored.flatMap(BahrTab.init(rawValue:)) ?? .home
+        selected = stored.flatMap(SeeroTab.init(rawValue:)) ?? .home
         super.init()
     }
 
-    func title(_ tab: BahrTab) -> String { titles.indices.contains(tab.index) ? titles[tab.index] : "" }
+    func title(_ tab: SeeroTab) -> String { titles.indices.contains(tab.index) ? titles[tab.index] : "" }
 
     /// The tab's icon. Selected: the filled symbol as a template, which the bar tints with the tab's
     /// colour. Not selected: the outlined symbol already drawn in the muted colour (`.alwaysOriginal`),
     /// because the iOS 26 glass bar keeps its own near-black for unselected template icons whatever
     /// `unselectedItemTintColor` or the item appearance's `iconColor` say (M4-M8 review #10); the
     /// label does take the appearance's colour.
-    func icon(_ tab: BahrTab) -> Image {
+    func icon(_ tab: SeeroTab) -> Image {
         if tab == selected { return Image(systemName: tab.selectedSymbol) }
         guard let muted = unselectedTint,
               let symbol = UIImage(systemName: tab.symbol)?.withTintColor(muted, renderingMode: .alwaysOriginal)
@@ -105,13 +105,13 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
     var selectedTint: Color? { selectedTintColor.map { Color(uiColor: $0) } }
 
     /// The tab's badge, or nil for none (SwiftUI draws no badge for nil).
-    func badge(_ tab: BahrTab) -> Text? {
+    func badge(_ tab: SeeroTab) -> Text? {
         guard badges.indices.contains(tab.index), !badges[tab.index].isEmpty else { return nil }
         return Text(badges[tab.index])
     }
 
     /// The label VoiceOver reads for [tab]: the badge is not read on its own (handoff §1).
-    func spokenLabel(_ tab: BahrTab) -> String {
+    func spokenLabel(_ tab: SeeroTab) -> String {
         spokenLabels.indices.contains(tab.index) ? spokenLabels[tab.index] : title(tab)
     }
 
@@ -122,7 +122,7 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
 
     /// The `TabView`'s selection. Its setter also runs for a tap on the tab already selected, which is
     /// how a re-tap reaches the shared code (back to the tab's root, or to the top of its list).
-    var selection: Binding<BahrTab> {
+    var selection: Binding<SeeroTab> {
         Binding(
             get: { self.selected },
             set: { tapped in
@@ -136,7 +136,7 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
     /// here as well means Home's root exists to open it even when another tab was restored at launch.
     func showHomeForLink() { show(.home) }
 
-    private func show(_ tab: BahrTab) {
+    private func show(_ tab: SeeroTab) {
         guard tab != selected else { return }
         selected = tab
         UserDefaults.standard.set(tab.rawValue, forKey: Self.selectedKey)
@@ -169,7 +169,7 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
         if self.selectedTintColor != selectedTint { self.selectedTintColor = selectedTint }
     }
 
-    func selectTab(tab: AppTab) { show(BahrTab(tab)) }
+    func selectTab(tab: AppTab) { show(SeeroTab(tab)) }
 
     /// Profile → Appearance (M3-M0b). Called with the stored value before any tab draws, then on each pick.
     /// SwiftUI's `preferredColorScheme` alone may keep the window's last forced style when it goes back
@@ -214,7 +214,7 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
     }
 
     func setBarHidden(tab: AppTab, hidden: Bool) {
-        let swiftTab = BahrTab(tab)
+        let swiftTab = SeeroTab(tab)
         if hidden { hiddenOn.insert(swiftTab) } else { hiddenOn.remove(swiftTab) }
     }
 
@@ -252,7 +252,7 @@ enum ViewerRotation {
 
 /// One tab's Compose root: its own NavHost over the one Koin graph (`startApp` ran at launch).
 struct TabRoot: UIViewControllerRepresentable {
-    let tab: BahrTab
+    let tab: SeeroTab
 
     func makeUIViewController(context: Context) -> UIViewController {
         MainViewControllerKt.TabViewController(tab: tab.kotlin)

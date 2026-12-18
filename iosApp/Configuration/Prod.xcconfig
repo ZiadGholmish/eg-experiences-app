@@ -6,11 +6,11 @@ APP_ENVIRONMENT = prod
 // Placeholder until a prod host is deployed — matches composeApp's `prod` flavor.
 BASE_URL = https:/$()/api.example.invalid/api/v1/
 
-// Universal Links: https://bahr.eg/t/{slug} (PLAN §6). The entitlement reads APP_LINK_HOST too.
-APP_LINK_HOST = bahr.eg
+// Universal Links: https://seero.eg/t/{slug} (PLAN §6). The entitlement reads APP_LINK_HOST too.
+APP_LINK_HOST = seero.eg
 CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements
 
-// Google Sign-In client ids for eg.bahr.app, gitignored (see SignIn.private.xcconfig.example).
+// Google Sign-In client ids for eg.seero.app, gitignored (see SignIn.private.xcconfig.example).
 #include? "SignIn.prod.private.xcconfig"
 // Checkout (M3-M1): where the hosted checkout returns (the server must list it in PAYMENT_RETURN_URL_PREFIXES).
-PAYMENT_RETURN_URL = eg.bahr.app:/$()/checkout
+PAYMENT_RETURN_URL = eg.seero.app:/$()/checkout

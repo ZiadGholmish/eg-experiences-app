@@ -1,7 +1,7 @@
 // Search (M4-M3) and the last search (M3-M0b); split from feature:trips (M3-M16).
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

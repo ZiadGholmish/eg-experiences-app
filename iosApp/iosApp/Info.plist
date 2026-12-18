@@ -78,12 +78,12 @@
 	     languages in one line until the app has InfoPlist.strings (the prompt follows the system language, not the
 	     app's, without them). Without this key iOS ends the app the moment the camera is touched. -->
 	<key>NSCameraUsageDescription</key>
-	<string>بحر بيستخدم الكاميرا عشان يمسح تذاكر المسافرين في وضع المضيف. Bahr uses the camera to scan travellers’ tickets in host mode.</string>
+	<string>سيرو بيستخدم الكاميرا عشان يمسح تذاكر المسافرين في وضع المضيف. Seero uses the camera to scan travellers’ tickets in host mode.</string>
 
 	<key>CFBundleDisplayName</key>
 	<string>$(DISPLAY_NAME)</string>
 
-	<!-- Every Bahr theme is light (LakeBurullus, Dusk, HighContrast), and the tab colours the shared
+	<!-- Every Seero theme is light (LakeBurullus, Dusk, HighContrast), and the tab colours the shared
 	     code sends are dark tones meant for a light bar: the app stays light in system dark mode. -->
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>

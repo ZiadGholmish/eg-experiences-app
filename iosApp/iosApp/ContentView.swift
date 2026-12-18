@@ -47,7 +47,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: tabs.selection) {
-            ForEach(BahrTab.allCases, id: \.self) { tab in
+            ForEach(SeeroTab.allCases, id: \.self) { tab in
                 TabRoot(tab: tab)
                     // Full screen, under the glass bar: Compose draws its own insets, and the bar's height
                     // reaches it as part of the bottom safe area.

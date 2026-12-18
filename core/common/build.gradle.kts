@@ -1,5 +1,5 @@
 plugins {
-    id("bahr.kmp.library")
+    id("seero.kmp.library")
     alias(libs.plugins.kotlinSerialization)
 }
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Bahr mobile-app pre-commit hook (M3-M17). Enabled once per clone with `./gradlew installGitHooks`
+# Seero mobile-app pre-commit hook (M3-M17). Enabled once per clone with `./gradlew installGitHooks`
 # (git config core.hooksPath .githooks). Runs Spotless (ktlint) and detekt on the modules whose Kotlin is staged,
 # so it stays fast; Android Lint is slower and runs in `./gradlew check` and CI instead.
 #

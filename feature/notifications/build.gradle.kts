@@ -4,8 +4,8 @@
 // Since M3-M5 also the push pre-prompt (a slot the trip page places after a waiting-list join) and the platform's
 // notification permission behind it.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

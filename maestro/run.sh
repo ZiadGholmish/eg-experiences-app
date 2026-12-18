@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# ME-3: the app end to end, Maestro on the Android emulator and the iOS simulator against bahr-be's e2e stack.
+# ME-3: the app end to end, Maestro on the Android emulator and the iOS simulator against seero-be's e2e stack.
 #
 #   maestro/run.sh [android|ios|all]      (default: all)
 #
-# Needs: the e2e stack up and unused by this suite (bahr-be: `make e2e KEEP=1 ONLY=SEED`), and for Android a running
+# Needs: the e2e stack up and unused by this suite (seero-be: `make e2e KEEP=1 ONLY=SEED`), and for Android a running
 # emulator (never a physical phone: the runner refuses any serial that is not `emulator-…`). The iOS simulator is booted
 # here if it is not. See README → "End to end against the e2e stack (ME-3)".
 #
@@ -26,10 +26,10 @@ IOS_SIMULATOR=${IOS_SIMULATOR:-iPhone 17 Pro}
 API_URL=${E2E_API_URL:-http://127.0.0.1:18084}
 ADMIN_URL=${E2E_ADMIN_URL:-http://127.0.0.1:18082}
 OUT=$ROOT/build/maestro
-APP_ID=eg.bahr.app.local
+APP_ID=eg.seero.app.local
 # The checkout page sends the browser back here (the manifest / CFBundleURLTypes claim the scheme; the e2e stack lists
 # the prefix in PAYMENT_RETURN_URL_PREFIXES, ME-3b). The app adds /<ref>.
-PAYMENT_RETURN_URL=eg.bahr.app.local://checkout
+PAYMENT_RETURN_URL=eg.seero.app.local://checkout
 FLOWS=(sign-in book-and-pay declined provider-down page-fail)
 
 # The stack's api as each platform reaches it: the emulator's 10.0.2.2 is the Mac; the simulator shares the Mac's network.
@@ -47,7 +47,7 @@ esac
 say() { printf '\n== maestro: %s\n' "$*"; }
 
 if ! curl -fsS "$API_URL/e2e/clock" >/dev/null; then
-  echo "The e2e stack is not up at $API_URL. In bahr-be: make e2e KEEP=1 ONLY=SEED" >&2
+  echo "The e2e stack is not up at $API_URL. In seero-be: make e2e KEEP=1 ONLY=SEED" >&2
   exit 1
 fi
 
@@ -147,7 +147,7 @@ run_ios() {
     xcrun simctl boot "$udid"
     xcrun simctl bootstatus "$udid" -b >/dev/null
   fi
-  xcrun simctl install "$udid" build/maestro-ios-derived/Build/Products/Debug-iphonesimulator/Bahr.app
+  xcrun simctl install "$udid" build/maestro-ios-derived/Build/Products/Debug-iphonesimulator/Seero.app
   run_flows ios "$udid"
 }
 

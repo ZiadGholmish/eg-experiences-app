@@ -1,8 +1,8 @@
 // Work as a trip guide (MG-M1, PLAN MG): a signed-in account's guide profile, invite code and days off, opened from
 // Profile. Guide mode itself (assignments, the scanner) joins in MG-M2. A feature like the others: core:* only.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

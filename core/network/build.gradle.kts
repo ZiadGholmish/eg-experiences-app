@@ -1,5 +1,5 @@
 plugins {
-    id("bahr.kmp.library")
+    id("seero.kmp.library")
     alias(libs.plugins.kotlinSerialization)
 }
 
@@ -37,6 +37,6 @@ kotlin {
 // simctl hands SIMCTL_CHILD_* to the test process unprefixed.
 providers.gradleProperty("cacheProbeUrl").orNull?.let { probe ->
     tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
-        environment("SIMCTL_CHILD_BAHR_CACHE_PROBE_URL", probe)
+        environment("SIMCTL_CHILD_SEERO_CACHE_PROBE_URL", probe)
     }
 }

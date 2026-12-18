@@ -1,7 +1,7 @@
 // "See all reviews" of a trip or a host (M4-M11); split from feature:trips (M3-M16). Since M3-M4 also the review page.
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

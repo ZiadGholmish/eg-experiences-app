@@ -10,7 +10,7 @@ APP_ENVIRONMENT = local
 BASE_URL = http:/$()/localhost:8084/api/v1/
 
 // Checkout (M3-M1): no return link by default; to try one, set
-// PAYMENT_RETURN_URL = eg.bahr.app.local:/$()/checkout in Local.private.xcconfig (the local api lists that
+// PAYMENT_RETURN_URL = eg.seero.app.local:/$()/checkout in Local.private.xcconfig (the local api lists that
 // prefix in PAYMENT_RETURN_URL_PREFIXES by default).
 PAYMENT_RETURN_URL =
 
@@ -34,9 +34,9 @@ APP_LINK_HOST = localhost
 // (run the api with AUTH_VERIFICATION=jwks then). Never set in Config.xcconfig or a private file.
 FAKE_SIGN_IN = YES
 
-PRODUCT_BUNDLE_IDENTIFIER = eg.bahr.app.local
-DISPLAY_NAME = Bahr Local
+PRODUCT_BUNDLE_IDENTIFIER = eg.seero.app.local
+DISPLAY_NAME = Seero Local
 
-// Google Sign-In client ids for eg.bahr.app.local, gitignored (see SignIn.private.xcconfig.example).
+// Google Sign-In client ids for eg.seero.app.local, gitignored (see SignIn.private.xcconfig.example).
 // Without the file the local build keeps signing in with fake tokens.
 #include? "SignIn.local.private.xcconfig"

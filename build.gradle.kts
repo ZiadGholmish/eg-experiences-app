@@ -19,5 +19,5 @@ plugins {
     alias(libs.plugins.room3) apply false
     // Root-only setup: Spotless for build scripts and build-logic, the merged
     // Kover report + gate (koverVerifyMobile), installGitHooks.
-    id("bahr.root")
+    id("seero.root")
 }

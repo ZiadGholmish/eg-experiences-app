@@ -1,8 +1,8 @@
 // A host's public page (M4-M10), opened from the trip page's host card; split from feature:trips (M3-M16).
 // The hosts directory beside it (MV-M1).
 plugins {
-    id("bahr.kmp.feature")
-    id("bahr.kmp.screenshots")
+    id("seero.kmp.feature")
+    id("seero.kmp.screenshots")
 }
 
 kotlin {

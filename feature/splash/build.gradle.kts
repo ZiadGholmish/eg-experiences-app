@@ -1,3 +1,3 @@
 plugins {
-    id("bahr.kmp.feature")
+    id("seero.kmp.feature")
 }

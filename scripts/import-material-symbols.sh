@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Imports Material Symbols Rounded (24px, weight 400, grade 0) as Compose Multiplatform vector
 # drawables into core:designsystem. Re-run after adding a name to ICONS, then add the matching
-# entry to BahrIcons.kt.
+# entry to SeeroIcons.kt.
 #
 # Source: google/material-design-icons, symbols/android/<name>/materialsymbolsrounded/, pinned to
 # COMMIT so every run produces the same files. Licence: Apache 2.0 (copy shipped in
@@ -37,7 +37,7 @@ ICONS=(
   favorite flutter_dash format_list_bulleted groups history home info ios_share local_cafe location_on lock
   map more_vert notifications_active palette payments person pin_drop remove restaurant sailing search
   schedule sell settings smartphone star storefront sunny timer translate verified visibility waves
-  # M3-M0b: the bottom bar, Profile and the Alerts tab (docs/design/prototype/Bahr Account - Notifications.dc.html).
+  # M3-M0b: the bottom bar, Profile and the Alerts tab (docs/design/prototype/Seero Account - Notifications.dc.html).
   badge chevron_right confirmation_number delete error hourglass_top how_to_reg lock_person logout
   notifications person_remove rate_review support_agent travel_explore
   # M3-M5: the push pre-prompt sheet's two reasons.
