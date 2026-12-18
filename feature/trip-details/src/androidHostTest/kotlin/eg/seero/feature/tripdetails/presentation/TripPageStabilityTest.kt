@@ -20,6 +20,7 @@ import eg.seero.core.catalog.model.NextDepartureDto
 import eg.seero.core.catalog.model.RatingDto
 import eg.seero.core.common.locale.AppLanguage
 import eg.seero.core.common.result.AppResult
+import eg.seero.core.designsystem.components.SEERO_TOP_BAR_TAG
 import eg.seero.core.designsystem.theme.SeeroLocale
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.ProvideAppLanguage
@@ -48,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * MV-M7: the trip page does not jump while it loads. One composition is driven through the loading stages (the list
@@ -194,6 +196,10 @@ class TripPageStabilityTest {
         land(trip, AppResult.Success(detail(AppLanguage.ARABIC)))
         settle()
         compose.onNodeWithTag(TRIP_DATE_ROW_TAG, useUnmergedTree = true).assertIsDisplayed()
+        // 2026-12-18: the pinned bar is drawn over the page; the reveal stops short of it, so the dates are not under it.
+        val bar = compose.onNodeWithTag(SEERO_TOP_BAR_TAG).fetchSemanticsNode().boundsInRoot
+        val row = bounds(TRIP_DATE_ROW_TAG).getValue(TRIP_DATE_ROW_TAG)
+        assertTrue(row.first >= bar.bottom, "the dates start below the pinned bar: ${row.first} < ${bar.bottom}")
     }
 
     /** The reader scrolled before the dates landed: the page is theirs, and the reveal does not move it. */

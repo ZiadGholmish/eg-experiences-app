@@ -16,19 +16,23 @@ import eg.seero.core.designsystem.theme.SeeroTheme
  * on the container of its [tone] (the contract's `Tone`). Home's category row draws one per category
  * (M4-M1), and the category page's header the one it is about (M4-M1b). Decorative: the caption or
  * label next to it is what gets read.
+ *
+ * [compact] is the small tile in front of the category's name in the page's pinned bar, once the header has scrolled up
+ * into it (2026-12-18): the size of the host page's small photo there, its corners and icon scaled down with it.
  */
 @Composable
 fun CategoryTile(
     icon: String?,
     tone: String?,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val tint = toneTint(tone).colors()
     Box(
         modifier =
             modifier
-                .size(SeeroSize.categoryTile)
-                .clip(SeeroTheme.shapes.extraLarge)
+                .size(if (compact) SeeroSize.avatarSmall else SeeroSize.categoryTile)
+                .clip(if (compact) SeeroTheme.shapes.small else SeeroTheme.shapes.extraLarge)
                 .background(tint.container),
         contentAlignment = Alignment.Center,
     ) {
@@ -36,7 +40,7 @@ fun CategoryTile(
             imageVector = symbolIcon(icon).filled(),
             contentDescription = null,
             tint = tint.icon,
-            modifier = Modifier.size(SeeroSize.iconLarge),
+            modifier = Modifier.size(if (compact) SeeroSize.iconMedium else SeeroSize.iconLarge),
         )
     }
 }

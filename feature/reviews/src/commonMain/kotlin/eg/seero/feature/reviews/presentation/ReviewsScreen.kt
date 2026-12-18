@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -110,8 +111,10 @@ internal fun ReviewsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val reviews = viewModel.reviews.collectAsLazyPagingItems()
 
+    // Here, not in the list, so the pinned bar can tell when the list has moved under it.
+    val listState = rememberLazyListState()
     Column(modifier = modifier.fillMaxSize()) {
-        ListTopBar(onBack = onBack)
+        ListTopBar(onBack = onBack, scrolled = { listState.canScrollBackward })
         // The states crossfade, so a 404 landing after the heading was drawn does not jump.
         val fade = seeroTween<Float>()
         AnimatedContent(
@@ -128,6 +131,7 @@ internal fun ReviewsScreen(
                 ReviewsList(
                     state,
                     reviews,
+                    listState,
                     onSelectTrip = viewModel::selectTrip,
                     onSelectSort = viewModel::selectSort,
                     onSelectStars = viewModel::selectStars,
@@ -143,13 +147,13 @@ internal fun ReviewsScreen(
 private fun ReviewsList(
     state: ReviewsUiState,
     reviews: LazyPagingItems<ReviewDto>,
+    listState: LazyListState,
     onSelectTrip: (slug: String?) -> Unit,
     onSelectSort: (ReviewSort) -> Unit,
     onSelectStars: (Int) -> Unit,
     onRetry: () -> Unit,
     onTravellerClick: ((publicId: String?) -> Unit)?,
 ) {
-    val listState = rememberLazyListState()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SeeroSpacing.xl
     val status = reviews.rememberQueryStatus()
     val motion = rememberListMotion(status, switchKey = state.query, order = state.chipOrder)

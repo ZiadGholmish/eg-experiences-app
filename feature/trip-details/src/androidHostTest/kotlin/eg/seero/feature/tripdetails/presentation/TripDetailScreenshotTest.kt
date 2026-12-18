@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
 import eg.seero.core.catalog.data.LikeState
 import eg.seero.core.catalog.data.TripHearts
 import eg.seero.core.catalog.data.TripLikes
@@ -33,6 +34,8 @@ import eg.seero.core.common.result.AppError
 import eg.seero.core.common.result.AppResult
 import eg.seero.core.designsystem.components.SEERO_LOTTIE_READY_TAG
 import eg.seero.core.designsystem.components.SEERO_NO_CONNECTION_TAG
+import eg.seero.core.designsystem.components.SEERO_TOP_BAR_TAG
+import eg.seero.core.designsystem.components.SEERO_TOP_BAR_TITLE_TAG
 import eg.seero.core.designsystem.theme.SeeroLocale
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.SeeroThemeName
@@ -295,6 +298,55 @@ class TripDetailScreenshotTest {
         theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
     ) = snap(prefix, language, theme = theme, hearts = FixedHearts(signedIn)) {
         serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = signedIn) })
+    }
+
+    /*
+     * 2026-12-18: the pinned top bar. Scrolled to the facts, the hero has gone up under the bar: the bar's surface and
+     * hairline, the trip's title beside Back, the heart at the end. Light and dark.
+     */
+
+    @Test
+    fun pinnedBarArabic() = pinnedBar("trip_detail_pinned_bar", AppLanguage.ARABIC)
+
+    @Test
+    fun pinnedBarEnglish() = pinnedBar("trip_detail_pinned_bar", AppLanguage.ENGLISH)
+
+    @Test
+    fun pinnedBarDarkArabic() = pinnedBar("trip_detail_pinned_bar_dark", AppLanguage.ARABIC, SeeroThemeName.Dark)
+
+    @Test
+    fun pinnedBarDarkEnglish() = pinnedBar("trip_detail_pinned_bar_dark", AppLanguage.ENGLISH, SeeroThemeName.Dark)
+
+    private fun pinnedBar(
+        prefix: String,
+        language: AppLanguage,
+        theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
+    ) {
+        snap(prefix, language, scrollTo = TripSection.Facts, theme = theme, hearts = FixedHearts(signedIn = true)) {
+            serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = true) })
+        }
+        compose.onNodeWithTag(SEERO_TOP_BAR_TITLE_TAG).assertIsDisplayed()
+    }
+
+    /**
+     * Part way up the hero: the photo ground moves at half the page's speed and fades toward the page, clipped to its
+     * box; the bar is still clear over it, with no title yet.
+     */
+    @Test
+    fun parallaxArabic() = parallax(AppLanguage.ARABIC)
+
+    @Test
+    fun parallaxEnglish() = parallax(AppLanguage.ENGLISH)
+
+    private fun parallax(language: AppLanguage) {
+        snap(null, language, hearts = FixedHearts(signedIn = true)) {
+            serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = true) })
+        }
+        compose.onNodeWithTag(TRIP_PAGE_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, PARALLAX_SCROLL_PX) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(SETTLE_MS)
+        compose.onNodeWithTag(SEERO_TOP_BAR_TITLE_TAG).assertDoesNotExist()
+        compose.captureScreenshot("trip_detail_parallax_${language.tag}")
     }
 
     /** Hearts as the store would have them, signed in or not; taps change nothing. */
@@ -1016,13 +1068,12 @@ class TripDetailScreenshotTest {
                 act(viewModel)
             }
             compose.waitForIdle()
-            compose.onNodeWithTag(TRIP_PAGE_TAG).performScrollToKey(TripSection.Availability.name)
-            compose.waitForIdle()
+            scrollToSection(TripSection.Availability)
             // Let the button's colour change to the disabled fill finish (the clock is paused).
             compose.mainClock.advanceTimeBy(SETTLE_MS)
             // Again, now that the band has grown by the notice (and the waiting list): the first
             // scroll measured the band before they were drawn and stopped short of them.
-            compose.onNodeWithTag(TRIP_PAGE_TAG).performScrollToKey(TripSection.Availability.name)
+            scrollToSection(TripSection.Availability)
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(SETTLE_MS)
         }
@@ -1036,11 +1087,27 @@ class TripDetailScreenshotTest {
             compose.waitForIdle()
         }
         if (scrollTo != null) {
-            compose.onNodeWithTag(TRIP_PAGE_TAG).performScrollToKey(scrollTo.name)
-            compose.waitForIdle()
+            scrollToSection(scrollTo)
             compose.mainClock.advanceTimeBy(SETTLE_MS)
         }
         if (prefix != null) compose.captureScreenshot("${prefix}_${language.tag}")
+    }
+
+    /**
+     * The section at the top of the page, then back by the pinned bar's height (2026-12-18): the bar is drawn over the
+     * list, so the section starts under it, as the page's own scroll to the dates leaves it.
+     */
+    private fun scrollToSection(section: TripSection) {
+        compose.onNodeWithTag(TRIP_PAGE_TAG).performScrollToKey(section.name)
+        compose.waitForIdle()
+        val bar =
+            compose
+                .onNodeWithTag(SEERO_TOP_BAR_TAG)
+                .fetchSemanticsNode()
+                .size.height
+                .toFloat()
+        compose.onNodeWithTag(TRIP_PAGE_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -bar) }
+        compose.waitForIdle()
     }
 
     @kotlinx.serialization.Serializable
@@ -1056,6 +1123,9 @@ class TripDetailScreenshotTest {
         const val LIKES = 12
 
         const val SLUG = "burullus-dawn"
+
+        /** About half the hero's height on a 360dp phone at xhdpi: far enough to see the parallax, not to the bar. */
+        const val PARALLAX_SCROLL_PX = 300f
 
         /** The seeded payload's review preview (the server's 3). */
         const val PREVIEWED_REVIEWS = 3

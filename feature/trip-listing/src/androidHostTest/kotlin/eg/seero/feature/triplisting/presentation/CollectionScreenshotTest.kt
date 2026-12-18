@@ -7,7 +7,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import eg.seero.core.catalog.model.BadgeDto
 import eg.seero.core.catalog.model.ImageDto
 import eg.seero.core.catalog.model.NextDepartureDto
@@ -113,7 +116,14 @@ class CollectionScreenshotTest {
     @Test
     fun endedDarkEnglish() = snap(State.Ended, AppLanguage.ENGLISH, SeeroThemeName.Dark)
 
-    private enum class State { Loaded, Loading, Empty, Ended }
+    /** 2026-12-18: scrolled past the hero and title, the campaign's title has risen into the pinned bar. */
+    @Test
+    fun collapsedArabic() = snap(State.Collapsed, AppLanguage.ARABIC)
+
+    @Test
+    fun collapsedEnglish() = snap(State.Collapsed, AppLanguage.ENGLISH)
+
+    private enum class State { Loaded, Loading, Empty, Ended, Collapsed }
 
     private fun snap(
         state: State,
@@ -123,7 +133,7 @@ class CollectionScreenshotTest {
         val arabic = language == AppLanguage.ARABIC
         val answer: suspend (String, Int) -> AppResult<CollectionDto> =
             when (state) {
-                State.Loaded -> { _, _ -> header(cards(arabic), arabic, totalItems = TOTAL_TRIPS) }
+                State.Loaded, State.Collapsed -> { _, _ -> header(cards(arabic), arabic, totalItems = TOTAL_TRIPS) }
                 State.Loading -> { _, _ -> awaitCancellation() }
                 State.Empty -> { _, _ -> header(emptyList(), arabic, totalItems = 0) }
                 State.Ended -> { _, _ -> AppResult.Failure(AppError.Api(ApiErrorCodes.NOT_FOUND, "No such collection", 404)) }
@@ -151,6 +161,11 @@ class CollectionScreenshotTest {
         compose.waitForIdle()
         repeat(SETTLE_FRAMES) {
             compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+        if (state == State.Collapsed) {
+            compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, COLLAPSE_SCROLL_PX) }
+            compose.mainClock.advanceTimeBy(SeeroMotion.Long.toLong())
             compose.waitForIdle()
         }
         val dark = if (theme == SeeroThemeName.Dark) "_dark" else ""
@@ -192,6 +207,9 @@ class CollectionScreenshotTest {
         )
 
     private companion object {
+        /** Past the hero and the title (xhdpi), so the title is in the bar. */
+        const val COLLAPSE_SCROLL_PX = 900f
+
         const val SLUG = "all-in-trips"
         const val SETTLE_FRAMES = 2
         const val TOTAL_TRIPS = 2L

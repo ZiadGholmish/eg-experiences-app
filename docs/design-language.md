@@ -123,6 +123,11 @@ Added since: `SeeroBackButton` (M4-M1b) and `SeeroPillButton` (M4-M2: the app ba
 handoff's bar on Android (iOS keeps its SwiftUI `TabView`, fed the same labels, badge and colours) (`navSurface`, a 64x32 `navIndicator`, an unread `badge` read inside the
 item's label), `SeeroFormField` (label above, 56dp box, counter, help or announced error; the
 first-sign-in sheet and Edit personal info) and `SeeroProviderMark` (the Google "G" / Apple mark).
+2026-12-18: `SeeroTopBar`, the pinned app bar of every pushed screen (Back at the start, an optional title with a
+leading tile or photo, actions at the end; status-bar inset included). Its surface (`surfaceTranslucent` plus an
+`outlineVariant` hairline) and its title are driven by two `() -> Float` progress lambdas the screen derives from its
+scroll state, read only in the draw phase; they sit outside `Props` for that reason. `Style.OverImage` floats the
+buttons over a hero photo (the trip page). `ListTopBar` (core:catalog) and booking's `BookingTopBar` build on it.
 
 New components use `interface X { @Immutable data class Props(…) }` +
 `@Composable fun X(modifier, props)`, and enter the design system only once a

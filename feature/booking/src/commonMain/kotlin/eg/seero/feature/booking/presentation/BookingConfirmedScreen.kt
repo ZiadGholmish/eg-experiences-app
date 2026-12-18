@@ -1,5 +1,6 @@
 package eg.seero.feature.booking.presentation
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -50,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.seero.core.common.result.AppError
+import eg.seero.core.designsystem.components.SEERO_TOP_BAR_BACK_TAG
 import eg.seero.core.designsystem.components.SeeroBackButton
 import eg.seero.core.designsystem.components.SeeroBadge
 import eg.seero.core.designsystem.components.SeeroErrorView
@@ -62,6 +65,8 @@ import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroSkeleton
 import eg.seero.core.designsystem.components.SeeroSkeletonBlock
 import eg.seero.core.designsystem.components.SeeroSkeletonLine
+import eg.seero.core.designsystem.components.SeeroTopBar
+import eg.seero.core.designsystem.components.animateTopBarSurface
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
@@ -358,8 +363,37 @@ private fun Ticket(
     dateChange: TicketDateChange = TicketDateChange(),
 ) {
     val ticket = booking.ticketState
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TicketHeader(booking, ticket) { TicketBar(entry, actions.onBack, onHero = true) }
+    val scroll = rememberScrollState()
+    // The way back is pinned over the page (user, 2026-12-18): the header keeps the page's name beside the button's
+    // place, and once the page moves, the bar's surface and the name ease in over the header scrolling under it.
+    Box(modifier.fillMaxSize()) {
+        TicketPage(booking, ticket, boarding, onRetryBoarding, entry, actions, calendar, scroll, cancel, kept, pickup, dateChange)
+        val raised by remember(scroll) { derivedStateOf { scroll.value > 0 } }
+        SeeroTopBar(
+            props = SeeroTopBar.Props(onBack = actions.onBack, title = stringResource(entry.title)),
+            surface = animateTopBarSurface(raised),
+        )
+    }
+}
+
+@Composable
+private fun TicketPage(
+    booking: BookingDto,
+    ticket: TicketState,
+    boarding: BoardingCode,
+    onRetryBoarding: () -> Unit,
+    entry: TicketEntry,
+    actions: TicketCallbacks,
+    calendar: CalendarInserter,
+    scroll: ScrollState,
+    cancel: TicketCancel,
+    kept: TicketKept,
+    pickup: TicketPickup,
+    dateChange: TicketDateChange,
+) {
+    Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+        // The button itself is the pinned bar's, drawn over this place.
+        TicketHeader(booking, ticket) { TicketBar(entry, onBack = null, onHero = true) }
         Column(
             modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).padding(top = SeeroSpacing.gutter),
             verticalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
@@ -550,24 +584,29 @@ private fun OfflineTicket(
     modifier: Modifier = Modifier,
     offline: Boolean = false,
 ) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TicketBar(
-            entry,
-            onBack,
-            onHero = false,
-            modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = SeeroSpacing.gutter),
+    // The pinned bar above the scrolling part, so the way back stays while the code is scrolled (user, 2026-12-18); its
+    // surface eases in once the code moves under it. The page's name is always shown: there is no header to collapse.
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize()) {
+        val raised by remember(scroll) { derivedStateOf { scroll.value > 0 } }
+        SeeroTopBar(
+            props = SeeroTopBar.Props(onBack = onBack, title = stringResource(entry.title)),
+            surface = animateTopBarSurface(raised),
+            reveal = { 1f },
         )
-        Column(
-            modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).padding(top = SeeroSpacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
-        ) {
-            // MO-M3: no booking to show, only the code kept; the banner says why at once.
-            if (offline) SeeroOfflineBanner()
-            BoardingCard(shown)
-            // No icon, as the app's other "Try again" buttons (SeeroErrorView); a ticket icon would say something else.
-            SecondaryButton(icon = null, text = stringResource(Res.string.action_retry), onClick = onRetry, tag = TICKET_QR_RETRY_TAG)
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            Column(
+                modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).padding(top = SeeroSpacing.gutter),
+                verticalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
+            ) {
+                // MO-M3: no booking to show, only the code kept; the banner says why at once.
+                if (offline) SeeroOfflineBanner()
+                BoardingCard(shown)
+                // No icon, as the app's other "Try again" buttons (SeeroErrorView); a ticket icon would say something else.
+                SecondaryButton(icon = null, text = stringResource(Res.string.action_retry), onClick = onRetry, tag = TICKET_QR_RETRY_TAG)
+            }
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
     }
 }
 
@@ -1256,7 +1295,7 @@ private fun SecondaryButton(
 @Composable
 private fun TicketBar(
     entry: TicketEntry,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onHero: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -1265,7 +1304,12 @@ private fun TicketBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
     ) {
-        SeeroBackButton(modifier = Modifier.testTag(TICKET_BACK_TAG), props = SeeroBackButton.Props(onClick = onBack))
+        if (onBack != null) {
+            SeeroBackButton(modifier = Modifier.testTag(TICKET_BACK_TAG), props = SeeroBackButton.Props(onClick = onBack))
+        } else {
+            // The pinned bar's button is drawn over this place (the loaded ticket): the name keeps its place beside it.
+            Spacer(Modifier.size(SeeroSpacing.minTouch))
+        }
         Text(
             text = stringResource(entry.title),
             style = MaterialTheme.typography.titleMedium,
@@ -1404,7 +1448,7 @@ internal const val TICKET_WHATSAPP_TAG = "ticket_whatsapp"
 internal const val TICKET_HOST_PHONE_TAG = "ticket_host_phone"
 
 /** For tests (MV-M6): the bar's back button, the details' "View trip" and "Rate your trip". */
-internal const val TICKET_BACK_TAG = "ticket_back"
+internal const val TICKET_BACK_TAG = SEERO_TOP_BAR_BACK_TAG
 internal const val TICKET_VIEW_TRIP_TAG = "ticket_view_trip"
 internal const val TICKET_RATE_TAG = "ticket_rate"
 

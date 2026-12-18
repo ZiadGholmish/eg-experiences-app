@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import eg.seero.core.catalog.model.NextDepartureDto
 import eg.seero.core.catalog.model.RatingSummaryDto
 import eg.seero.core.catalog.model.ReviewDto
@@ -265,6 +266,41 @@ class HostProfileScreenshotTest {
         }
     }
 
+    /*
+     * Collapsing header (2026-12-18): part way, the header's photo fading and shrinking while the bar's small photo and
+     * name rise in; collapsed, the header gone and the bar solid with the host's photo and name beside Back.
+     */
+
+    @Test
+    fun collapsingArabic() = collapsed("host_collapsing", AppLanguage.ARABIC, COLLAPSING_SCROLL_PX)
+
+    @Test
+    fun collapsingEnglish() = collapsed("host_collapsing", AppLanguage.ENGLISH, COLLAPSING_SCROLL_PX)
+
+    @Test
+    fun collapsedArabic() = collapsed("host_collapsed", AppLanguage.ARABIC, COLLAPSED_SCROLL_PX)
+
+    @Test
+    fun collapsedEnglish() = collapsed("host_collapsed", AppLanguage.ENGLISH, COLLAPSED_SCROLL_PX)
+
+    private fun collapsed(
+        prefix: String,
+        language: AppLanguage,
+        scrollPx: Float,
+    ) {
+        val arabic = language == AppLanguage.ARABIC
+        show(
+            language,
+            FakeHostRepository(hostBySlug = { AppResult.Success(ashraf(arabic)) }, listFiltered = { page(cards(arabic), totalItems = 2) }),
+            ashrafName(arabic),
+        )
+        compose.onNodeWithTag(HOST_PAGE_TAG).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, scrollPx) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(SeeroMotion.Long.toLong())
+        compose.waitForIdle()
+        compose.captureScreenshot("${prefix}_${language.tag}")
+    }
+
     // ---------- Fixtures and plumbing ----------
 
     private fun ashraf(arabic: Boolean) =
@@ -406,6 +442,10 @@ class HostProfileScreenshotTest {
     private companion object {
         const val SLUG = "red-sea-days"
         const val SETTLE_FRAMES = 2
+
+        /** At xhdpi the header's 76dp photo is 152px: half way through the collapse, and well past the header. */
+        const val COLLAPSING_SCROLL_PX = 76f
+        const val COLLAPSED_SCROLL_PX = 600f
         val NOT_FOUND = AppResult.Failure(AppError.Api("NOT_FOUND", "Host not found", 404))
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -30,6 +31,7 @@ import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
+import eg.seero.core.designsystem.theme.reducedMotion
 import eg.seero.core.designsystem.theme.seeroSharedBounds
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.format_pair
@@ -54,6 +56,10 @@ import org.jetbrains.compose.resources.stringResource
  * row morphs into, keyed [hostSharedKey]), then "Host company · Member since Sep 2024 · 11 trips run"
  * and the bio. [name] and [avatar] are there before [profile] (from the card the user tapped), so the
  * text shows first; the rest shimmers until the profile answers.
+ *
+ * [collapse] (0..1, user 2026-12-18) is how far the header has gone up into the pinned bar, which shows the host's
+ * small photo and name as it rises: the photo here fades and shrinks a little toward it, so the header reads as moving
+ * into the bar. At 0 it is drawn as ever, so the trip page's host row still morphs into it unchanged.
  */
 @Composable
 internal fun HostHeader(
@@ -62,6 +68,7 @@ internal fun HostHeader(
     avatar: String?,
     profile: HostProfileDto?,
     modifier: Modifier = Modifier,
+    collapse: () -> Float = { 0f },
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(SeeroSpacing.md)) {
         Row(
@@ -69,7 +76,7 @@ internal fun HostHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
         ) {
-            HostAvatar(name, avatar, profile)
+            HostAvatar(name, avatar, profile, collapse)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
                     name?.let {
@@ -118,7 +125,9 @@ private fun HostAvatar(
     name: String?,
     avatar: String?,
     profile: HostProfileDto?,
+    collapse: () -> Float,
 ) {
+    val reduced = SeeroTheme.reducedMotion
     val photo = profile?.avatar ?: avatar?.let { ImageDto(url = it, width = 0, height = 0) }
     val spoken = name?.let { stringResource(Res.string.media_host_photo, it) }
     val gallery = remember(photo, spoken) { listOfNotNull(photo?.let { ViewerMedia.Photo(it, alt = it.alt ?: spoken) }) }
@@ -134,8 +143,29 @@ private fun HostAvatar(
         tint = Tint.Teal,
         size = SeeroSize.avatarLarge,
         image = photo?.url,
-        modifier = Modifier.testTag(HOST_AVATAR_TAG).then(opens),
+        modifier =
+            Modifier
+                .graphicsLayer {
+                    val progress = collapse().coerceIn(0f, 1f)
+                    alpha = 1f - progress
+                    // Shrinks toward the bar's small photo; under reduce motion it only fades.
+                    if (!reduced) {
+                        val scale = 1f - progress * (1f - COLLAPSED_AVATAR_SCALE)
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                }.testTag(HOST_AVATAR_TAG)
+                .then(opens),
     )
+}
+
+/** The host's small photo in front of their name in the page's pinned bar, once the header has scrolled up into it. */
+@Composable
+internal fun HostBarAvatar(
+    name: String?,
+    avatar: String?,
+) {
+    InitialAvatar(name = name, tint = Tint.Teal, size = SeeroSize.avatarSmall, image = avatar)
 }
 
 /** For tests: the host page's avatar (MV-M3: it opens the full-screen viewer). */
@@ -156,3 +186,6 @@ private fun HostProfileDto.facts(): String {
 }
 
 private const val HEADER_SKELETON_LINES = 2
+
+/** How small the header's photo gets as it goes up under the bar, before it has faded out. */
+private const val COLLAPSED_AVATAR_SCALE = .7f

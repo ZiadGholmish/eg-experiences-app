@@ -9,7 +9,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import eg.seero.core.catalog.model.BadgeDto
 import eg.seero.core.catalog.model.NextDepartureDto
 import eg.seero.core.catalog.model.TripCardDto
@@ -175,11 +178,33 @@ class TripListsScreenshotTest {
         snap("category_stale_key", language) { CategoryTripsScreen("gone", null, {}, {}, viewModel = vm) }
     }
 
+    /*
+     * Collapsing header (2026-12-18): scrolled, the category's small tile and name have risen into the pinned bar, on its
+     * surface over the list; the section page's title the same, without a tile.
+     */
+
+    @Test
+    fun categoryCollapsedArabic() = category("category_collapsed", AppLanguage.ARABIC, filter = "weekend", scroll = CATEGORY_LIST_TAG)
+
+    @Test
+    fun categoryCollapsedEnglish() = category("category_collapsed", AppLanguage.ENGLISH, filter = "weekend", scroll = CATEGORY_LIST_TAG)
+
+    @Test
+    fun sectionCollapsedArabic() = section("section_collapsed", AppLanguage.ARABIC, "مختارات", scroll = true)
+
+    @Test
+    fun sectionCollapsedEnglish() = section("section_collapsed", AppLanguage.ENGLISH, "Featured trips", scroll = true)
+
+    private fun scrollUp(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, COLLAPSE_SCROLL_PX) }
+    }
+
     private fun category(
         prefix: String,
         language: AppLanguage,
         filter: String?,
         trips: (Boolean) -> List<TripCardDto> = ::cards,
+        scroll: String? = null,
     ) {
         val arabic = language == AppLanguage.ARABIC
         val repository =
@@ -193,7 +218,7 @@ class TripListsScreenshotTest {
             )
         val vm = CategoryTripsViewModel("on_the_boat", null, repository, waitlistMemory())
         filter?.let(vm::selectFilter)
-        snap(prefix, language) { CategoryTripsScreen("on_the_boat", null, {}, {}, viewModel = vm) }
+        snap(prefix, language, act = scroll?.let { { scrollUp(it) } }) { CategoryTripsScreen("on_the_boat", null, {}, {}, viewModel = vm) }
     }
 
     // ---------- A row's "See all" ----------
@@ -219,6 +244,7 @@ class TripListsScreenshotTest {
         prefix: String,
         language: AppLanguage,
         title: String,
+        scroll: Boolean = false,
     ) {
         val repository =
             FakeTripListingRepository(sectionTrips = {
@@ -228,7 +254,9 @@ class TripListsScreenshotTest {
                 sectionPage(cards(language == AppLanguage.ARABIC), totalPages = 3, totalItems = 41)
             })
         val vm = SectionTripsViewModel("s-1", title, repository, waitlistMemory())
-        snap(prefix, language) { SectionTripsScreen("s-1", title, {}, {}, viewModel = vm) }
+        snap(prefix, language, act = if (scroll) ({ scrollUp(SECTION_LIST_TAG) }) else null) {
+            SectionTripsScreen("s-1", title, {}, {}, viewModel = vm)
+        }
     }
 
     // ---------- Fixtures and plumbing ----------
@@ -308,6 +336,9 @@ class TripListsScreenshotTest {
 
     private companion object {
         const val SETTLE_FRAMES = 2
+
+        /** 100dp at xhdpi: past the header, so its title has risen into the bar. */
+        const val COLLAPSE_SCROLL_PX = 200f
 
         /** The Weekend chip's count in [facets]. */
         const val WEEKEND_TRIPS = 4L
