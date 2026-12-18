@@ -6,6 +6,7 @@ package eg.seero.feature.host.data
  * Red Sea Days (a company, no reviews yet: `count` 0, no `average`, five zero buckets). Null fields are
  * omitted, as the backend omits them. No phone or WhatsApp link: the contract never serves them here.
  * Since M4-B10 the name is in the request's language, so the Arabic copy carries the Arabic name.
+ * Since MDL-B1 each carries `shareUrl`, the host's public page (the local site's host, as the api serves it).
  */
 internal object HostPayloads {
     val ashrafEnglish =
@@ -36,7 +37,8 @@ internal object HostPayloads {
   "reviews": [
    { "author": "Mahmoud A.", "dateISO": "2026-09-21", "body": "The flamingos at sunrise were unreal.", "partyLabel": "Party of 2", "tone": "primary" },
    { "author": "Salma K.", "dateISO": "2026-09-07", "body": "Ashraf knows every channel of the lake.", "tone": "secondary" }
-  ]
+  ],
+  "shareUrl": "https://seero.eg/h/ashraf-el-bahr"
  },
  "error": null
 }
@@ -66,7 +68,8 @@ internal object HostPayloads {
     { "stars": 1, "count": 0 }
    ]
   },
-  "reviews": []
+  "reviews": [],
+  "shareUrl": "https://seero.eg/h/red-sea-days"
  },
  "error": null
 }

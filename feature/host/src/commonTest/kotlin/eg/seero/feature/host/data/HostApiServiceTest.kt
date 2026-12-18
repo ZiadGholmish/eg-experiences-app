@@ -67,6 +67,7 @@ class HostApiServiceTest {
             assertEquals(listOf(4, 2, 0, 0, 0), host.rating.stars.map { it.count })
             assertEquals(listOf("Mahmoud A.", "Salma K."), host.reviews.map { it.author })
             assertEquals(LocalDate(2026, 9, 21), host.reviews.first().dateISO)
+            assertEquals("https://seero.eg/h/ashraf-el-bahr", host.shareUrl)
         }
 
     @Test
@@ -111,6 +112,18 @@ class HostApiServiceTest {
                 listOf(StarCountDto(5, 2), StarCountDto(4, 0), StarCountDto(3, 0), StarCountDto(2, 0), StarCountDto(1, 1)),
                 host.rating.stars,
             )
+        }
+
+    @Test
+    fun `a server from before MDL-B1 sends no shareUrl - the page still decodes with nothing to share`() =
+        runTest {
+            val older = HostPayloads.ashrafEnglish.replace(",\n  \"shareUrl\": \"https://seero.eg/h/ashraf-el-bahr\"", "")
+            check("shareUrl" !in older) { "the payload's shareUrl line moved: update this test" }
+
+            val host = success(service(older).hostBySlug("ashraf-el-bahr"))
+
+            assertEquals("Ashraf El Bahr", host.name)
+            assertNull(host.shareUrl)
         }
 
     private fun success(result: AppResult<HostProfileDto>): HostProfileDto {

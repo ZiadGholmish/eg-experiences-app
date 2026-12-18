@@ -62,10 +62,7 @@ import org.jetbrains.compose.resources.stringResource
  * flies back to it.
  *
  * The back button and the heart (MP-M1) are not part of the hero since 2026-12-18: they are the page's pinned
- * [eg.seero.core.designsystem.components.SeeroTopBar], which stays when the hero scrolls away.
- *
- * Share is not drawn. It needs the platform share sheet (an Intent on Android, `UIActivityViewController` on iOS), i.e.
- * an expect/actual this module does not have yet, though `shareUrl` is served since M1-B5.
+ * [eg.seero.core.designsystem.components.SeeroTopBar], which stays when the hero scrolls away. So is Share (MDL-M1).
  */
 @Composable
 internal fun TripHero(

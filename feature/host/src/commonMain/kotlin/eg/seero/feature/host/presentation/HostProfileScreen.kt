@@ -42,8 +42,10 @@ import eg.seero.core.designsystem.components.SeeroEmptyView
 import eg.seero.core.designsystem.components.SeeroErrorView
 import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
+import eg.seero.core.designsystem.components.SeeroShareButton
 import eg.seero.core.designsystem.components.SeeroTopBar
 import eg.seero.core.designsystem.components.animateTopBarSurface
+import eg.seero.core.designsystem.platform.rememberShareSheet
 import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.seeroTween
@@ -116,13 +118,27 @@ internal fun HostProfileScreen(
         }
     val raised by remember(listState) { derivedStateOf { listState.canScrollBackward } }
 
+    val sharer = rememberShareSheet()
     Column(modifier = modifier.fillMaxSize()) {
         val name = state.name
+        // Share (MDL-M1): the server's link, once the profile has it; never on the error or "not available" page.
+        val shareUrl = state.shareUrl?.takeIf { page == HostPage.Shown }
         SeeroTopBar(
             props = SeeroTopBar.Props(onBack = onBack, title = name.takeIf { page == HostPage.Shown }),
             surface = animateTopBarSurface(raised && page == HostPage.Shown),
             reveal = collapse,
             leading = { HostBarAvatar(name, state.avatar) },
+            actions =
+                if (shareUrl != null) {
+                    {
+                        SeeroShareButton(
+                            modifier = Modifier.testTag(HOST_SHARE_TAG),
+                            props = SeeroShareButton.Props(onClick = { anchor -> sharer.shareLink(shareUrl, anchor) }),
+                        )
+                    }
+                } else {
+                    null
+                },
         )
         // The states crossfade, so a 404 landing after the card's name was drawn does not jump.
         val fade = seeroTween<Float>()
@@ -242,9 +258,10 @@ private fun HostPageList(
     }
 }
 
-/** For tests: the host page's list, and its "not available" state. */
+/** For tests: the host page's list, its "not available" state and the bar's Share button. */
 internal const val HOST_PAGE_TAG = "host_page"
 internal const val HOST_NOT_AVAILABLE_TAG = "host_not_available"
+internal const val HOST_SHARE_TAG = "host_share"
 
 /** Prefixed: a LazyColumn key must be unique across the header, the reviews and the trips (`trip:<slug>`). */
 private const val KEY_HEADER = "host-header"

@@ -126,7 +126,7 @@ class TripDetailApiServiceTest {
                     .map { it.format },
             )
             assertEquals(emptyList(), trip.host.avatar?.variants)
-            // Declared by the contract, not served yet.
+            // Not in this payload (an older server's shape): the page has nothing to share then.
             assertNull(trip.shareUrl)
             assertEquals(4, trip.dates.size)
         }
@@ -205,6 +205,20 @@ class TripDetailApiServiceTest {
             assertEquals("teleport", trip.itinerary.single().kind)
             assertNull(trip.host)
             assertEquals(emptyList(), trip.dates)
+        }
+
+    @Test
+    fun `the trip's share link is read as the server gives it`() =
+        runTest {
+            val body =
+                """
+                {"success":true,"data":{"slug":"burullus-dawn","title":"X","durationLabel":"",
+                "price":{"amount":1,"currency":"EGP"},"shareUrl":"https://seero.eg/t/burullus-dawn"}}
+                """.trimIndent()
+
+            val trip = success(service(body).tripBySlug("burullus-dawn"))
+
+            assertEquals("https://seero.eg/t/burullus-dawn", trip.shareUrl)
         }
 
     private companion object {

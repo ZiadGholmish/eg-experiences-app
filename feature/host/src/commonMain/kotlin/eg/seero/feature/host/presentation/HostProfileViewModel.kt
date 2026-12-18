@@ -56,6 +56,9 @@ internal data class HostProfileUiState(
 ) {
     val name: String? get() = profile?.name ?: previewName
     val avatar: String? get() = profile?.avatar?.url ?: previewAvatar
+
+    /** The link the bar's Share sends (MDL-M1): only once `getHost` has given it. */
+    val shareUrl: String? get() = profile?.shareUrl
 }
 
 /**
