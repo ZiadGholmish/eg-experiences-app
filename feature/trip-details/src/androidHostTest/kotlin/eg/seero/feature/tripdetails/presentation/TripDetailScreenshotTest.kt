@@ -1,5 +1,6 @@
 package eg.seero.feature.tripdetails.presentation
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,6 +67,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
@@ -270,7 +273,8 @@ class TripDetailScreenshotTest {
     /*
      * MP-M1: the hero's heart at the top end, level with Back, with the trip's like count: liked (signed in), and a
      * guest's (never filled, the count still shown). Light and dark. An overlay on the photo's box: the page under it is
-     * the loaded page's, unmoved.
+     * the loaded page's, unmoved. Since MDL-M1 Share sits between Back and the heart (HANDOFF screen 3's order), the
+     * same floating circle.
      */
 
     @Test
@@ -297,12 +301,12 @@ class TripDetailScreenshotTest {
         signedIn: Boolean,
         theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
     ) = snap(prefix, language, theme = theme, hearts = FixedHearts(signedIn)) {
-        serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = signedIn) })
+        serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = signedIn, shareUrl = SHARE_URL) })
     }
 
     /*
      * 2026-12-18: the pinned top bar. Scrolled to the facts, the hero has gone up under the bar: the bar's surface and
-     * hairline, the trip's title beside Back, the heart at the end. Light and dark.
+     * hairline, the trip's title beside Back, Share and the heart at the end (MDL-M1). Light and dark.
      */
 
     @Test
@@ -323,9 +327,36 @@ class TripDetailScreenshotTest {
         theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
     ) {
         snap(prefix, language, scrollTo = TripSection.Facts, theme = theme, hearts = FixedHearts(signedIn = true)) {
-            serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = true) })
+            serve(payload(language), departures(language), detail = { it.copy(likeCount = LIKES, likedByMe = true, shareUrl = SHARE_URL) })
         }
         compose.onNodeWithTag(SEERO_TOP_BAR_TITLE_TAG).assertIsDisplayed()
+    }
+
+    /** MDL-M1: Share hands the server's link, as given, to the system chooser (`ACTION_SEND`, plain text). */
+    @Test
+    fun `Share sends the trip's link from the server to the system chooser`() {
+        snap(null, AppLanguage.ENGLISH) {
+            serve(payload(AppLanguage.ENGLISH), departures(AppLanguage.ENGLISH), detail = { it.copy(shareUrl = SHARE_URL) })
+        }
+
+        compose.onNodeWithTag(TRIP_SHARE_TAG).assertIsDisplayed().performClick()
+
+        val chooser = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION") // getParcelableExtra(String, Class) is API 33+; the tests run below it too.
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals(Intent.ACTION_SEND, send?.action)
+        assertEquals(SHARE_URL, send?.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    /** No link from the server (an older one): no Share button, never a link made up by the app. */
+    @Test
+    fun `a trip without a share link has no Share button`() {
+        snap(null, AppLanguage.ENGLISH) {
+            serve(payload(AppLanguage.ENGLISH), departures(AppLanguage.ENGLISH), detail = { it.copy(shareUrl = null) })
+        }
+
+        compose.onAllNodesWithTag(TRIP_SHARE_TAG).assertCountEquals(0)
     }
 
     /**
@@ -1118,6 +1149,7 @@ class TripDetailScreenshotTest {
 
         /** A two-digit count, so the heart's pill is at its usual width. */
         const val LIKES = 12
+        const val SHARE_URL = "https://seero.eg/t/burullus-dawn"
 
         const val SLUG = "burullus-dawn"
 

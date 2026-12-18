@@ -31,8 +31,10 @@ import eg.seero.core.designsystem.components.SeeroErrorView
 import eg.seero.core.designsystem.components.SeeroLikeButton
 import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
+import eg.seero.core.designsystem.components.SeeroShareButton
 import eg.seero.core.designsystem.components.SeeroTopBar
 import eg.seero.core.designsystem.components.animateTopBarSurface
+import eg.seero.core.designsystem.platform.rememberShareSheet
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
@@ -248,6 +250,7 @@ private fun TripPage(
             }
             TripTopBar(
                 title = header?.title,
+                shareUrl = trip?.shareUrl,
                 like = state.like,
                 onLike = onLike,
                 onBack = onBack,
@@ -278,13 +281,17 @@ private fun TripPage(
 }
 
 /**
- * The page's pinned bar: the floating back button and heart over the photos; once the hero has gone up under it
- * ([heroGone]), the bar's surface and the trip's title ease in. It replaces the status-bar strip that used to fade in
- * over the list (M1-M1 review #2): the bar's surface covers the status bar too.
+ * The page's pinned bar: the floating back, share and heart buttons over the photos (HANDOFF screen 3's order); once
+ * the hero has gone up under it ([heroGone]), the bar's surface and the trip's title ease in. It replaces the
+ * status-bar strip that used to fade in over the list (M1-M1 review #2): the bar's surface covers the status bar too.
+ *
+ * Share (MDL-M1) sends the server's [shareUrl] as given, never a link built here; it is drawn once the trip has loaded
+ * and carries one, and does not wait for the heart.
  */
 @Composable
 private fun TripTopBar(
     title: String?,
+    shareUrl: String?,
     like: LikeState?,
     onLike: () -> Unit,
     onBack: () -> Unit,
@@ -292,24 +299,39 @@ private fun TripTopBar(
     modifier: Modifier = Modifier,
 ) {
     val gone by remember(heroGone) { derivedStateOf(heroGone) }
+    val sharer = rememberShareSheet()
     SeeroTopBar(
         modifier = modifier,
         props = SeeroTopBar.Props(onBack = onBack, title = title, style = SeeroTopBar.Style.OverImage),
         surface = animateTopBarSurface(gone),
-        // The heart (MP-M1): null until something is known about the trip (a cold open, before it loads).
+        // Neither until the trip has loaded (a cold open); the heart (MP-M1) only once something is known about it.
         actions =
-            like?.let {
+            if (shareUrl != null || like != null) {
                 {
-                    SeeroLikeButton(
-                        props =
-                            SeeroLikeButton.Props(
-                                liked = it.liked,
-                                count = it.count,
-                                size = SeeroLikeButton.Size.Hero,
-                                onToggle = onLike,
-                            ),
-                    )
+                    if (shareUrl != null) {
+                        SeeroShareButton(
+                            modifier = Modifier.testTag(TRIP_SHARE_TAG),
+                            props =
+                                SeeroShareButton.Props(
+                                    style = SeeroTopBar.Style.OverImage,
+                                    onClick = { anchor -> sharer.shareLink(shareUrl, anchor) },
+                                ),
+                        )
+                    }
+                    if (like != null) {
+                        SeeroLikeButton(
+                            props =
+                                SeeroLikeButton.Props(
+                                    liked = like.liked,
+                                    count = like.count,
+                                    size = SeeroLikeButton.Size.Hero,
+                                    onToggle = onLike,
+                                ),
+                        )
+                    }
                 }
+            } else {
+                null
             },
     )
 }
@@ -445,6 +467,9 @@ internal const val TRIP_PAGE_TAG = "trip_page"
 
 /** The sticky bar, for the keyboard test (the waiting-list email field must stay above it). */
 internal const val TRIP_STICKY_BAR_TAG = "trip_sticky_bar"
+
+/** The bar's Share button (MDL-M1). */
+internal const val TRIP_SHARE_TAG = "trip_share"
 
 /** A link's `?date=` (`YYYY-MM-DD`); anything else is no date, and the page opens with none picked. */
 private fun linkedDate(text: String): LocalDate? =

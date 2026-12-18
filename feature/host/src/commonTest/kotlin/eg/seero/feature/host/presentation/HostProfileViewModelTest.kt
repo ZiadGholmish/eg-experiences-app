@@ -48,6 +48,32 @@ class HostProfileViewModelTest {
         }
 
     @Test
+    fun `the share link is the server's - and only once the profile has answered`() =
+        runViewModelTest {
+            val profile = CompletableDeferred<AppResult<HostProfileDto>>()
+            val vm = vm(FakeHostRepository(hostBySlug = { profile.await() }))
+            advanceUntilIdle()
+
+            // The card's name is drawn, but there is no link to share yet: the app never builds one.
+            assertNull(vm.uiState.value.shareUrl)
+
+            profile.complete(AppResult.Success(host(shareUrl = SHARE_URL)))
+            advanceUntilIdle()
+
+            assertEquals(SHARE_URL, vm.uiState.value.shareUrl)
+        }
+
+    @Test
+    fun `an older server's profile has no share link`() =
+        runViewModelTest {
+            val vm = vm(FakeHostRepository(hostBySlug = { AppResult.Success(host()) }))
+            advanceUntilIdle()
+
+            assertEquals("Red Sea Days", vm.uiState.value.name)
+            assertNull(vm.uiState.value.shareUrl)
+        }
+
+    @Test
     fun `the host's trips are paged from the list narrowed to the host - with the list's total`() =
         runViewModelTest {
             val repository =
@@ -161,11 +187,13 @@ class HostProfileViewModelTest {
     private fun host(
         name: String = "Red Sea Days",
         rating: RatingSummaryDto = RatingSummaryDto(average = 4.5, count = 2),
-    ) = HostProfileDto(slug = SLUG, kind = "company", name = name, tripsRun = 2, rating = rating)
+        shareUrl: String? = null,
+    ) = HostProfileDto(slug = SLUG, kind = "company", name = name, tripsRun = 2, rating = rating, shareUrl = shareUrl)
 
     private companion object {
         const val SLUG = "red-sea-days"
         const val AVATAR = "http://127.0.0.1:9/host.png"
+        const val SHARE_URL = "https://seero.eg/h/red-sea-days"
         const val THROTTLE_PASSED_MS = 2_000L
         val NOT_FOUND = AppResult.Failure(AppError.Api("NOT_FOUND", "Host not found", 404))
     }

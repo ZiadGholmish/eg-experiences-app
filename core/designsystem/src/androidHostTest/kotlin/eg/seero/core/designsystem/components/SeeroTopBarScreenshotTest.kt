@@ -31,11 +31,11 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * The pinned top bar (2026-12-18) × {ar, en} × {light, dark}, one bar per row:
  * 1. plain, at rest: the list pages' bar, no surface;
- * 2. plain, scrolled: surface and hairline, no title;
+ * 2. plain, scrolled: surface and hairline, no title, a plain Share at the end (MDL-M1: the collection and host pages);
  * 3. collapsing half way: the title and its small leading tile half risen;
  * 4. collapsed: surface, leading tile and title;
- * 5. over a photo at rest: floating Back and an action, no surface;
- * 6. over a photo, the hero gone: surface and the title between Back and the action.
+ * 5. over a photo at rest: floating Back, then the floating Share and the heart (the trip page, MDL-M1), no surface;
+ * 6. over a photo, the hero gone: surface and the title between Back and the actions.
  *
  * Record: `./gradlew :core:designsystem:recordRoborazziAndroidHostTest --tests '*SeeroTopBar*'`.
  */
@@ -72,20 +72,30 @@ class SeeroTopBarScreenshotTest {
                         verticalArrangement = Arrangement.spacedBy(SeeroSpacing.sm),
                     ) {
                         SeeroTopBar(props = SeeroTopBar.Props())
-                        SeeroTopBar(props = SeeroTopBar.Props(), surface = { 1f })
+                        SeeroTopBar(
+                            props = SeeroTopBar.Props(),
+                            surface = { 1f },
+                            actions = { SeeroShareButton(props = SeeroShareButton.Props()) },
+                        )
                         SeeroTopBar(props = SeeroTopBar.Props(title = title), surface = { 1f }, reveal = { HALF }, leading = { Tile() })
                         SeeroTopBar(props = SeeroTopBar.Props(title = title), surface = { 1f }, reveal = { 1f }, leading = { Tile() })
                         OverPhoto {
                             SeeroTopBar(
                                 props = SeeroTopBar.Props(title = title, style = SeeroTopBar.Style.OverImage),
-                                actions = { Heart() },
+                                actions = {
+                                    SeeroShareButton(props = SeeroShareButton.Props(style = SeeroTopBar.Style.OverImage))
+                                    Heart()
+                                },
                             )
                         }
                         OverPhoto {
                             SeeroTopBar(
                                 props = SeeroTopBar.Props(title = title, style = SeeroTopBar.Style.OverImage),
                                 surface = { 1f },
-                                actions = { Heart() },
+                                actions = {
+                                    SeeroShareButton(props = SeeroShareButton.Props(style = SeeroTopBar.Style.OverImage))
+                                    Heart()
+                                },
                             )
                         }
                     }

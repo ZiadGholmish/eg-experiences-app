@@ -1,5 +1,6 @@
 package eg.seero.feature.host.presentation
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -43,6 +45,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
@@ -158,7 +162,10 @@ class HostProfileScreenshotTest {
         compose.onNodeWithTag(SEE_ALL_REVIEWS_TAG).assertDoesNotExist()
     }
 
-    /** A company with no reviews yet (Red Sea Days in the seed): no bars, one line saying so. */
+    /**
+     * A company with no reviews yet (Red Sea Days in the seed): no bars, one line saying so. Its profile has no
+     * `shareUrl` (an older server's), so the bar has no Share either.
+     */
     @Test
     fun noReviewsArabic() = noReviews(AppLanguage.ARABIC)
 
@@ -176,6 +183,28 @@ class HostProfileScreenshotTest {
             ),
             name = redSeaDaysName(arabic),
         )
+        compose.onAllNodesWithTag(HOST_SHARE_TAG).assertCountEquals(0)
+    }
+
+    /** MDL-M1: Share hands the host's link from `getHost`, as given, to the system chooser (`ACTION_SEND`, plain text). */
+    @Test
+    fun `Share sends the host's link from the server to the system chooser`() {
+        show(
+            AppLanguage.ENGLISH,
+            FakeHostRepository(hostBySlug = {
+                AppResult.Success(ashraf(arabic = false))
+            }, listFiltered = { page(cards(arabic = false), totalItems = 2) }),
+            ashrafName(arabic = false),
+        )
+
+        compose.onNodeWithTag(HOST_SHARE_TAG).assertIsDisplayed().performClick()
+
+        val chooser = Shadows.shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser.action)
+        @Suppress("DEPRECATION") // getParcelableExtra(String, Class) is API 33+; the tests run below it too.
+        val send = chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals(Intent.ACTION_SEND, send?.action)
+        assertEquals(ASHRAF_SHARE_URL, send?.getStringExtra(Intent.EXTRA_TEXT))
     }
 
     /**
@@ -346,6 +375,8 @@ class HostProfileScreenshotTest {
                         rating = 4,
                     ),
                 ),
+            // MDL-B1: the bar's Share (MDL-M1) shows on every Ashraf shot.
+            shareUrl = ASHRAF_SHARE_URL,
         )
 
     /** The seed's names (M4-B10): the server sends the one in the request's language. */
@@ -438,6 +469,7 @@ class HostProfileScreenshotTest {
 
     private companion object {
         const val SLUG = "red-sea-days"
+        const val ASHRAF_SHARE_URL = "https://seero.eg/h/ashraf-el-bahr"
         const val SETTLE_FRAMES = 2
 
         /** At xhdpi the header's 76dp photo is 152px: half way through the collapse, and well past the header. */

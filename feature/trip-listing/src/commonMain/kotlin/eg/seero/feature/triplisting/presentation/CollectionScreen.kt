@@ -1,7 +1,5 @@
 package eg.seero.feature.triplisting.presentation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,26 +11,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
@@ -49,14 +40,12 @@ import eg.seero.core.catalog.presentation.heartTap
 import eg.seero.core.catalog.presentation.rememberThrottled
 import eg.seero.core.designsystem.components.ImageGround
 import eg.seero.core.designsystem.components.SeeroErrorView
-import eg.seero.core.designsystem.icon.SeeroIcons
+import eg.seero.core.designsystem.components.SeeroShareButton
 import eg.seero.core.designsystem.platform.rememberShareSheet
-import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.seeroSharedBounds
 import eg.seero.core.localization.generated.resources.Res
-import eg.seero.core.localization.generated.resources.action_share
 import eg.seero.core.localization.generated.resources.collection_back_home
 import eg.seero.core.localization.generated.resources.collection_empty
 import eg.seero.core.localization.generated.resources.collection_ended_body
@@ -99,7 +88,17 @@ internal fun CollectionScreen(
     Column(modifier = modifier.fillMaxSize()) {
         ListTopBar(
             onBack = onBack,
-            actions = if (shareUrl != null) ({ ShareButton(onClick = { anchor -> sharer.shareLink(shareUrl, anchor) }) }) else null,
+            actions =
+                if (shareUrl != null) {
+                    {
+                        SeeroShareButton(
+                            modifier = Modifier.testTag(COLLECTION_SHARE_TAG),
+                            props = SeeroShareButton.Props(onClick = { anchor -> sharer.shareLink(shareUrl, anchor) }),
+                        )
+                    }
+                } else {
+                    null
+                },
             scrolled = { listState.canScrollBackward },
             // Collapsing header (2026-12-18): the campaign's title rises into the bar once its header (hero and title) has
             // scrolled up under it.
@@ -226,39 +225,6 @@ private fun Hero(image: ImageDto) {
     ) {
         ImageGround(modifier = Modifier.matchParentSize()) { Photo(image) }
     }
-}
-
-/**
- * Share, styled as the back button beside it (a round `primaryContainer` button): not coral, it is no booking step.
- * [onClick] gets the button's bounds in the root, for the iPad popover's arrow. Kept in a plain holder written at
- * placement, so a layout pass never recomposes anything.
- */
-@Composable
-private fun ShareButton(onClick: (anchor: Rect?) -> Unit) {
-    val bounds = remember { BoundsHolder() }
-    Box(
-        modifier =
-            Modifier
-                .size(SeeroSpacing.minTouch)
-                .onPlaced { bounds.rect = it.boundsInRoot() }
-                .clip(SeeroTheme.shapes.full)
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .clickable(role = Role.Button, onClick = { onClick(bounds.rect) })
-                .testTag(COLLECTION_SHARE_TAG),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = SeeroIcons.IosShare.outlined(),
-            contentDescription = stringResource(Res.string.action_share),
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(SeeroSize.iconMedium),
-        )
-    }
-}
-
-/** Where the Share button was last placed; read only when it is tapped. */
-private class BoundsHolder {
-    var rect: Rect? = null
 }
 
 internal const val COLLECTION_ENDED_TAG = "collection:ended"
