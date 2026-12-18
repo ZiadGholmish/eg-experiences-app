@@ -24,7 +24,7 @@ data class SeeroExtendedType(
     val overline: TextStyle,
     /** 17 / 800 — prices, with tabular figures. */
     val price: TextStyle,
-    /** 19 / 800 / -0.02em — the "seero" wordmark in Home's app bar (HANDOFF Home, M4-M1). */
+    /** 19 / 800 / -0.02em — the "Seero" wordmark in Home's app bar (HANDOFF Home, M4-M1). */
     val wordmark: TextStyle,
 )
 

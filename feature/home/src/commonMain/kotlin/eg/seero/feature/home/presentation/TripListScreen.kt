@@ -338,7 +338,7 @@ internal fun TripListScreen(
 }
 
 /**
- * HANDOFF Home app bar: the teal logo tile with the `sailing` icon, the "seero" wordmark in primary,
+ * HANDOFF Home app bar: the teal logo tile with the `sailing` icon, the "Seero" wordmark in primary,
  * and the Map pill at the end; then, outermost, the Alerts bell (M3-M6a, user 2026-10-23: top right in
  * English, top left in Arabic; the row mirrors, nothing is reversed). The wordmark is the screen's
  * heading for screen readers.
