@@ -131,19 +131,20 @@ private class PlayStoreUpdater(
 
 /**
  * [block] against Play, or null when Play cannot answer: an install Play did not make, no Play Store, no account. Play's
- * task failures arrive as exceptions of its own (`InstallException`, a `RuntimeException`), so the catch is wide, and a
- * cancelled coroutine stays cancelled.
+ * task failures arrive as its `InstallException`, an `ApiException`: a **checked** exception, so catching only
+ * `RuntimeException` let it through and crashed every sideloaded, emulator and Play-less install at launch (GAP-M0,
+ * 17 Dec 2026 run). Anything Play throws means "open the store page instead"; a cancelled coroutine stays cancelled.
  */
 @Suppress(
-    // Play reports every failure as its own RuntimeException subclass; any of them means "open the store page instead".
+    // Play reports failures as its own checked ApiException subclasses as well as runtime ones; all mean the same here.
     "TooGenericExceptionCaught",
 )
-private suspend fun <T> playCall(block: suspend () -> T): T? =
+internal suspend fun <T> playCall(block: suspend () -> T): T? =
     try {
         block()
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (failed: RuntimeException) {
+    } catch (failed: Exception) {
         Logger.withTag(LOG_TAG).i { "Play cannot update this install: ${failed::class.simpleName}" }
         null
     }
