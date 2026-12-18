@@ -45,15 +45,15 @@ internal val AppTab.title: StringResource
             AppTab.Profile -> Res.string.tab_profile
         }
 
-/** The bar's icon (Material Symbols, filled when selected): the handoff's `NAVDEF`. */
+/** The bar's icon (Solar, bold when selected; Dec 2026, replacing the handoff's Material Symbols `NAVDEF`). */
 internal val AppTab.icon: SeeroIcons
     get() =
         when (this) {
-            AppTab.Home -> SeeroIcons.Home
-            AppTab.Map -> SeeroIcons.Map
-            AppTab.Hosts -> SeeroIcons.Groups
-            AppTab.MyTrips -> SeeroIcons.ConfirmationNumber
-            AppTab.Profile -> SeeroIcons.Person
+            AppTab.Home -> SeeroIcons.TabHome
+            AppTab.Map -> SeeroIcons.TabMap
+            AppTab.Hosts -> SeeroIcons.TabHosts
+            AppTab.MyTrips -> SeeroIcons.TabMyTrips
+            AppTab.Profile -> SeeroIcons.TabProfile
         }
 
 /**

@@ -226,11 +226,11 @@ class DesignSystemScreenshotTest {
         snapEach(perLanguage("navigation_bar_upcoming")) {
             val tabs =
                 listOf(
-                    SeeroIcons.Home to stringResource(L10n.string.tab_home),
-                    SeeroIcons.Map to stringResource(L10n.string.tab_map),
-                    SeeroIcons.Groups to stringResource(L10n.string.tab_hosts),
-                    SeeroIcons.ConfirmationNumber to stringResource(L10n.string.tab_my_trips),
-                    SeeroIcons.Person to stringResource(L10n.string.tab_profile),
+                    SeeroIcons.TabHome to stringResource(L10n.string.tab_home),
+                    SeeroIcons.TabMap to stringResource(L10n.string.tab_map),
+                    SeeroIcons.TabHosts to stringResource(L10n.string.tab_hosts),
+                    SeeroIcons.TabMyTrips to stringResource(L10n.string.tab_my_trips),
+                    SeeroIcons.TabProfile to stringResource(L10n.string.tab_profile),
                 )
             listOf(0 to UPCOMING_FEW, BADGED to BADGE_MANY).forEach { (selected, count) ->
                 SeeroNavigationBar(
@@ -255,11 +255,11 @@ class DesignSystemScreenshotTest {
     private fun NavigationBars() {
         val tabs =
             listOf(
-                SeeroIcons.Home to stringResource(L10n.string.tab_home),
-                SeeroIcons.Map to stringResource(L10n.string.tab_map),
-                SeeroIcons.Groups to stringResource(L10n.string.tab_hosts),
-                SeeroIcons.ConfirmationNumber to stringResource(L10n.string.tab_my_trips),
-                SeeroIcons.Person to stringResource(L10n.string.tab_profile),
+                SeeroIcons.TabHome to stringResource(L10n.string.tab_home),
+                SeeroIcons.TabMap to stringResource(L10n.string.tab_map),
+                SeeroIcons.TabHosts to stringResource(L10n.string.tab_hosts),
+                SeeroIcons.TabMyTrips to stringResource(L10n.string.tab_my_trips),
+                SeeroIcons.TabProfile to stringResource(L10n.string.tab_profile),
             )
         tabs.indices.forEach { selected ->
             val badge =
