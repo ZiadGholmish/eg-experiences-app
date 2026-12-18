@@ -203,6 +203,7 @@ class HostsScreenshotTest {
                 verified = true,
                 rating = HostCardRatingDto(4.7, 6),
                 publishedTrips = 3,
+                tripsRun = 11,
                 governorates = listOf(kafrElSheikh(arabic), GovernorateDto("beheira", if (arabic) "البحيرة" else "Beheira")),
             ),
             HostCardDto(
@@ -210,6 +211,8 @@ class HostsScreenshotTest {
                 kind = "company",
                 name = if (arabic) "ريد سي دايز" else "Red Sea Days",
                 publishedTrips = 2,
+                // No track record entered yet: the card shows no trips figure rather than "0 trips run".
+                tripsRun = 0,
                 governorates = listOf(GovernorateDto(RED_SEA, if (arabic) "البحر الأحمر" else "Red Sea")),
             ),
             HostCardDto(
@@ -219,6 +222,7 @@ class HostsScreenshotTest {
                 verified = true,
                 rating = HostCardRatingDto(4.0, 1),
                 publishedTrips = 1,
+                tripsRun = 1,
             ),
         )
 

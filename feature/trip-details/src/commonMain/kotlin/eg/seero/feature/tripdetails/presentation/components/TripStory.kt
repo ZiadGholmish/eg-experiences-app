@@ -267,7 +267,8 @@ private fun HostRow(
                     )
                 }
             }
-            val tripsRun = host.tripsRun?.let { pluralStringResource(Res.plurals.trip_host_trips_run, it, it) }
+            // Hidden at 0 like the host page and the hosts directory: "0 trips run" reads as a warning (GAP-M3).
+            val tripsRun = host.tripsRun?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.trip_host_trips_run, it, it) }
             val meta =
                 when {
                     host.role != null && tripsRun != null -> stringResource(Res.string.format_pair, host.role, tripsRun)
