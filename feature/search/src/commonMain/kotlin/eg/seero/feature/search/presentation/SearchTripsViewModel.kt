@@ -132,7 +132,19 @@ internal class SearchTripsViewModel(
     private val hostLists: HostListRepository,
     // The hearts (MP-M1): the app's TripLikeStore; none in tests that do not look at them.
     private val hearts: TripHearts = TripHearts.None,
+    /**
+     * A search link's text (MDL-M2, `/s?q=`): it becomes the last search, with no filter, so it is what this page and
+     * the next reopening show. Null: the last search as it was. Cut to the field's limit, as a paste would be refused.
+     */
+    linkQuery: String? = null,
 ) : ViewModel() {
+    init {
+        linkQuery?.take(SearchLimits.MAX_QUERY_LENGTH)?.let { text ->
+            last.text = text
+            last.filter = null
+        }
+    }
+
     // Reopened (M3-M0b, user decision 2026-10-14): the last search comes back, searched at once.
     private val _uiState =
         MutableStateFlow(

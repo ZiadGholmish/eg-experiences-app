@@ -117,7 +117,13 @@ class DeepLinkParserTest {
             "https://seero.eg/t/",
             "https://seero.eg/t/a/b",
             "https://seero.eg/T/burullus-dawn",
-            "https://seero.eg/b/BHR-7K2Q",
+            "https://seero.eg/b/",
+            "https://seero.eg/b/BRL-7K4M2X9P/x",
+            "https://seero.eg/h/",
+            "https://seero.eg/H/burullus-travels",
+            "https://seero.eg/search?q=x",
+            "https://seero.eg/sx",
+            "https://seero.eg/s/x",
             "https://seero.eg/trips/burullus-dawn",
             "https://seero.eg/x/t/burullus-dawn",
             "https://seero.eg/.well-known/assetlinks.json",
@@ -200,6 +206,139 @@ class DeepLinkParserTest {
             "https:/seero.eg/t/burullus-dawn",
             "burullus-dawn",
         ).forEach { assertUnknown(it) }
+    }
+
+    @Test
+    fun `a host link opens the host's page - with its lang - MDL-M2`() {
+        assertEquals(DeepLink.Host("burullus-travels"), prod.parse("https://seero.eg/h/burullus-travels"))
+        assertEquals(DeepLink.Host("burullus-travels"), prod.parse("https://seero.eg/h/burullus-travels/?utm_source=wa#trips"))
+        assertEquals(DeepLink.Host("burullus-travels", AppLanguage.ENGLISH), prod.parse("https://seero.eg/h/burullus-travels?lang=en"))
+        assertEquals(DeepLink.Host("lake-days"), local.parse("http://localhost:8084/h/lake-days"))
+        // chk_host_slug, host.slug varchar(80).
+        listOf("Burullus", "burullus_travels", "-x", "x--y", "x%20y", "سيرو", "a".repeat(81)).forEach {
+            assertUnknown("https://seero.eg/h/$it")
+        }
+        assertEquals(DeepLink.Host("a".repeat(80)), prod.parse("https://seero.eg/h/${"a".repeat(80)}"))
+        assertUnknown("http://seero.eg/h/burullus-travels")
+        assertUnknown("https://evil.example/h/burullus-travels")
+    }
+
+    @Test
+    fun `a search link carries its text - category and lang - MDL-M2`() {
+        assertEquals(DeepLink.Search("felucca"), prod.parse("https://seero.eg/s?q=felucca"))
+        assertEquals(
+            DeepLink.Search("felucca", "on_the_boat", AppLanguage.ENGLISH),
+            prod.parse("https://seero.eg/s?q=felucca&category=on_the_boat&lang=en"),
+        )
+        assertEquals(DeepLink.Search(category = "on_the_boat"), prod.parse("https://seero.eg/s?category=on_the_boat"))
+        assertEquals(DeepLink.Search(), prod.parse("https://seero.eg/s"))
+        assertEquals(DeepLink.Search(), prod.parse("https://seero.eg/s/"))
+        assertEquals(DeepLink.Search(), prod.parse("https://seero.eg/s?q=&category="))
+        assertEquals(DeepLink.Search("felucca"), local.parse("http://localhost:8084/s?q=felucca"))
+    }
+
+    @Test
+    fun `a search link's plus is a space and its escapes are UTF-8 - the same on both platforms - MDL-B1`() {
+        // seero-be SiteLinks.searchPage form-encodes `q` (URLEncoder): spaces as `+`, Arabic as percent-encoded UTF-8.
+        assertEquals(DeepLink.Search("lake birds"), prod.parse("https://seero.eg/s?q=lake+birds"))
+        assertEquals(DeepLink.Search("lake birds"), prod.parse("https://seero.eg/s?q=lake%20birds"))
+        assertEquals(DeepLink.Search("برلس"), prod.parse("https://seero.eg/s?q=%D8%A8%D8%B1%D9%84%D8%B3"))
+        assertEquals(DeepLink.Search("رحلة برلس"), prod.parse("https://seero.eg/s?q=%D8%B1%D8%AD%D9%84%D8%A9+%D8%A8%D8%B1%D9%84%D8%B3"))
+        // An encoded plus is a plus; an encoded `&` and `=` stay in the text rather than adding a parameter.
+        assertEquals(DeepLink.Search("c++"), prod.parse("https://seero.eg/s?q=c%2B%2B"))
+        assertEquals(DeepLink.Search("a&category=x"), prod.parse("https://seero.eg/s?q=a%26category%3Dx"))
+        // A malformed escape or bytes that are not UTF-8: no text, the link still opens search.
+        listOf("%", "%D8", "%ZZ", "%D8%", "%FF%FE", "%C3%28").forEach {
+            assertEquals(DeepLink.Search(), prod.parse("https://seero.eg/s?q=$it"), "q=$it")
+        }
+        // Control characters become spaces, the text is trimmed and cut to listTrips' 80.
+        assertEquals(DeepLink.Search("a b"), prod.parse("https://seero.eg/s?q=+a%00b%0A+"))
+        assertEquals(DeepLink.Search("x".repeat(80)), prod.parse("https://seero.eg/s?q=${"x".repeat(81)}"))
+        assertEquals(DeepLink.Search(), prod.parse("https://seero.eg/s?q=+++"))
+    }
+
+    @Test
+    fun `a category that is not a key's shape is no category - MDL-M2`() {
+        // chk_category_key: ^[a-z][a-z0-9_]*$
+        listOf("On_The_Boat", "1boat", "on-the-boat", "on%20boat", "", "a".repeat(65)).forEach {
+            assertEquals(DeepLink.Search("x y"), prod.parse("https://seero.eg/s?q=x+y&category=$it"), "category=$it")
+        }
+    }
+
+    @Test
+    fun `a booking link names its reference upper case and the web page on our host - MDL-M2`() {
+        assertEquals(DeepLink.Booking("BRL-7K4M2X9P", "https://seero.eg/b/BRL-7K4M2X9P"), prod.parse("https://seero.eg/b/BRL-7K4M2X9P"))
+        assertEquals(
+            DeepLink.Booking("BRL-7K4M2X9P", "https://seero.eg/b/BRL-7K4M2X9P"),
+            prod.parse("https://SEERO.eg:443/b/brl-7k4m2x9p/?x=1#y"),
+        )
+        assertEquals(
+            DeepLink.Booking("BRL-7K4M2X9P", "http://localhost/b/BRL-7K4M2X9P"),
+            local.parse("http://localhost:8084/b/BRL-7K4M2X9P"),
+        )
+        // The local flavor names its api's port (MDL-M2 review #3): the browser opens the page the local api serves.
+        val localApi = DeepLinkParser(host = "localhost", allowsHttp = true, webPort = 8084)
+        assertEquals(DeepLink.Booking("BRL-7K4M2X9P", "http://localhost:8084/b/BRL-7K4M2X9P"), localApi.parse("seero://b/BRL-7K4M2X9P"))
+        assertEquals(
+            DeepLink.Booking("BRL-7K4M2X9P", "http://localhost:8084/b/BRL-7K4M2X9P"),
+            localApi.parse("http://localhost/b/BRL-7K4M2X9P"),
+        )
+        listOf("BRL_7K4M", "BRL%2D7K4M", "a".repeat(65), "BRL 7K4M").forEach { assertUnknown("https://seero.eg/b/$it") }
+    }
+
+    @Test
+    fun `the seero scheme reads as the web paths - on every flavor - MDL-M2`() {
+        listOf(prod, local).forEach { parser ->
+            assertEquals(DeepLink.Trip("burullus-dawn", AppLanguage.ENGLISH), parser.parse("seero://t/burullus-dawn?lang=en"))
+            assertEquals(DeepLink.Collection("all-in-trips", "EID10"), parser.parse("seero://c/all-in-trips?code=EID10"))
+            assertEquals(DeepLink.Host("burullus-travels"), parser.parse("seero://h/burullus-travels/"))
+            assertEquals(DeepLink.Search("lake birds", "on_the_boat"), parser.parse("seero://s?q=lake+birds&category=on_the_boat"))
+            assertEquals(DeepLink.Search(), parser.parse("seero://s"))
+        }
+        assertEquals(DeepLink.Booking("BRL-7K4M2X9P", "https://seero.eg/b/BRL-7K4M2X9P"), prod.parse("SEERO://b/brl-7k4m2x9p"))
+        listOf(
+            "seero://",
+            "seero:///t/burullus-dawn",
+            "seero://T/burullus-dawn",
+            "seero://x/burullus-dawn",
+            "seero://seero.eg/t/burullus-dawn",
+            "seero://t",
+            "seero://t/",
+            "seero://t/Bad_Slug",
+            "seero://t/a/b",
+            "seero://evil.example/h/x",
+            "seero:t/burullus-dawn",
+            "seerox://t/burullus-dawn",
+        ).forEach { assertUnknown(it) }
+    }
+
+    @Test
+    fun `an install referrer names a trip - campaign or host - MDL-M2`() {
+        assertEquals(DeepLink.Trip("burullus-dawn"), prod.parseInstallReferrer("slug=burullus-dawn"))
+        assertEquals(DeepLink.Collection("all-in"), prod.parseInstallReferrer("collection=all-in"))
+        assertEquals(DeepLink.Host("burullus-travels"), prod.parseInstallReferrer("host=burullus-travels"))
+        assertEquals(DeepLink.Host("lake-days"), prod.parseInstallReferrer("utm_source=google-play&host=lake-days"))
+        listOf(
+            "",
+            "utm_source=google-play&utm_medium=organic",
+            "slug=Bad_Slug",
+            "slug=a/b",
+            "host=../x",
+            "host=x?lang=en",
+            "collection=",
+            "q=felucca",
+        ).forEach { assertEquals(DeepLink.Unknown, prod.parseInstallReferrer(it), "referrer $it") }
+    }
+
+    @Test
+    fun `form decoding - MDL-M2`() {
+        assertEquals("a b", formDecoded("a+b"))
+        assertEquals("a+b", formDecoded("a%2Bb"))
+        assertEquals("é", formDecoded("%C3%A9"))
+        assertEquals("é", formDecoded("%c3%a9"))
+        assertEquals("برلس", formDecoded("برلس"), "text already decoded stays itself")
+        assertEquals("", formDecoded(""))
+        listOf("%", "%4", "%G0", "%٣٣", "%C3", "%C3x", "%80").forEach { assertEquals(null, formDecoded(it), it) }
     }
 
     @Test

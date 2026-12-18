@@ -49,6 +49,18 @@ class AndroidPushTest {
             promoCode: String?,
         ) = Unit
 
+        override fun openHost(slug: String) = Unit
+
+        override fun openSearch(
+            query: String?,
+            category: String?,
+        ) = Unit
+
+        override fun openBooking(
+            ref: String,
+            webUrl: String,
+        ) = Unit
+
         override fun openList() = Unit
     }
 

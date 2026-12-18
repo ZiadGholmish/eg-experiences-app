@@ -4,12 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
@@ -21,10 +23,13 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.designsystem.theme.reducedMotion
 import eg.seero.core.localization.currentAppLanguage
 import eg.seero.deeplink.AppDeepLinkInbox
+import eg.seero.deeplink.BookingLinkResolver
+import eg.seero.deeplink.BookingLinkTarget
 import eg.seero.deeplink.DeepLinkDestinations
 import eg.seero.deeplink.DeepLinkInbox
 import eg.seero.deeplink.DeepLinkParser
 import eg.seero.deeplink.TripLinkPlacement
+import eg.seero.deeplink.WebPageOpener
 import eg.seero.deeplink.tripLinkPlacement
 import eg.seero.di.AppLanguageState
 import eg.seero.feature.auth.navigation.DeleteAccountSheetSlot
@@ -63,6 +68,7 @@ import eg.seero.feature.home.navigation.HomeAction
 import eg.seero.feature.home.navigation.TripListRoute
 import eg.seero.feature.home.navigation.navigateToTripList
 import eg.seero.feature.home.navigation.tripListScreen
+import eg.seero.feature.host.navigation.HostProfileRoute
 import eg.seero.feature.host.navigation.HostsTabRoute
 import eg.seero.feature.host.navigation.hostProfileScreen
 import eg.seero.feature.host.navigation.hostsScreen
@@ -89,6 +95,7 @@ import eg.seero.feature.reviews.navigation.navigateToReviews
 import eg.seero.feature.reviews.navigation.navigateToWriteReview
 import eg.seero.feature.reviews.navigation.reviewsScreen
 import eg.seero.feature.reviews.navigation.writeReviewScreen
+import eg.seero.feature.search.navigation.SearchTripsRoute
 import eg.seero.feature.search.navigation.navigateToSearchTrips
 import eg.seero.feature.search.navigation.searchTripsScreen
 import eg.seero.feature.settings.navigation.ProfileRoute
@@ -113,11 +120,13 @@ import eg.seero.feature.triplisting.navigation.navigateToCollection
 import eg.seero.feature.triplisting.navigation.navigateToLikedTrips
 import eg.seero.feature.triplisting.navigation.navigateToSectionTrips
 import eg.seero.feature.triplisting.navigation.sectionTripsScreen
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
@@ -200,7 +209,14 @@ internal fun AppNavHost(
         val parser: DeepLinkParser = koinInject()
         val pendingLink by inbox.pending.collectAsStateWithLifecycle()
         val pastSplash = entry?.destination?.let { !it.hasRoute<SplashRoute>() } ?: false
-        val destinations = remember(navController, languages) { NavControllerDeepLinkDestinations(navController, languages) }
+        // A booking link's lookup (MDL-M2) runs in the NavHost's scope: it is dropped with the NavHost (a language switch).
+        val linkScope = rememberCoroutineScope()
+        val bookingLinks: BookingLinkResolver = koinInject()
+        val webPages: WebPageOpener = koinInject()
+        val destinations =
+            remember(navController, languages, linkScope, bookingLinks, webPages) {
+                NavControllerDeepLinkDestinations(navController, languages, linkScope, bookingLinks, webPages)
+            }
         LaunchedEffect(pendingLink, pastSplash) {
             if (pastSplash) inbox.dispatch(parser, destinations)
         }
@@ -619,10 +635,25 @@ internal fun NavController.isShowingCollection(
     return shown.slug == slug && shown.promoCode == promoCode
 }
 
+/** The same host's page already on top (iOS may hand a link over twice): not pushed again (MDL-M2). */
+internal fun NavController.isShowingHost(slug: String): Boolean {
+    val top = currentBackStackEntry ?: return false
+    return top.destination.hasRoute<HostProfileRoute>() && top.toRoute<HostProfileRoute>().slug == slug
+}
+
+/** The same search link's search already on top: not pushed again (MDL-M2). */
+internal fun NavController.isShowingSearch(query: String): Boolean {
+    val top = currentBackStackEntry ?: return false
+    return top.destination.hasRoute<SearchTripsRoute>() && top.toRoute<SearchTripsRoute>().q == query
+}
+
 /** How a link or a tapped push opens in Home's stack. Internal for TabBarPathsTest (MV-M8). */
 internal class NavControllerDeepLinkDestinations(
     private val navController: NavHostController,
     private val languages: AppLanguageState,
+    private val scope: CoroutineScope,
+    private val bookingLinks: BookingLinkResolver,
+    private val webPages: WebPageOpener,
 ) : DeepLinkDestinations {
     override val language: AppLanguage get() = languages.language.value
 
@@ -654,6 +685,49 @@ internal class NavControllerDeepLinkDestinations(
         navController.navigateToCollection(slug, promoCode = promoCode) {
             // As a trip link: whatever was open goes and Home stays, unless a booking is under way.
             if (placement == TripLinkPlacement.AboveList) popUpTo<TripListRoute>()
+        }
+    }
+
+    override fun openHost(slug: String) {
+        if (navController.isShowingHost(slug)) return
+        val placement = tripLinkPlacement(bookingInProgress = navController.hasBookingInProgress())
+        // No name or photo yet: the page's header waits for `getHost`.
+        navController.navigateToHostProfile(slug) {
+            if (placement == TripLinkPlacement.AboveList) popUpTo<TripListRoute>()
+        }
+    }
+
+    override fun openSearch(
+        query: String?,
+        category: String?,
+    ) {
+        val placement = tripLinkPlacement(bookingInProgress = navController.hasBookingInProgress())
+        val builder: NavOptionsBuilder.() -> Unit = { if (placement == TripLinkPlacement.AboveList) popUpTo<TripListRoute>() }
+        when {
+            // The search page draws no category chips: a category alone is that category's page, filters and all.
+            query == null && category != null -> navController.navigateToCategoryTrips(category, builder = builder)
+            // With a text, the text is the search; a category beside it is not shown, so it is not applied either.
+            query != null -> if (!navController.isShowingSearch(query)) navController.navigateToSearchTrips(query, builder)
+            // Neither: search as Home's field opens it, on the last search.
+            else ->
+                navController.navigateToSearchTrips {
+                    builder()
+                    launchSingleTop = true
+                }
+        }
+    }
+
+    override fun openBooking(
+        ref: String,
+        webUrl: String,
+    ) {
+        scope.launch {
+            when (bookingLinks.targetOf(ref)) {
+                // On top of what is open, as a tapped booking push opens it: Back returns there.
+                BookingLinkTarget.Ticket -> navController.navigateToBookingByRef(ref)
+                BookingLinkTarget.Hold -> navController.navigateToHoldByRef(ref)
+                BookingLinkTarget.Web -> webPages.open(webUrl)
+            }
         }
     }
 

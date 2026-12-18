@@ -84,6 +84,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 /**
  * Search (M4-M3), opened from Home's search entry. The top bar is Back and the field, focused with
@@ -103,6 +104,8 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * MV-M1: up to three hosts whose name matches sit above the trips; a card opens the host's page ([onHostClick]),
  * "See all hosts" the hosts directory with the same text ([onSeeAllHosts]).
+ *
+ * MDL-M2: [query] is a search link's text, which the view model makes the last search (null: the last search as it was).
  */
 @Composable
 internal fun SearchTripsScreen(
@@ -115,7 +118,8 @@ internal fun SearchTripsScreen(
     focusRequests: Flow<Unit> = emptyFlow(),
     scrollToTop: Flow<Unit> = emptyFlow(),
     onSignIn: () -> Unit = {},
-    viewModel: SearchTripsViewModel = koinViewModel(),
+    query: String? = null,
+    viewModel: SearchTripsViewModel = koinViewModel { parametersOf(query) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // A heart tapped by a guest opens the sign-in sheet (MP-M1).

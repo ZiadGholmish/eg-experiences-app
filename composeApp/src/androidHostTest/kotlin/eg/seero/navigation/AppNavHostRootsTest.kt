@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
 import androidx.navigation.toRoute
 import eg.seero.core.common.locale.AppLanguage
+import eg.seero.deeplink.BookingLinkResolver
 import eg.seero.di.AppLanguageState
 import eg.seero.feature.booking.navigation.BookingConfirmedRoute
 import eg.seero.feature.booking.navigation.BookingRoute
@@ -339,6 +340,9 @@ class AppNavHostRootsTest {
             NavControllerDeepLinkDestinations(
                 nav,
                 AppLanguageState(stored = MutableStateFlow(AppLanguage.ARABIC), store = {}, scope = languageScope),
+                languageScope,
+                BookingLinkResolver(isKept = { false }, heldRef = { null }),
+                {},
             )
         onUi { destinations.openCollection(COLLECTION) }
         val withHold =

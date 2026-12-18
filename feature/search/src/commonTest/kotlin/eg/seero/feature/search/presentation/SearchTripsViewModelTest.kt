@@ -74,6 +74,46 @@ class SearchTripsViewModelTest {
             assertEquals(listOf("felucca/weekend"), reopened.trips.asSnapshot().map { it.title })
         }
 
+    /** MDL-M2: a search link's text replaces the last search (and its filter), searched at once, and reopens after. */
+    @Test
+    fun `a search link's text is searched at once - and becomes the last search`() =
+        runViewModelTest {
+            val last = LastSearch()
+            val first = searchVm(last = last)
+            first.onTextChange("felucca")
+            advanceUntilIdle()
+            first.selectFilter("weekend")
+
+            val repository = repository()
+            val linked =
+                SearchTripsViewModel(
+                    repository,
+                    FakeRecentSearchesStore(),
+                    waitlistMemory(),
+                    last,
+                    FakeHostListRepository(),
+                    linkQuery = "lake birds",
+                )
+            runCurrent()
+
+            assertEquals("lake birds", linked.uiState.value.text)
+            assertEquals("lake birds", linked.uiState.value.query)
+            assertNull(linked.uiState.value.filter, "the old search's filter is not the link's")
+            assertEquals(listOf("lake birds/null"), linked.trips.asSnapshot().map { it.title })
+            assertEquals("lake birds", searchVm(last = last).uiState.value.text, "reopened later")
+
+            val long =
+                SearchTripsViewModel(
+                    repository,
+                    FakeRecentSearchesStore(),
+                    waitlistMemory(),
+                    LastSearch(),
+                    FakeHostListRepository(),
+                    linkQuery = "x".repeat(120),
+                )
+            assertEquals(SearchLimits.MAX_QUERY_LENGTH, long.uiState.value.text.length, "cut to the field's limit")
+        }
+
     @Test
     fun `a cleared field is what reopens - nothing searched`() =
         runViewModelTest {

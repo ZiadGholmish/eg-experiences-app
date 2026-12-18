@@ -24,7 +24,9 @@ import eg.seero.core.network.install.InstallRegistrar
 import eg.seero.core.network.version.UpgradeRequiredSignal
 import eg.seero.core.testing.TEST_BASE_URL
 import eg.seero.core.testing.runKoinGraphTest
+import eg.seero.deeplink.BookingLinkResolver
 import eg.seero.deeplink.DeepLinkParser
+import eg.seero.deeplink.WebPageOpener
 import eg.seero.feature.auth.di.AuthConfig
 import eg.seero.feature.settings.navigation.AppUpdates
 import io.ktor.client.HttpClient
@@ -96,6 +98,9 @@ class AppKoinGraphTest {
     private fun Koin.resolvesAppBindings() {
         get<ApiConfig>()
         get<DeepLinkParser>()
+        // MDL-M2: a booking link's lookup and the browser it falls back to (constructed only).
+        get<BookingLinkResolver>()
+        get<WebPageOpener>()
         get<DataStore<Preferences>>()
         get<AppErrorController>()
         get<LanguageTagProvider>()
