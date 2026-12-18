@@ -50,12 +50,13 @@ fun NavGraphBuilder.bookingScreen(
  * The held seats, their countdown and the checkout (M3-M1). [onEnded] is called once the hold is over, [holdExpired]
  * true when it ran out and false when the user released it (or left while a payment was under way); wire it to
  * [returnToDateSelection]. [onPaid] once the booking reads paid: wire it to [navigateToPaidBooking]. [onSignIn] when
- * paying needs a sign-in: open the sign-in sheet over this screen (feature:auth), which comes back to it.
+ * paying needs a sign-in: open the sign-in sheet over this screen (feature:auth), which comes back to it. It gets the
+ * booking's contact as the payer typed it (GAP-M1), for a first sign-in's "One more step" to start with.
  */
 fun NavGraphBuilder.holdScreen(
     onEnded: (holdExpired: Boolean) -> Unit,
     onPaid: (ref: String) -> Unit,
-    onSignIn: () -> Unit,
+    onSignIn: (contactName: String?, contactPhone: String?) -> Unit,
     reminderPrompt: (@Composable (onDone: () -> Unit) -> Unit)? = null,
 ) {
     composable<HoldRoute> { entry ->

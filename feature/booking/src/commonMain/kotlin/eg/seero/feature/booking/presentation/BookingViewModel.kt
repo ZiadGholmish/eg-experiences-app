@@ -377,7 +377,14 @@ internal class BookingViewModel(
                     _uiState.update {
                         it.copy(
                             isPlacingHold = false,
-                            held = route.copy(note = request.note, pickupId = request.pickupId, offeredPromoCode = offered),
+                            held =
+                                route.copy(
+                                    note = request.note,
+                                    pickupId = request.pickupId,
+                                    offeredPromoCode = offered,
+                                    // GAP-M1: what was just typed, for the checkout's payer fields.
+                                    guestName = request.guest.name,
+                                ),
                             heldAlready = true,
                         )
                     }
@@ -475,6 +482,8 @@ internal class BookingViewModel(
         promoDiscountPiastres = seats.promo?.discount?.amountPiastres,
         offeredPromoCode = refusedPromo?.first,
         offeredPromoRefusal = refusedPromo?.second,
+        // GAP-M1: the contact typed here is the payer too; checkout starts with it.
+        guestName = request.guest.name,
     )
 
     /**

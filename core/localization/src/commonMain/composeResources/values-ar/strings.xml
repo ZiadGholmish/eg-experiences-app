@@ -490,6 +490,9 @@
     <string name="auth_privacy_note">بنستخدم اسمك ورقمك للحجوزات بس، وعشان المضيف يقدر يكلمك.</string>
     <string name="auth_profile_title">فاضل خطوة صغيرة</string>
     <string name="auth_profile_body">محتاجين اسمك ورقم موبايلك عشان المضيف يعرف مين جاي ويكلمك يوم الرحلة.</string>
+    <!-- GAP-M1: لما الحساب ناقصه الاسم بس، أو الموبايل بس. -->
+    <string name="auth_profile_body_name">محتاجين اسمك عشان المضيف يعرف مين جاي.</string>
+    <string name="auth_profile_body_phone">محتاجين رقم موبايلك عشان المضيف يكلمك يوم الرحلة.</string>
     <string name="auth_profile_name">الاسم بالكامل</string>
     <string name="auth_profile_phone">رقم الموبايل</string>
     <string name="auth_profile_save">احفظ</string>

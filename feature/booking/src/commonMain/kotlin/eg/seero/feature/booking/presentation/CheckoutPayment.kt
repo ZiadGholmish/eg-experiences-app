@@ -96,8 +96,17 @@ internal data class PayerForm(
     val isValid: Boolean get() = nameValid && phoneValid
 
     companion object {
-        /** The hold's own phone, if it is a mobile, as the form's first number: usually the one that pays. */
-        fun prefilled(guestPhone: String): PayerForm =
-            PayerForm(phone = PhoneNumbers.normalizeMobile(guestPhone).takeIf(PhoneNumbers::isEgyptianMobile).orEmpty())
+        /**
+         * The hold's own phone, if it is a mobile, as the form's first number: usually the one that pays. GAP-M1: and the
+         * name the hold was made under, so the booking's contact is typed once (both stay editable).
+         */
+        fun prefilled(
+            guestPhone: String,
+            guestName: String? = null,
+        ): PayerForm =
+            PayerForm(
+                name = guestName?.let(PersonName::clean).orEmpty(),
+                phone = PhoneNumbers.normalizeMobile(guestPhone).takeIf(PhoneNumbers::isEgyptianMobile).orEmpty(),
+            )
     }
 }

@@ -217,12 +217,102 @@ class CheckoutViewModelTest {
             assertEquals(PaymentStep.Choosing, vm.uiState.value.payment)
             assertTrue(repo.payments.isEmpty())
 
-            // Back from the sheet, signed in: the next tap pays.
+            // GAP-M1 (user 2026-12-18): the sheet covers the screen; back from it signed in, the payment goes on by itself.
             vm.onSignInShown()
+            vm.onStop()
             repo.session.value = FakeBookingRepository.SIGNED_IN
-            vm.pay()
+            runCurrent()
+            assertTrue(repo.payments.isEmpty(), "nothing starts under the sign-in sheet")
+            vm.onStart()
             runCurrent()
             assertEquals(1, repo.payments.size)
+            assertEquals(
+                "Nada Hassan",
+                repo.payments
+                    .single()
+                    .second.payer.name,
+            )
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M1 - the sign-in sheet closed signed out - nothing is paid - nor after a later sign-in`() =
+        runViewModelTest {
+            val repo = repository(signedIn = false)
+            val vm = started(repo)
+            vm.onPayerNameChange("Nada Hassan")
+            vm.pay()
+            runCurrent()
+            vm.onSignInShown()
+            vm.onStop()
+
+            // Closed: back signed out. The person decides again.
+            vm.onStart()
+            runCurrent()
+            // A sign-in made some other way later (Profile tab) does not pay.
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+
+            assertTrue(repo.payments.isEmpty())
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M1 - after a first sign-in the payment waits for the profile sheet - then goes on`() =
+        runViewModelTest {
+            val repo = repository(signedIn = false)
+            val vm = started(repo)
+            vm.onPayerNameChange("Nada Hassan")
+            vm.pay()
+            runCurrent()
+            vm.onSignInShown()
+            vm.onStop()
+
+            // Signed in without a phone: "One more step" shows over the checkout.
+            repo.session.value = FakeBookingRepository.SIGNED_IN.copy(profileComplete = false)
+            vm.onStart()
+            runCurrent()
+            assertTrue(repo.payments.isEmpty(), "the hosted checkout must not open over the profile sheet")
+
+            // Saved: complete, the payment goes on without a tap.
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+            assertEquals(1, repo.payments.size)
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M1 - after Later the person left the checkout - coming back complete starts nothing`() =
+        runViewModelTest {
+            val repo = repository(signedIn = false)
+            val vm = started(repo)
+            vm.onPayerNameChange("Nada Hassan")
+            vm.pay()
+            runCurrent()
+            vm.onSignInShown()
+            vm.onStop()
+            repo.session.value = FakeBookingRepository.SIGNED_IN.copy(profileComplete = false)
+            vm.onStart()
+            runCurrent()
+
+            // "Later", then another tab: the checkout is hidden signed in; the profile is completed there.
+            vm.onStop()
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+            vm.onStart()
+            runCurrent()
+
+            assertTrue(repo.payments.isEmpty())
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M1 - the booking's name and phone are the payer's from the start`() =
+        runViewModelTest {
+            val vm = started(repository(signedIn = false), route = hold.copy(guestName = " Sara Ali "))
+
+            assertEquals("Sara Ali", vm.uiState.value.payer.name)
+            assertEquals("01012345678", vm.uiState.value.payer.phone)
             vm.onStop()
         }
 
@@ -384,6 +474,13 @@ class CheckoutViewModelTest {
 
             assertTrue(vm.uiState.value.signInRequested)
             assertNull(vm.uiState.value.paymentError)
+
+            // GAP-M1: back from the sheet under the same token (never signed out), nothing is retried by itself.
+            vm.onSignInShown()
+            vm.onStop()
+            vm.onStart()
+            runCurrent()
+            assertEquals(1, repo.payments.size)
             vm.onStop()
         }
 

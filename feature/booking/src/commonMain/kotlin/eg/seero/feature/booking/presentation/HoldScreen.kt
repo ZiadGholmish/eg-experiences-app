@@ -112,7 +112,8 @@ import org.koin.core.parameter.parametersOf
  * picked method's fields and the pay button; since MV-M4 also test cash, last, where the server lists it, which
  * confirms at once and hands over with [onPaid] without any checkout. Paying opens the provider's hosted checkout ([browser]);
  * the screen then waits for the booking to read CONFIRMED and hands over with [onPaid]. Paying needs
- * a sign-in: [onSignIn] opens the sign-in sheet, and the screen is back under it afterwards.
+ * a sign-in: [onSignIn] opens the sign-in sheet with the payer's name and phone (GAP-M1: a first sign-in's profile sheet
+ * starts with them), and the screen is back under it afterwards, where the payment goes on by itself.
  *
  * Text first: the countdown and the total come with the route and draw at once; the summary (title,
  * date, party, where the bus leaves) arrives with `GET /bookings/{ref}`, its thumbnail size reserved.
@@ -129,7 +130,7 @@ internal fun HoldScreen(
     onEnded: (holdExpired: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onPaid: (ref: String) -> Unit = {},
-    onSignIn: () -> Unit = {},
+    onSignIn: (contactName: String?, contactPhone: String?) -> Unit = { _, _ -> },
     alreadyHeldNotice: Boolean = false,
     onAlreadyHeldNoticeSeen: () -> Unit = {},
     offeredPromoCode: String? = null,
@@ -197,7 +198,8 @@ internal fun HoldScreen(
     LaunchedEffect(state.signInRequested) {
         if (!state.signInRequested) return@LaunchedEffect
         viewModel.onSignInShown()
-        signIn()
+        // GAP-M1: the payer's fields, already checked by the pay button, so the profile sheet does not ask for them again.
+        signIn(state.payer.cleanName, state.payer.cleanPhone)
     }
 
     // System back and the iOS back gesture ask first too, like the top bar's arrow.
