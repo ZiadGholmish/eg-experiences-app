@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /** The sticky bar's button, in the handoff's three states: "Choose a date" → "Continue" → "Sold out". */
-internal enum class TripCta { ChooseDate, Continue, SoldOut }
+internal enum class TripCta { ChooseDate, Continue, SoldOut, NoDates }
 
 internal data class TripDetailUiState(
     /** The list card for this trip, if the user came from the list: text to show while [trip] loads. */
@@ -97,7 +97,12 @@ internal data class TripDetailUiState(
      */
     val cta: TripCta
         get() {
-            val selected = selectedDeparture ?: return if (nothingBookable) TripCta.SoldOut else TripCta.ChooseDate
+            val selected =
+                selectedDeparture ?: return when {
+                    nothingBookable -> TripCta.SoldOut
+                    noDateToPick -> TripCta.NoDates
+                    else -> TripCta.ChooseDate
+                }
             return if (selected.availability == DateAvailability.Open) TripCta.Continue else TripCta.SoldOut
         }
 
@@ -110,7 +115,7 @@ internal data class TripDetailUiState(
     val ctaEnabled: Boolean
         get() =
             when (cta) {
-                TripCta.SoldOut -> false
+                TripCta.SoldOut, TripCta.NoDates -> false
                 TripCta.Continue -> !liveDeparturesLoading
                 TripCta.ChooseDate -> !liveDeparturesLoading && trip != null
             }
@@ -129,6 +134,14 @@ internal data class TripDetailUiState(
             trip?.let { return if (it.dates.isNotEmpty()) it.dates.allFull() else it.nextDeparture?.soldOut == true }
             return preview?.nextDeparture?.soldOut == true
         }
+
+    /**
+     * The trip and its dates have answered and none can be picked (none listed, or all cancelled or closed): the button
+     * reads "No dates yet", disabled (Dec 2026). It used to read "Choose a date" and scroll to the band, which says why,
+     * but an enabled button with nothing behind it read as broken. The band still explains.
+     */
+    val noDateToPick: Boolean
+        get() = trip != null && !liveDeparturesLoading && departures.none { it.isSelectable() }
 
     /** The date "Continue" books. Null unless the selected date is bookable, so sold out never continues. */
     val continueDepartureId: String?

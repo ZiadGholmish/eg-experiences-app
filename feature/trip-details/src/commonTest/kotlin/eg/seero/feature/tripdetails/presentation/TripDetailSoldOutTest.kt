@@ -74,14 +74,24 @@ class TripDetailSoldOutTest {
 
     /** Nothing full, nothing open: not "sold out"; the button takes the reader to the band, which says why. */
     @Test
-    fun `only cancelled and closed dates are not sold out`() =
+    fun `only cancelled and closed dates are not sold out and leave no date to pick`() =
         runViewModelTest {
             val dates = saturdays().take(2).let { (a, b) -> listOf(a.cancelled(), b.closed()) }
             val vm = open(repo(dates))
             advanceUntilIdle()
 
-            assertEquals(TripCta.ChooseDate, vm.uiState.value.cta)
-            assertTrue(vm.uiState.value.ctaEnabled)
+            assertEquals(TripCta.NoDates, vm.uiState.value.cta)
+            assertFalse(vm.uiState.value.ctaEnabled)
+        }
+
+    @Test
+    fun `a trip with no dates at all reads no dates yet and is disabled`() =
+        runViewModelTest {
+            val vm = open(repo(emptyList()))
+            advanceUntilIdle()
+
+            assertEquals(TripCta.NoDates, vm.uiState.value.cta)
+            assertFalse(vm.uiState.value.ctaEnabled)
         }
 
     @Test
