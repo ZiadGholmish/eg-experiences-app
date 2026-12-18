@@ -847,12 +847,12 @@ class TripDetailScreenshotTest {
     }
 
     /**
-     * MP-M3: every reviewer's name opens their profile page, the public one with its id and a private one (no
-     * `authorPublicId`) with null; both are buttons labelled "Open <name>’s profile". A UI test (no golden).
+     * GAP-M2: only a reviewer with an `authorPublicId` has a name that opens their profile page, with that id, as a
+     * button labelled "Open <name>’s profile"; a private one (no id) is plain text. A UI test (no golden).
      */
     @Config(qualifiers = "en-w360dp-h1000dp-xhdpi")
     @Test
-    fun `every reviewer name opens the profile page - public with its id - private with null`() {
+    fun `only a public reviewer name opens the profile page - with its id - a private one is plain`() {
         val opened = mutableListOf<String?>()
         snap(null, AppLanguage.ENGLISH, scrollTo = TripSection.Reviews, onTravellerClick = { opened += it }) {
             serve(payload(AppLanguage.ENGLISH), departures(AppLanguage.ENGLISH), detail = { trip ->
@@ -865,15 +865,12 @@ class TripDetailScreenshotTest {
             })
         }
         val links = compose.onAllNodesWithTag(REVIEW_AUTHOR_LINK_TAG)
-        links.assertCountEquals(PREVIEWED_REVIEWS)
+        links.assertCountEquals(1)
         links[0].performClick()
-        links[1].performClick()
-        assertEquals(listOf("p-1", null), opened)
-        listOf(0 to "Nada H.", 1 to "Mahmoud A.").forEach { (index, author) ->
-            val node = links[index].fetchSemanticsNode()
-            assertEquals("Open $author’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
-            assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
-        }
+        assertEquals(listOf<String?>("p-1"), opened)
+        val node = links[0].fetchSemanticsNode()
+        assertEquals("Open Nada H.’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
+        assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
     }
 
     /** The trip's reviews counted as exactly the ones previewed. */
@@ -1057,8 +1054,6 @@ class TripDetailScreenshotTest {
 
         const val SLUG = "burullus-dawn"
 
-        /** The seeded payload's review preview (the server's 3). */
-        const val PREVIEWED_REVIEWS = 3
         const val SETTLE_MS = 1_000L
         const val LOTTIE_LOAD_TIMEOUT_MS = 10_000L
         val UNREACHABLE_PHOTOS = (1..3).map { ImageDto(url = "http://127.0.0.1:9/photo-$it.png", width = 900, height = 560) }

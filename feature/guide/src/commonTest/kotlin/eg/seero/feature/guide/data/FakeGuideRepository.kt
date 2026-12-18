@@ -30,6 +30,11 @@ internal class FakeGuideRepository(
     val calls = mutableListOf<String>()
     var loads = 0
 
+    /** `getMe`'s phone (GAP-M2); null by default, as an account with none or an answer that failed. */
+    var accountPhoneAnswer: suspend () -> String? = { null }
+
+    override suspend fun accountPhone(): String? = accountPhoneAnswer()
+
     override suspend fun load(): AppResult<GuideProfileDto?> {
         loads++
         return loadAnswer().also {

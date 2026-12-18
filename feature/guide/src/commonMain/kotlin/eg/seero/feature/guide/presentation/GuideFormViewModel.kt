@@ -90,6 +90,21 @@ internal class GuideFormViewModel(
         // After the process was recreated here, "no profile in memory" does not mean "no profile": read it first, so an
         // edit is never sent as a create (which would meet CONFLICT and drop what was typed).
         if (!repository.known) load()
+        if (existing == null) prefillPhone()
+    }
+
+    /**
+     * GAP-M2: a new profile's WhatsApp number starts from the account's phone (Profile → Personal info), as its name starts
+     * from the account's name. Only into an empty field of a new profile, so neither a number typed meanwhile nor a
+     * profile read meanwhile is overwritten; a phone that is not an Egyptian mobile (an older account's) is left out
+     * rather than shown with an error the guide did not cause.
+     */
+    private fun prefillPhone() {
+        viewModelScope.launch {
+            val phone = repository.accountPhone()?.let(PhoneNumbers::normalizeMobile) ?: return@launch
+            if (PhoneNumbers.mobileProblem(phone) != null) return@launch
+            _uiState.update { if (it.editing || it.phone.isNotBlank()) it else it.copy(phone = phone) }
+        }
     }
 
     /** Reads the profile; also "Try again". */

@@ -33,6 +33,7 @@ wins.
 | `typescale.body / bodySmall` | `typography.bodyLarge / bodyMedium` | `theme/SeeroType.kt` |
 | `typescale.label / labelSmall` | `typography.labelLarge / labelMedium` | `theme/SeeroType.kt` |
 | `typescale.overline` | `SeeroTheme.type.overline` + `Overline()` | `theme/SeeroType.kt` |
+| (no token) | `typography.displayLarge / displayMedium / headlineLarge / headlineSmall / titleSmall / labelSmall`: Material's sizes and weights on the Seero family and Arabic rules (GAP-M2; before, Roboto) | `theme/SeeroType.kt` |
 | price (product style) | `SeeroTheme.type.price` | `theme/SeeroType.kt` |
 | wordmark (Home app bar, M4-M1) | `SeeroTheme.type.wordmark` | `theme/SeeroType.kt` |
 | `ref.typeface.plain / arabic` | Manrope / IBM Plex Sans Arabic, chosen by `SeeroLocale` | `theme/SeeroFonts.kt` |

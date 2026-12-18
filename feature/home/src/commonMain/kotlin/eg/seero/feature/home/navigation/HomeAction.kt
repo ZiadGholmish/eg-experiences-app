@@ -34,8 +34,8 @@ sealed interface HomeAction {
 
     /**
      * A review card's author name (MP-M2): the profile page of the traveller [publicId] (`HomeReview.authorPublicId`,
-     * sent only while that profile is public). MP-M3: every name opens it, with null for a private author, which the
-     * profile page shows as "This account is private" without a request. The rest of the card still opens its trip.
+     * sent only while that profile is public). Since GAP-M2 only a name with that id is a link (a private author's is
+     * plain text), so [publicId] is set; it stays nullable as the profile route's is. The rest of the card still opens its trip.
      */
     data class OpenTraveller(
         val publicId: String?,

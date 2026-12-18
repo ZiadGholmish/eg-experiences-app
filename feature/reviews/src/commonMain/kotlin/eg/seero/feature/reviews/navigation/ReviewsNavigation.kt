@@ -32,9 +32,9 @@ data class ReviewsRoute(
 
 /**
  * "See all reviews" (M4-M11): a trip's or a host's reviews, paged, with sort, star and (a host's) Trip
- * filters, opened from the trip page or the host page. MP-M2/MP-M3: a reviewer's name opens their profile page
- * ([onTravellerClick]) with the review's `authorPublicId`, or null for a private author ("This account is private",
- * shown without a request); it opens nothing else.
+ * filters, opened from the trip page or the host page. MP-M2: a reviewer's name opens their profile page
+ * ([onTravellerClick]) with the review's `authorPublicId`; a review without one has a plain name (GAP-M2). It opens
+ * nothing else.
  */
 fun NavGraphBuilder.reviewsScreen(
     onBack: () -> Unit,

@@ -514,7 +514,12 @@ internal fun AppNavHost(
                 // booking may be rated (its own `canReview`, MV-M13), the review page, on top; Back returns to where it
                 // was opened.
                 bookingConfirmedScreen(
-                    onDone = { navController.popToRoot(tab) },
+                    // GAP-M2: "My trips" after paying leaves the booking flow (this tab back to its root) and shows the
+                    // My trips tab, which reads its bookings again on coming forward, so the new one is there.
+                    onDone = {
+                        navController.popToRoot(tab)
+                        tabs.select(AppTab.MyTrips)
+                    },
                     onBack = { navController.popBackStack() },
                     onViewTrip = navController::navigateToTripDetail,
                     onRateTrip = { ref, title -> navController.navigateToWriteReview(ref, title) },

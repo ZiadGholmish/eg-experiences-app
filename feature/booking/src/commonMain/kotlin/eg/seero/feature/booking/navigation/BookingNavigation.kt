@@ -122,8 +122,8 @@ fun NavController.openHeldSeats(hold: HoldRoute) =
     }
 
 /**
- * The booking's ticket. [onBack] is its bar's back button; [onDone] the "Trips" button after paying (wire it back to
- * the tab's root). Opened as details (MV-M6, [navigateToBookingDetails]): [onViewTrip] opens the trip's page (slug),
+ * The booking's ticket. [onBack] is its bar's back button; [onDone] the "My trips" button after paying (GAP-M2:
+ * wire it to the My trips tab). Opened as details (MV-M6, [navigateToBookingDetails]): [onViewTrip] opens the trip's page (slug),
  * and [onRateTrip] the review page of booking `ref` (feature:reviews), offered when the booking may be reviewed.
  */
 fun NavGraphBuilder.bookingConfirmedScreen(

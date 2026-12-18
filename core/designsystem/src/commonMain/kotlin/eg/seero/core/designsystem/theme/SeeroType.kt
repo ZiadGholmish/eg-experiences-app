@@ -63,6 +63,10 @@ private fun style(
 private const val TRACKING_TIGHT = -.02f
 private const val TRACKING_OVERLINE = .1f
 
+// Material's 0.1sp on 14sp and 0.5sp on 11sp, in em like every other Seero style.
+private const val TRACKING_TITLE_SMALL = .007f
+private const val TRACKING_LABEL_SMALL = .045f
+
 internal fun seeroTypography(
     family: FontFamily,
     arabic: Boolean,
@@ -106,6 +110,17 @@ internal fun seeroTypography(
     // throws ("Cannot perform operation for Em and Sp") the moment a labelled field gets text or
     // focus. Sized as Material's floating label (12sp), on the Seero family and rules.
     bodySmall = style(family, size = 12f, weight = FontWeight.Normal, lineHeight = 1.4f, arabic = arabic),
+    // Not tokens either (GAP-M2): the slots tokens.json leaves open. Left to Material they were drawn in Roboto, with sp
+    // letter-spacing and no Arabic rules ("My trips", "Sign in to Seero", the inbox rows, every titleSmall label). Each
+    // keeps Material's own size, leading, weight and tracking (converted to em), on the Seero family and rules.
+    displayLarge = style(family, size = 57f, weight = FontWeight.Normal, lineHeight = 1.12f, arabic = arabic),
+    displayMedium = style(family, size = 45f, weight = FontWeight.Normal, lineHeight = 1.16f, arabic = arabic),
+    headlineLarge = style(family, size = 32f, weight = FontWeight.Normal, lineHeight = 1.25f, arabic = arabic),
+    headlineSmall = style(family, size = 24f, weight = FontWeight.Normal, lineHeight = 1.33f, arabic = arabic),
+    titleSmall =
+        style(family, size = 14f, weight = FontWeight.Medium, lineHeight = 1.43f, tracking = TRACKING_TITLE_SMALL, arabic = arabic),
+    labelSmall =
+        style(family, size = 11f, weight = FontWeight.Medium, lineHeight = 1.45f, tracking = TRACKING_LABEL_SMALL, arabic = arabic),
 )
 
 internal fun seeroExtendedType(

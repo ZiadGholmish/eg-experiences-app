@@ -100,6 +100,27 @@ class GuideRepositoryTest {
         }
 
     @Test
+    fun `the account's phone comes from getMe - a failure is none`() =
+        runTest {
+            var fail = false
+            val (repository, _) =
+                setUp {
+                    if (fail) {
+                        HttpStatusCode.InternalServerError to error("INTERNAL")
+                    } else {
+                        HttpStatusCode.OK to """{"success":true,"data":{"id":"$ACCOUNT_ID","name":"Menna Hassan",""" +
+                            """"phone":"01012345678","locale":"ar","providers":["google"],"profileComplete":true},"error":null}"""
+                    }
+                }
+
+            assertEquals("01012345678", repository.accountPhone())
+            assertEquals(HttpMethod.Get, requests.single().method)
+            assertEquals("me", requests.single().path)
+            fail = true
+            assertNull(repository.accountPhone())
+        }
+
+    @Test
     fun `create posts the profile - then refreshes the sign-in so later requests carry GUIDE`() =
         runTest {
             val (repository, _) =
@@ -326,6 +347,7 @@ class GuideRepositoryTest {
                 """"createdAt":"2026-12-09T08:00:00Z"},"error":null}"""
 
         /** openapi `GuideProfileEnvelope`, every field of `GuideProfile` set. */
+        const val ACCOUNT_ID = "0b8e3c1a-7d2f-4e9a-8c41-5f6a2b9d0e17"
         const val PROFILE =
             """{"success":true,"data":{"id":"5f0c7a52-3c1e-4c55-9d0b-2f3c8e1a7b44","name":"Menna Hassan","phone":"01012345678",""" +
                 """"city":"Alexandria","languages":["ar","en"],"bio":"Guiding since 2018.",""" +

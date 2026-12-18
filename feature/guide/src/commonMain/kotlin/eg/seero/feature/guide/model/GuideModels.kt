@@ -62,3 +62,12 @@ internal object GuideLimits {
     /** How far ahead a day can be marked (openapi `setMyGuideUnavailableDays`: today up to 365 days ahead). */
     const val DAYS_AHEAD = 365
 }
+
+/**
+ * openapi `Account` (`getMe`), only the phone (GAP-M2): a new guide profile's WhatsApp number starts from it. Its own copy,
+ * as feature:booking and feature:settings have theirs: a feature never imports another's types. Absent until set.
+ */
+@Serializable
+internal data class AccountPhoneDto(
+    val phone: String? = null,
+)

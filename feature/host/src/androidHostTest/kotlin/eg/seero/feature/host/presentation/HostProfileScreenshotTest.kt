@@ -225,12 +225,12 @@ class HostProfileScreenshotTest {
         snap("host_not_available", language, FakeHostRepository(hostBySlug = { NOT_FOUND }, listFiltered = { NOT_FOUND }))
 
     /**
-     * MP-M3: every reviewer's name opens their profile page, the public one with its id and a private one (no
-     * `authorPublicId`) with null; both are buttons labelled "Open <name>’s profile".
+     * GAP-M2: only a reviewer with an `authorPublicId` has a name that opens their profile page, with that id, as a
+     * button labelled "Open <name>’s profile"; a private one (no id) is plain text.
      */
     @Config(qualifiers = "en-w360dp-h1400dp-xhdpi")
     @Test
-    fun `every reviewer name opens the profile page - public with its id - private with null`() {
+    fun `only a public reviewer name opens the profile page - with its id - a private one is plain`() {
         val host =
             ashraf(arabic = false).let { h ->
                 h.copy(
@@ -254,15 +254,12 @@ class HostProfileScreenshotTest {
             onTravellerClick = { opened += it },
         )
         val links = compose.onAllNodesWithTag(REVIEW_AUTHOR_LINK_TAG)
-        links.assertCountEquals(host.reviews.size)
+        links.assertCountEquals(1)
         links[0].performClick()
-        links[1].performClick()
-        assertEquals(listOf("p-1", null), opened)
-        listOf(0 to "Mahmoud A.", 1 to "Salma K.").forEach { (index, author) ->
-            val node = links[index].fetchSemanticsNode()
-            assertEquals("Open $author’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
-            assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
-        }
+        assertEquals(listOf<String?>("p-1"), opened)
+        val node = links[0].fetchSemanticsNode()
+        assertEquals("Open Mahmoud A.’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
+        assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
     }
 
     // ---------- Fixtures and plumbing ----------

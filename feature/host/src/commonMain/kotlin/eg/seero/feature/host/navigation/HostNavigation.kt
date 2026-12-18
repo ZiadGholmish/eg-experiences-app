@@ -39,8 +39,8 @@ data class HostProfileRoute(
  *
  * [onSignIn] (MP-M1) opens the sign-in sheet when a guest taps a trip's heart.
  *
- * [onTravellerClick] (MP-M2/MP-M3) opens a reviewer's profile page from their name: with the review's
- * `authorPublicId`, or null for a private author ("This account is private", shown without a request).
+ * [onTravellerClick] (MP-M2) opens a reviewer's profile page from their name, with the review's `authorPublicId`; a
+ * review without one has a plain name (GAP-M2).
  */
 fun NavGraphBuilder.hostProfileScreen(
     onBack: () -> Unit,

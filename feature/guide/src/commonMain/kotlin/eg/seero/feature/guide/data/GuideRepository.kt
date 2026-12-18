@@ -40,6 +40,12 @@ internal interface GuideRepository {
     /** The signed-in account's name, to start a new guide profile's name with. */
     val accountName: String?
 
+    /**
+     * The signed-in account's phone (`getMe`), to start a new guide profile's WhatsApp number with (GAP-M2); null when
+     * the account has none or it could not be read: only a head start, so a failure says nothing.
+     */
+    suspend fun accountPhone(): String?
+
     /** Reads the profile; a success with null when the account has none yet (NOT_FOUND). */
     suspend fun load(): AppResult<GuideProfileDto?>
 
@@ -110,6 +116,8 @@ internal class DefaultGuideRepository(
         kept.value = null
         _notice.value = null
     }
+
+    override suspend fun accountPhone(): String? = (api.me() as? AppResult.Success)?.data?.phone?.takeIf { it.isNotBlank() }
 
     override suspend fun load(): AppResult<GuideProfileDto?> {
         val signIn = session.currentSignIn

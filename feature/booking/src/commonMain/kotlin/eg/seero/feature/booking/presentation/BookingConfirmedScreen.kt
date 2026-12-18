@@ -29,13 +29,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -62,6 +65,7 @@ import eg.seero.core.designsystem.components.SeeroPrimaryButton
 import eg.seero.core.designsystem.components.SeeroSkeleton
 import eg.seero.core.designsystem.components.SeeroSkeletonBlock
 import eg.seero.core.designsystem.components.SeeroSkeletonLine
+import eg.seero.core.designsystem.components.SeeroStatusBarScrim
 import eg.seero.core.designsystem.format.SeeroFormat
 import eg.seero.core.designsystem.icon.SeeroIcons
 import eg.seero.core.designsystem.lifecycle.RefreshesOnReturn
@@ -78,6 +82,7 @@ import eg.seero.core.localization.generated.resources.booking_method_vf
 import eg.seero.core.localization.generated.resources.booking_party_count
 import eg.seero.core.localization.generated.resources.booking_total
 import eg.seero.core.localization.generated.resources.mytrips_rate_trip
+import eg.seero.core.localization.generated.resources.mytrips_title
 import eg.seero.core.localization.generated.resources.ticket_add_to_calendar
 import eg.seero.core.localization.generated.resources.ticket_change_date
 import eg.seero.core.localization.generated.resources.ticket_change_date_no_dates
@@ -135,12 +140,12 @@ import eg.seero.core.localization.generated.resources.ticket_whatsapp_host
 import eg.seero.core.localization.generated.resources.ticket_whatsapp_host_unnamed
 import eg.seero.core.localization.generated.resources.ticket_whatsapp_short
 import eg.seero.core.localization.generated.resources.ticket_where_to_stand
-import eg.seero.core.localization.generated.resources.trips_title
 import eg.seero.core.localization.isOffline
 import eg.seero.core.localization.isRetryable
 import eg.seero.core.localization.localizedMessage
 import eg.seero.core.network.ApiErrorCodes
 import eg.seero.feature.booking.model.BookingCancellationDto
+import eg.seero.feature.booking.model.BookingDeparturePlaceDto
 import eg.seero.feature.booking.model.BookingDto
 import eg.seero.feature.booking.model.PickupDto
 import eg.seero.feature.booking.model.laterReturnDate
@@ -172,7 +177,7 @@ import kotlin.time.Instant
  * Since MV-M6 it is also a booking's details, opened from My trips ([TicketEntry.Details]): the bar names the entry
  * and has a way back in every state (loading, error, not found); the details offer the trip's page and, when the
  * booking may be reviewed (`canReview` from `getBooking` since MV-M13, My trips' rule), "Rate your trip", instead of
- * the "Trips" button, which there would only repeat Back. Each return to the screen (back from the review page, the
+ * the "My trips" button, which there would only repeat Back. Each return to the screen (back from the review page, the
  * calendar, the app brought forward) reads the booking again without a skeleton, so a review just sent takes "Rate
  * your trip" away.
  *
@@ -325,7 +330,7 @@ internal data class TicketKept(
 
 /** How the ticket was opened (MV-M6): what its bar says and which way out it offers. */
 internal enum class TicketEntry {
-    /** Right after paying: "Booking confirmation", and "Trips" back to the tab's root. */
+    /** Right after paying: "Booking confirmation", and "My trips" (GAP-M2: the My trips tab, was "Trips" back to the tab's root). */
     Paid,
 
     /** A booking looked up later (a My trips row, a notification): "Booking details", and the trip's page. */
@@ -333,7 +338,7 @@ internal enum class TicketEntry {
 }
 
 /**
- * Where the ticket's buttons lead, all wired in `:composeApp`: [onBack] the bar's back button, [onDone] "Trips" after
+ * Where the ticket's buttons lead, all wired in `:composeApp`: [onBack] the bar's back button, [onDone] "My trips" after
  * paying, [onViewTrip] the trip's page (feature:trip-details), [onRateTrip] the review page (feature:reviews).
  */
 internal class TicketCallbacks(
@@ -358,34 +363,45 @@ private fun Ticket(
     dateChange: TicketDateChange = TicketDateChange(),
 ) {
     val ticket = booking.ticketState
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        TicketHeader(booking, ticket) { TicketBar(entry, actions.onBack, onHero = true) }
-        Column(
-            modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).padding(top = SeeroSpacing.gutter),
-            verticalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
-        ) {
-            // MR-M1: just moved from here; said first, so the code under it is read as the new one.
-            dateChange.movedTo?.let { MovedNotice(it) }
-            // First under the header: the thing the host scans, before anything else on the page.
-            BoardingSection(ticket, boarding, onRetryBoarding)
-            // MO-M1: the booking is the one kept on the phone; never passed off as live. MO-M3: offline, the banner says it.
-            KeptLine(kept)
-            booking.trip?.title?.let { title ->
-                Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+    val scroll = rememberScrollState()
+    var headerHeight by remember { mutableIntStateOf(0) }
+    val statusBarHeight = WindowInsets.statusBars.getTop(LocalDensity.current)
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+            TicketHeader(booking, ticket, Modifier.onSizeChanged { headerHeight = it.height }) {
+                TicketBar(entry, actions.onBack, onHero = true)
             }
-            TicketRows(booking)
-            // Where to stand matters only while there is a bus to catch; the server sends it on every status.
-            booking.departure
-                ?.whereToStand
-                ?.takeIf { it.isNotBlank() && ticket in BUS_AHEAD }
-                ?.let { WhereToStand(it) }
-            // MN-M1: what the booker asked the host, on every status (the server sends it as long as it is kept).
-            booking.note?.takeIf { it.isNotBlank() }?.let { TicketHostNote(it) }
-            TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline, pickup = pickup, dateChange = dateChange)
-            // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
-            CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
+            Column(
+                modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).padding(top = SeeroSpacing.gutter),
+                verticalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
+            ) {
+                // MR-M1: just moved from here; said first, so the code under it is read as the new one.
+                dateChange.movedTo?.let { MovedNotice(it) }
+                // First under the header: the thing the host scans, before anything else on the page.
+                BoardingSection(ticket, boarding, onRetryBoarding)
+                // MO-M1: the booking is the one kept on the phone; never passed off as live. MO-M3: offline, the banner says it.
+                KeptLine(kept)
+                booking.trip?.title?.let { title ->
+                    Text(text = title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                }
+                TicketRows(booking)
+                // Where to stand matters only while there is a bus to catch; the server sends it on every status.
+                if (ticket in BUS_AHEAD) WhereToStand(booking)
+                // MN-M1: what the booker asked the host, on every status (the server sends it as long as it is kept).
+                booking.note?.takeIf { it.isNotBlank() }?.let { TicketHostNote(it) }
+                TicketActions(booking, ticket, entry, actions, calendar, online = !kept.offline, pickup = pickup, dateChange = dateChange)
+                // Last, away from the ticket's own steps: a way back out of the booking, never the page's coral step.
+                CancelEntry(cancel.offer, cancel.onCancel, online = !kept.offline)
+            }
+            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
         }
-        Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+        // GAP-M2: the header runs under the status bar; once it has scrolled up past it, the rows would pass under the
+        // clock with nothing behind them (17 Dec run), so the trip page's strip fades in there.
+        val scrim =
+            remember(scroll, statusBarHeight) {
+                SeeroStatusBarScrim.Props(visible = { headerHeight > 0 && scroll.value >= headerHeight - statusBarHeight })
+            }
+        SeeroStatusBarScrim(props = scrim)
     }
 }
 
@@ -592,13 +608,14 @@ private val TicketState.noCodeReason: StringResource?
 private fun TicketHeader(
     booking: BookingDto,
     ticket: TicketState,
+    modifier: Modifier = Modifier,
     bar: @Composable () -> Unit,
 ) {
     val x = SeeroTheme.colors
     val arabic = SeeroTheme.locale.isArabic
     Column(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .clip(SeeroTheme.shapes.header)
                 .heroBackground()
@@ -780,13 +797,7 @@ private fun pickupValue(
 private fun departureValue(booking: BookingDto): String? {
     val departure = booking.departure ?: return null
     val time = departure.timeLocal?.takeIf { it.isNotBlank() }?.let(SeeroFormat::ltr)
-    val placeName = departure.placeName?.takeIf { it.isNotBlank() }
-    val city = departure.city?.takeIf { it.isNotBlank() }
-    val place =
-        when {
-            city != null && placeName != null -> stringResource(Res.string.ticket_value_comma, city, placeName)
-            else -> placeName ?: city
-        }
+    val place = departurePlace(departure)
     return when {
         time != null && place != null -> stringResource(Res.string.ticket_value_dash, time, place)
         else -> time ?: place
@@ -937,9 +948,28 @@ private fun PhoneValue(phone: String) {
     )
 }
 
-/** The gold "Where to stand" panel: the host's meeting instructions, as served (`departure.whereToStand`). */
+/** "Cairo, Abdel Moneim Riad": the departure point's city and place, either alone if the other is missing. */
 @Composable
-private fun WhereToStand(text: String) {
+private fun departurePlace(departure: BookingDeparturePlaceDto): String? {
+    val placeName = departure.placeName?.takeIf { it.isNotBlank() }
+    val city = departure.city?.takeIf { it.isNotBlank() }
+    return when {
+        city != null && placeName != null -> stringResource(Res.string.ticket_value_comma, city, placeName)
+        else -> placeName ?: city
+    }
+}
+
+/**
+ * The gold "Where to stand" panel (GAP-M2): first the place this booking boards at, its pickup (MK-B1), else the trip's
+ * departure point; then the host's meeting instructions when they wrote some (`departure.whereToStand`, the trip's own
+ * text: the contract has no notes per pickup). The pickup's time is in its row above, so it is not repeated. Nothing
+ * when there is neither a place nor instructions.
+ */
+@Composable
+private fun WhereToStand(booking: BookingDto) {
+    val place = booking.pickup?.let { pickupPlaceText(it.choice()) } ?: booking.departure?.let { departurePlace(it) }
+    val instructions = booking.departure?.whereToStand?.takeIf { it.isNotBlank() }
+    if (place == null && instructions == null) return
     val scheme = MaterialTheme.colorScheme
     Row(
         modifier =
@@ -947,7 +977,9 @@ private fun WhereToStand(text: String) {
                 .fillMaxWidth()
                 .clip(SeeroTheme.shapes.extraLarge)
                 .background(scheme.secondaryContainer)
-                .padding(horizontal = SeeroSpacing.lg, vertical = SeeroSpacing.lg),
+                .padding(horizontal = SeeroSpacing.lg, vertical = SeeroSpacing.lg)
+                .semantics(mergeDescendants = true) {}
+                .testTag(TICKET_WHERE_TO_STAND_TAG),
         horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
     ) {
         Icon(
@@ -962,7 +994,15 @@ private fun WhereToStand(text: String) {
                 style = MaterialTheme.typography.titleSmall,
                 color = scheme.onSecondaryContainer,
             )
-            Text(text = text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSecondaryContainer)
+            place?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSecondaryContainer,
+                    modifier = Modifier.testTag(TICKET_WHERE_TO_STAND_PLACE_TAG),
+                )
+            }
+            instructions?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium, color = scheme.onSecondaryContainer) }
         }
     }
 }
@@ -1092,7 +1132,7 @@ private fun TicketActions(
         ChangePickupEntry(pickup, entry, online)
         ChangeDateEntry(dateChange, entry, online)
         when (entry) {
-            TicketEntry.Paid -> SecondaryButton(SeeroIcons.Sailing, stringResource(Res.string.trips_title), actions.onDone)
+            TicketEntry.Paid -> SecondaryButton(SeeroIcons.Sailing, stringResource(Res.string.mytrips_title), actions.onDone)
             TicketEntry.Details -> {
                 if (booking.rateable) {
                     SecondaryButton(
@@ -1416,6 +1456,10 @@ internal const val TICKET_CALENDAR_TAG = "ticket_calendar"
 
 /** For tests (MN-M1): "Your note to the host". */
 internal const val TICKET_HOST_NOTE_TAG = "ticket_host_note"
+
+/** For tests (GAP-M2): the "Where to stand" panel and its place line. */
+internal const val TICKET_WHERE_TO_STAND_TAG = "ticket_where_to_stand"
+internal const val TICKET_WHERE_TO_STAND_PLACE_TAG = "ticket_where_to_stand_place"
 
 /** For tests (MK-M1): the pickup row's value and "Change pickup". */
 internal const val TICKET_PICKUP_TAG = "ticket_pickup"

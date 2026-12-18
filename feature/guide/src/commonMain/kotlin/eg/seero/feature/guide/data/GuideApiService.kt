@@ -2,6 +2,7 @@ package eg.seero.feature.guide.data
 
 import eg.seero.core.common.result.AppResult
 import eg.seero.core.network.callApi
+import eg.seero.feature.guide.model.AccountPhoneDto
 import eg.seero.feature.guide.model.CreateGuideProfileRequest
 import eg.seero.feature.guide.model.GuideAssignmentDto
 import eg.seero.feature.guide.model.GuideBoardRequest
@@ -35,6 +36,9 @@ internal class GuideApiService(
 ) {
     /** `getMyGuideProfile`: NOT_FOUND while the account has none. */
     suspend fun profile(): AppResult<GuideProfileDto> = callApi { client.get(PATH) }
+
+    /** `getMe`, for the account's phone (GAP-M2). */
+    suspend fun me(): AppResult<AccountPhoneDto> = callApi { client.get(ME) }
 
     /** `createMyGuideProfile` (201). */
     suspend fun create(request: CreateGuideProfileRequest): AppResult<GuideProfileDto> = callApi { client.post(PATH) { setBody(request) } }
@@ -122,6 +126,7 @@ internal class GuideApiService(
         const val ASSIGNMENTS = "guide/assignments"
         const val DEPARTURES = "guide/departures"
         const val IDEMPOTENCY_KEY = "Idempotency-Key"
+        const val ME = "me"
         const val PATH = "me/guide"
         const val PHOTO_PART = "photo"
         const val PHOTO_FILE = "photo.jpg"

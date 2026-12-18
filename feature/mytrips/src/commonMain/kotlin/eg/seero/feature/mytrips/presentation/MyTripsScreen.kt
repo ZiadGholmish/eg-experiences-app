@@ -212,7 +212,8 @@ private fun LazyListScope.signedOut(
 private fun Title(modifier: Modifier = Modifier) {
     Text(
         text = stringResource(Res.string.mytrips_title),
-        style = MaterialTheme.typography.headlineSmall,
+        // The tab titles' style, as Profile's (GAP-M2: headlineSmall was Roboto and lighter than its sibling tabs).
+        style = MaterialTheme.typography.headlineMedium,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.semantics { heading() }.padding(bottom = SeeroSpacing.sm),
     )

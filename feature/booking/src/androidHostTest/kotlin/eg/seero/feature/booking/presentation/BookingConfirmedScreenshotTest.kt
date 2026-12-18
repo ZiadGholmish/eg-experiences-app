@@ -52,6 +52,7 @@ import eg.seero.core.testing.reduceSystemMotion
 import eg.seero.feature.booking.data.BookingFixtures
 import eg.seero.feature.booking.data.FakeBookingRepository
 import eg.seero.feature.booking.data.KeptBooking
+import eg.seero.feature.booking.data.PickupFixtures
 import eg.seero.feature.booking.model.AppliedPromoDto
 import eg.seero.feature.booking.model.BookingDto
 import eg.seero.feature.booking.model.BookingReviewDto
@@ -134,9 +135,9 @@ class BookingConfirmedScreenshotTest {
     @Test
     fun cancelledWithHostEnglish() = shoot(AppLanguage.ENGLISH, Case.CancelledWithHost)
 
-    // ---------- From My trips (MV-M6): "Booking details" with a back button, the trip's page instead of "Trips" ----------
+    // ---------- From My trips (MV-M6): "Booking details" with a back button, the trip's page instead of "My trips" ----------
 
-    /** An upcoming booking: the ticket, then WhatsApp and "View trip"; no "Trips" (Back is the way to My trips). */
+    /** An upcoming booking: the ticket, then WhatsApp and "View trip"; no "My trips" (Back is the way there). */
     @Test
     fun detailsUpcomingArabic() = shoot(AppLanguage.ARABIC, Case.DetailsUpcoming)
 
@@ -191,7 +192,7 @@ class BookingConfirmedScreenshotTest {
     @Test
     fun detailsNotFoundEnglish() = shootNotFound(AppLanguage.ENGLISH)
 
-    /** MV-M6: the details' buttons hand over the booking's trip and reference; no "Trips" there, which Back repeats. */
+    /** MV-M6: the details' buttons hand over the booking's trip and reference; no "My trips" there, which Back repeats. */
     @Test
     fun `details - View trip and Rate call back with the booking's trip and reference - Back too`() {
         val trips = mutableListOf<String>()
@@ -215,7 +216,7 @@ class BookingConfirmedScreenshotTest {
             }
         }
         compose.onNodeWithText("Booking details").assertExists()
-        compose.onNodeWithText("Trips").assertDoesNotExist()
+        compose.onNodeWithText("My trips").assertDoesNotExist()
         compose.onNodeWithTag(TICKET_VIEW_TRIP_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(TICKET_RATE_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(TICKET_BACK_TAG).performScrollTo().performClick()
@@ -224,7 +225,7 @@ class BookingConfirmedScreenshotTest {
         assertEquals(1, backs)
     }
 
-    /** After paying: "Booking confirmation" and "Trips", no trip page or rating offered. */
+    /** After paying: "Booking confirmation" and "My trips" (GAP-M2), no trip page or rating offered. */
     @Test
     fun `after paying - Trips and no View trip or Rate`() {
         var done = 0
@@ -238,8 +239,45 @@ class BookingConfirmedScreenshotTest {
         compose.onNodeWithText("Booking confirmation").assertExists()
         compose.onNodeWithTag(TICKET_VIEW_TRIP_TAG).assertDoesNotExist()
         compose.onNodeWithTag(TICKET_RATE_TAG).assertDoesNotExist()
-        compose.onNodeWithText("Trips").performScrollTo().performClick()
+        compose.onNodeWithText("My trips").performScrollTo().performClick()
         assertEquals(1, done)
+    }
+
+    /**
+     * GAP-M2: "Where to stand" names the booking's own pickup (not the trip's first departure point), with the host's
+     * instructions under it; without a pickup the departure point; without instructions the place alone.
+     */
+    @Test
+    fun `where to stand - the booking's pickup heads the panel - the instructions under it`() {
+        val booking =
+            BookingFixtures
+                .heldBooking(status = "CONFIRMED", city = "Cairo", placeName = "Tahrir Square", whereToStand = "By the gate")
+                .copy(pickup = PickupFixtures.NASR_CITY.copy(placeName = "City Stars", city = "Nasr City"))
+        showTicket(booking)
+        compose.onNodeWithTag(TICKET_WHERE_TO_STAND_PLACE_TAG, useUnmergedTree = true).assertTextEquals("Nasr City, City Stars")
+        compose.onNodeWithText("By the gate", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `where to stand - no pickup and no instructions - the departure point alone`() {
+        showTicket(BookingFixtures.heldBooking(status = "CONFIRMED", city = "Cairo", placeName = "Tahrir Square"))
+        compose.onNodeWithTag(TICKET_WHERE_TO_STAND_PLACE_TAG, useUnmergedTree = true).assertTextEquals("Cairo, Tahrir Square")
+    }
+
+    @Test
+    fun `where to stand - not on a cancelled booking`() {
+        showTicket(BookingFixtures.heldBooking(status = "CANCELLED", whereToStand = "By the gate"))
+        compose.onNodeWithTag(TICKET_WHERE_TO_STAND_TAG).assertDoesNotExist()
+    }
+
+    private fun showTicket(booking: BookingDto) {
+        val viewModel = BookingConfirmedViewModel(REF, FakeBookingRepository(bookingByRef = { AppResult.Success(booking) }))
+        compose.setContent {
+            SeeroTheme(locale = SeeroLocale.English, reducedMotion = true) {
+                BookingConfirmedScreen(ref = REF, actions = TicketCallbacks(), viewModel = viewModel)
+            }
+        }
+        compose.waitForIdle()
     }
 
     /**

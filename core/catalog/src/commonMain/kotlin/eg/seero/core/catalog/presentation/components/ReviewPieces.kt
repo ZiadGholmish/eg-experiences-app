@@ -117,9 +117,9 @@ const val SEE_ALL_REVIEWS_TAG = "see_all_reviews"
  * none are drawn); a rating-only review has stars and no text. Since M3-M4 its photos when it has any,
  * and "Verified trip" when the server says so (M3-B7).
  *
- * MP-M3: when the caller wires a profile page ([onAuthorClick]) the author's name always opens it: with the review's
- * `authorPublicId` (a public profile), or with null when the server sent none (a private author, or one whose reviews
- * switch is off), which the profile page shows as "This account is private" without asking the server. With no
+ * When the caller wires a profile page ([onAuthorClick]) the author's name opens it only when the review has an
+ * `authorPublicId` (GAP-M2, openapi `getTraveller`: "the name is tappable only when that is present"); a private author,
+ * or one whose reviews switch is off, has plain text, so a tap never leads to a page with nothing on it. With no
  * [onAuthorClick] the name is plain text. [footer] goes under the rest: a traveller's profile names the trip each
  * review is about there.
  */
@@ -167,10 +167,9 @@ fun ReviewCard(
 
 /**
  * A review's author (MP-M2; the avatar and name were ReviewCard's own before): the tinted initial and the name. With
- * [Props.onOpenProfile] wired, the pair is one link to the author's profile page, handing over [Props.publicId] (null
- * for a private author: MP-M3, every name opens something). Public or not, the link looks and reads the same: the name
- * in primary, a 44dp-high touch area, a button with "Open Mona S.’s profile", so a private author is not singled out.
- * Without [Props.onOpenProfile], plain text.
+ * [Props.onOpenProfile] wired and a [Props.publicId], the pair is one link to the author's profile page: the name in
+ * primary, a 44dp-high touch area, a button with "Open Mona S.’s profile". Without either, plain text (GAP-M2: MP-M3
+ * made every name a link, and a private author's led to an empty page; the contract makes it tappable only with the id).
  *
  * Its second caller is Home's review card, which keeps the name to [Props.singleLine] (a rail's cards line up).
  */
@@ -192,8 +191,10 @@ fun ReviewAuthor(
 ) {
     val author = props.author
     val open = props.onOpenProfile
-    // No name, nothing to tap (the server signs every review, "A traveller" at least, so this is an old payload).
-    val link = author != null && open != null
+    // No name, nothing to tap (the server signs every review, "A traveller" at least, so this is an old payload). No public
+    // id, nothing to open: the profile is private or hides its reviews (GAP-M2).
+    val publicId = props.publicId
+    val link = author != null && open != null && publicId != null
     val openLabel = author?.let { stringResource(Res.string.review_author_open, it) }
     Row(
         modifier =
@@ -201,7 +202,7 @@ fun ReviewAuthor(
                 modifier
                     .heightIn(min = SeeroSpacing.minTouch)
                     .clip(SeeroTheme.shapes.small)
-                    .clickable(role = Role.Button, onClickLabel = openLabel) { open(props.publicId) }
+                    .clickable(role = Role.Button, onClickLabel = openLabel) { open(publicId) }
                     .testTag(REVIEW_AUTHOR_LINK_TAG)
             } else {
                 modifier
@@ -224,7 +225,7 @@ fun ReviewAuthor(
     }
 }
 
-/** For tests: a review author's name when it opens their profile page (MP-M2; every name since MP-M3). */
+/** For tests: a review author's name when it opens their profile page (MP-M2; only with a public id since GAP-M2). */
 const val REVIEW_AUTHOR_LINK_TAG = "review_author_link"
 
 /**

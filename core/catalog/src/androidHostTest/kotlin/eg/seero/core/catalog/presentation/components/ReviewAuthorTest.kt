@@ -37,9 +37,9 @@ import kotlin.test.assertEquals
 /**
  * MP-M2/MP-M3: a review's author name × {ar, en} × {light, dark}: a private author (no `authorPublicId`), a public one,
  * and a public one that reads "A traveller" / "مسافر" (an account with no name and a public profile, MP-B2 round 1).
- * Since MP-M3 all three are the same link (in primary, a 44dp touch area). Then the taps: every name is a button with
- * "Open <name>’s profile", the public one hands over its id and the private one null; with no profile page wired, a
- * name stays plain.
+ * Since GAP-M2 only the public ones are links (in primary, a 44dp touch area); the private one is plain text, as the
+ * contract says ("tappable only when `authorPublicId` is present"). Then the taps: a public name is a button with
+ * "Open <name>’s profile" handing over its id; with no profile page wired, a name stays plain.
  *
  * Record: `./gradlew :core:catalog:recordRoborazziAndroidHostTest`; verify: `verifyRoborazziAndroidHostTest`.
  */
@@ -63,7 +63,7 @@ class ReviewAuthorTest {
     fun authorsDarkEnglish() = snap(AppLanguage.ENGLISH, SeeroThemeName.Dark)
 
     @Test
-    fun `every name is a link - a public one hands over its id - a private one null - same role and label`() {
+    fun `only a public name is a link - it hands over its id - a private one is plain text`() {
         val opened = mutableListOf<String?>()
         compose.setContent {
             Themed(AppLanguage.ENGLISH) {
@@ -74,21 +74,18 @@ class ReviewAuthorTest {
             }
         }
         val links = compose.onAllNodesWithTag(REVIEW_AUTHOR_LINK_TAG)
-        links.assertCountEquals(2)
+        links.assertCountEquals(1)
         links[0].performClick()
-        links[1].performClick()
-        assertEquals(listOf(null, "p-2"), opened)
-        listOf(0 to "A traveller", 1 to "Mona S.").forEach { (index, name) ->
-            val node = links[index].fetchSemanticsNode()
-            assertEquals("Open $name’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
-            assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
-        }
+        assertEquals(listOf<String?>("p-2"), opened)
+        val node = links[0].fetchSemanticsNode()
+        assertEquals("Open Mona S.’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
+        assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
     }
 
     @Test
     fun `the Arabic label names the author`() {
         compose.setContent {
-            Themed(AppLanguage.ARABIC) { ReviewCard(review(author = "مسافر"), onAuthorClick = {}) }
+            Themed(AppLanguage.ARABIC) { ReviewCard(review(author = "مسافر", publicId = "p-1"), onAuthorClick = {}) }
         }
         val node = compose.onNodeWithTag(REVIEW_AUTHOR_LINK_TAG).fetchSemanticsNode()
         assertEquals("افتح بروفايل مسافر", node.config.getOrNull(SemanticsActions.OnClick)?.label)

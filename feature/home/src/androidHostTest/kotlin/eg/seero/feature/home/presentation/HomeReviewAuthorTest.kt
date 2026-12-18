@@ -40,10 +40,9 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 /**
- * MP-M2/MP-M3: Home's review card is itself a link to its trip; every reviewer's name is a link of its own, to the
- * public profile (`authorPublicId`) or, with no id, to the "This account is private" page (null). A tap on the name
- * opens the profile page and not the trip; a tap elsewhere still opens the trip. Goldens × {ar, en}: a public and a
- * private author, drawn the same.
+ * MP-M2: Home's review card is itself a link to its trip; a reviewer's name with an `authorPublicId` is a link of its
+ * own, to the public profile (GAP-M2: with no id the name is plain text). A tap on the name opens the profile page and
+ * not the trip; a tap elsewhere still opens the trip. Goldens × {ar, en}: a public author (a link) and a private one.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -66,19 +65,23 @@ class HomeReviewAuthorTest {
     }
 
     @Test
-    fun `a private author's name opens the private page - with null - as a button with the same label`() {
+    fun `only the public author's name is a link - a button with the profile label`() {
+        show(AppLanguage.ENGLISH) {}
+
+        val links = compose.onAllNodesWithTag(REVIEW_AUTHOR_LINK_TAG, useUnmergedTree = true)
+        links.assertCountEquals(1)
+        val node = links[0].fetchSemanticsNode()
+        assertEquals("Open Mona S.’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
+        assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
+    }
+
+    @Test
+    fun `a tap on a private author's name opens the trip - not a profile`() {
         val actions = mutableListOf<HomeAction>()
         show(AppLanguage.ENGLISH) { actions += it }
 
-        val links = compose.onAllNodesWithTag(REVIEW_AUTHOR_LINK_TAG, useUnmergedTree = true)
-        links.assertCountEquals(2)
-        links[1].performClick()
-        assertEquals(listOf<HomeAction>(HomeAction.OpenTraveller(null)), actions)
-        listOf(0 to "Mona S.", 1 to "A traveller").forEach { (index, name) ->
-            val node = links[index].fetchSemanticsNode()
-            assertEquals("Open $name’s profile", node.config.getOrNull(SemanticsActions.OnClick)?.label)
-            assertEquals(Role.Button, node.config.getOrNull(SemanticsProperties.Role))
-        }
+        compose.onNodeWithText("A traveller").performClick()
+        assertEquals(listOf<HomeAction>(HomeAction.OpenTrip("white-desert")), actions)
     }
 
     @Test

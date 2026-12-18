@@ -36,9 +36,8 @@ import eg.seero.feature.tripdetails.presentation.TripDetailScreen
  *
  * MP-M1: [onSignIn] opens the sign-in sheet when a guest taps the heart.
  *
- * MP-M2/MP-M3: [onTravellerClick] opens a reviewer's profile page from their name, usually feature:settings'
- * `navigateToTravellerProfile`: with the review's `authorPublicId`, or null for a private author ("This account is
- * private", shown without a request).
+ * MP-M2: [onTravellerClick] opens a reviewer's profile page from their name, usually feature:settings'
+ * `navigateToTravellerProfile`, with the review's `authorPublicId`; a review without one has a plain name (GAP-M2).
  */
 fun NavGraphBuilder.tripDetailScreen(
     onBack: () -> Unit,

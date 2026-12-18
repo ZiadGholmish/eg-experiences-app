@@ -1,20 +1,15 @@
 package eg.seero.feature.tripdetails.presentation
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -22,23 +17,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eg.seero.core.catalog.presentation.media.ViewerMedia
 import eg.seero.core.designsystem.components.SeeroErrorView
 import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
-import eg.seero.core.designsystem.theme.SeeroMotion
+import eg.seero.core.designsystem.components.SeeroStatusBarScrim
 import eg.seero.core.designsystem.theme.SeeroSpacing
-import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
 import eg.seero.core.localization.isOffline
@@ -241,7 +233,7 @@ private fun TripPage(
                     )
                 }
             }
-            StatusBarScrim(visible = { listState.firstVisibleItemIndex > 0 })
+            SeeroStatusBarScrim(props = SeeroStatusBarScrim.Props(visible = { listState.firstVisibleItemIndex > 0 }))
         }
         TripStickyBar(
             price = header?.price,
@@ -263,27 +255,6 @@ private fun TripPage(
             modifier = Modifier.testTag(TRIP_STICKY_BAR_TAG),
         )
     }
-}
-
-/**
- * The hero runs full-bleed under the status bar, with its own top scrim. Once it has scrolled away,
- * text and cards would pass under the clock with nothing behind it, so a status-bar-high strip of the
- * sticky bar's translucent surface fades in over the list (M1-M1 review #2, option a).
- */
-@Composable
-private fun StatusBarScrim(visible: () -> Boolean) {
-    val shown by remember { derivedStateOf(visible) }
-    val alpha by animateFloatAsState(
-        targetValue = if (shown) 1f else 0f,
-        animationSpec = tween(SeeroMotion.Short, easing = SeeroMotion.Standard),
-    )
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .windowInsetsTopHeight(WindowInsets.statusBars)
-            .graphicsLayer { this.alpha = alpha }
-            .background(SeeroTheme.colors.surfaceTranslucent),
-    )
 }
 
 private suspend fun LazyListState.scrollTo(

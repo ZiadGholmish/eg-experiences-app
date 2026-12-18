@@ -35,6 +35,57 @@ class GuideFormViewModelTest {
         }
 
     @Test
+    fun `a new profile's WhatsApp starts from the account's phone - normalised`() =
+        runViewModelTest {
+            val repository = FakeGuideRepository().apply { accountPhoneAnswer = { "+20 101 234 5678" } }
+            val vm = GuideFormViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals("01012345678", vm.uiState.value.phone)
+            assertEquals(null, vm.uiState.value.phoneProblem)
+        }
+
+    @Test
+    fun `a number typed before the account answers is kept`() =
+        runViewModelTest {
+            val repository = FakeGuideRepository().apply { accountPhoneAnswer = { "01012345678" } }
+            val vm = GuideFormViewModel(repository)
+            vm.setPhone("0155")
+            advanceUntilIdle()
+
+            assertEquals("0155", vm.uiState.value.phone)
+        }
+
+    @Test
+    fun `no phone on the account - one that is not an Egyptian mobile - the field stays empty`() =
+        runViewModelTest {
+            listOf(null, "+971501234567").forEach { phone ->
+                val vm = GuideFormViewModel(FakeGuideRepository().apply { accountPhoneAnswer = { phone } })
+                advanceUntilIdle()
+
+                assertEquals("", vm.uiState.value.phone, "account phone $phone")
+            }
+        }
+
+    @Test
+    fun `an edit keeps the profile's own WhatsApp - the account's phone is not asked`() =
+        runViewModelTest {
+            var asked = 0
+            val repository =
+                FakeGuideRepository(profile()).apply {
+                    accountPhoneAnswer = {
+                        asked++
+                        "01555555555"
+                    }
+                }
+            val vm = GuideFormViewModel(repository)
+            advanceUntilIdle()
+
+            assertEquals(profile().phone, vm.uiState.value.phone)
+            assertEquals(0, asked)
+        }
+
+    @Test
     fun `Save checks every field first - nothing is sent`() =
         runViewModelTest {
             val repository = FakeGuideRepository(accountName = null)
