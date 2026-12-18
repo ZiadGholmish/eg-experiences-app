@@ -54,6 +54,7 @@ import eg.seero.core.localization.generated.resources.seat_count
 import eg.seero.core.localization.generated.resources.trip_bar_per_person
 import eg.seero.core.localization.generated.resources.trip_cta_choose_date
 import eg.seero.core.localization.generated.resources.trip_cta_continue
+import eg.seero.core.localization.generated.resources.trip_cta_no_dates
 import eg.seero.core.localization.generated.resources.trip_cta_sold_out
 import eg.seero.core.localization.generated.resources.trip_dates_empty
 import eg.seero.core.localization.generated.resources.trip_policy_cancellation
@@ -458,6 +459,7 @@ internal fun TripStickyBar(
                         TripCta.ChooseDate -> Res.string.trip_cta_choose_date
                         TripCta.Continue -> Res.string.trip_cta_continue
                         TripCta.SoldOut -> Res.string.trip_cta_sold_out
+                        TripCta.NoDates -> Res.string.trip_cta_no_dates
                     },
                 ),
             onClick = onCta,

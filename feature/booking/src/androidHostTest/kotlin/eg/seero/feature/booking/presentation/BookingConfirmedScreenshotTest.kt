@@ -11,11 +11,13 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -24,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -144,6 +147,35 @@ class BookingConfirmedScreenshotTest {
     @Test
     fun detailsUpcomingEnglish() = shoot(AppLanguage.ENGLISH, Case.DetailsUpcoming)
 
+    /**
+     * 2026-12-18: the way back is pinned. Scrolled, the header has gone up under the bar, which shows its surface,
+     * hairline and the page's name beside Back. At rest the page looks as before (the bar is clear over the header).
+     * A phone-sized screen: the ticket is longer than it, so the header can scroll away under the bar.
+     */
+    @Config(qualifiers = "en-w360dp-h760dp-xhdpi")
+    @Test
+    fun detailsScrolledArabic() = scrolled(AppLanguage.ARABIC)
+
+    // A phone-sized screen: the ticket is longer than it, so the header can scroll away under the bar.
+    @Config(qualifiers = "en-w360dp-h760dp-xhdpi")
+    @Test
+    fun detailsScrolledEnglish() = scrolled(AppLanguage.ENGLISH)
+
+    // A phone-sized screen: the ticket is longer than it, so the header can scroll away under the bar.
+    @Config(qualifiers = "en-w360dp-h760dp-xhdpi")
+    @Test
+    fun detailsScrolledDarkArabic() = scrolled(AppLanguage.ARABIC, SeeroThemeName.Dark)
+
+    // A phone-sized screen: the ticket is longer than it, so the header can scroll away under the bar.
+    @Config(qualifiers = "en-w360dp-h760dp-xhdpi")
+    @Test
+    fun detailsScrolledDarkEnglish() = scrolled(AppLanguage.ENGLISH, SeeroThemeName.Dark)
+
+    private fun scrolled(
+        language: AppLanguage,
+        theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
+    ) = shoot(language, Case.DetailsUpcoming, theme, act = ::scrollTicket, variant = "_scrolled")
+
     /** A finished trip My trips says may be rated: "Rate your trip" over "View trip". */
     @Test
     fun detailsPastRateArabic() = shoot(AppLanguage.ARABIC, Case.DetailsPastRate)
@@ -219,7 +251,7 @@ class BookingConfirmedScreenshotTest {
         compose.onNodeWithText("My trips").assertDoesNotExist()
         compose.onNodeWithTag(TICKET_VIEW_TRIP_TAG).performScrollTo().performClick()
         compose.onNodeWithTag(TICKET_RATE_TAG).performScrollTo().performClick()
-        compose.onNodeWithTag(TICKET_BACK_TAG).performScrollTo().performClick()
+        compose.onNodeWithTag(TICKET_BACK_TAG).performClick() // pinned over the page: no scrolling to it
         assertEquals(listOf(BookingFixtures.SLUG), trips)
         assertEquals(listOf<Pair<String, String?>>(booking.ref to "Dawn on Lake Burullus"), rated)
         assertEquals(1, backs)
@@ -1035,6 +1067,9 @@ class BookingConfirmedScreenshotTest {
         language: AppLanguage,
         case: Case,
         theme: SeeroThemeName = SeeroThemeName.LakeBurullus,
+        // Run before the shot, and the golden's name part for it (the scrolled page).
+        act: () -> Unit = {},
+        variant: String = "",
     ) {
         val arabic = language == AppLanguage.ARABIC
         val booking =
@@ -1080,8 +1115,14 @@ class BookingConfirmedScreenshotTest {
                 LOTTIE_LOAD_TIMEOUT_MS,
             ) { compose.onAllNodesWithTag(SEERO_LOTTIE_READY_TAG).fetchSemanticsNodes().isNotEmpty() }
         }
+        act()
         val dark = if (theme == SeeroThemeName.Dark) "_dark" else ""
-        compose.captureScreenshot("${case.golden}${dark}_${language.tag}")
+        compose.captureScreenshot("${case.golden}$variant${dark}_${language.tag}")
+    }
+
+    private fun scrollTicket() {
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, TICKET_SCROLL_PX) }
+        compose.waitForIdle()
     }
 
     private fun setScreen(
@@ -1121,6 +1162,9 @@ class BookingConfirmedScreenshotTest {
     }
 
     private companion object {
+        /** Past the teal header (about 300dp at xhdpi), so the bar has turned solid over the rows. */
+        const val TICKET_SCROLL_PX = 640f
+
         const val REF = "BRL-7K4M2X9P"
 
         // MPC-M1: 900 before the code, 90 off.

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import eg.seero.core.catalog.model.TripCardDto
 import eg.seero.core.catalog.presentation.components.ListHeading
 import eg.seero.core.catalog.presentation.components.ListTopBar
 import eg.seero.core.catalog.presentation.components.Photo
+import eg.seero.core.catalog.presentation.components.headerCollapse
 import eg.seero.core.catalog.presentation.components.listBody
 import eg.seero.core.catalog.presentation.components.rememberListMotion
 import eg.seero.core.catalog.presentation.components.rememberQueryStatus
@@ -92,10 +94,17 @@ internal fun CollectionScreen(
     val sharer = rememberShareSheet()
     // Only once the server gave the link, and never for a campaign that has ended: its link opens nothing.
     val shareUrl = state.shareUrl?.takeUnless { state.ended }
+    // Here, not in the body, so the pinned bar can tell when the list has moved under it.
+    val listState = rememberLazyListState()
     Column(modifier = modifier.fillMaxSize()) {
         ListTopBar(
             onBack = onBack,
             actions = if (shareUrl != null) ({ ShareButton(onClick = { anchor -> sharer.shareLink(shareUrl, anchor) }) }) else null,
+            scrolled = { listState.canScrollBackward },
+            // Collapsing header (2026-12-18): the campaign's title rises into the bar once its header (hero and title) has
+            // scrolled up under it.
+            title = state.title,
+            collapse = { listState.headerCollapse() },
         )
         CollectionBody(
             state = state,
@@ -106,6 +115,7 @@ internal fun CollectionScreen(
             onHome = onHome,
             onTripClick = onTripClick,
             sharedKey = sharedKey,
+            listState = listState,
             modifier = Modifier.weight(1f),
         )
     }
@@ -122,9 +132,9 @@ private fun CollectionBody(
     onHome: () -> Unit,
     onTripClick: (slug: String) -> Unit,
     sharedKey: String?,
+    listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
     val perPersonLabel = stringResource(Res.string.trip_per_person)
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SeeroSpacing.xl
     val status = trips.rememberQueryStatus()

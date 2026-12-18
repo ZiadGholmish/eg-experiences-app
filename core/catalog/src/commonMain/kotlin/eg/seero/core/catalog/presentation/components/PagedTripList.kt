@@ -184,10 +184,23 @@ class ListMotion internal constructor(
     /** For a card: its dim, and its slide and fade while new cards come in. */
     fun GraphicsLayerScope.applyTo() {
         val progress = if (pending.value) 0f else settle.value
-        alpha = dim.value * progress
+        alpha = cardAlpha(dim.value, progress)
         translationX = (1f - progress) * SeeroMotion.ListSlideFraction * size.width * direction.value * layoutSign.value
     }
 }
+
+/**
+ * A card's alpha from the refresh [dim] and the landing [progress] (0 as new cards land, 1 settled).
+ *
+ * The new cards fade up from the stale dim, never from nothing: `dim * progress` dropped every card to
+ * alpha 0 on the landing frame, so the whole list blinked to the bare page ground (a white flash on the
+ * light theme) before fading back in. min(), not a product: on that frame the dim is itself still
+ * rising from stale, and the two must not compound below it.
+ */
+internal fun cardAlpha(
+    dim: Float,
+    progress: Float,
+): Float = minOf(dim, SeeroAlpha.stale + (1f - SeeroAlpha.stale) * progress)
 
 /**
  * [ListMotion] for a list showing the query [switchKey]; [order] is the active chip's position

@@ -141,6 +141,16 @@ import eg.seero.core.designsystem.generated.resources.ic_storefront_filled
 import eg.seero.core.designsystem.generated.resources.ic_sunny
 import eg.seero.core.designsystem.generated.resources.ic_sunny_filled
 import eg.seero.core.designsystem.generated.resources.ic_support_agent
+import eg.seero.core.designsystem.generated.resources.ic_tab_home
+import eg.seero.core.designsystem.generated.resources.ic_tab_home_filled
+import eg.seero.core.designsystem.generated.resources.ic_tab_hosts
+import eg.seero.core.designsystem.generated.resources.ic_tab_hosts_filled
+import eg.seero.core.designsystem.generated.resources.ic_tab_map
+import eg.seero.core.designsystem.generated.resources.ic_tab_map_filled
+import eg.seero.core.designsystem.generated.resources.ic_tab_my_trips
+import eg.seero.core.designsystem.generated.resources.ic_tab_my_trips_filled
+import eg.seero.core.designsystem.generated.resources.ic_tab_profile
+import eg.seero.core.designsystem.generated.resources.ic_tab_profile_filled
 import eg.seero.core.designsystem.generated.resources.ic_timer
 import eg.seero.core.designsystem.generated.resources.ic_timer_filled
 import eg.seero.core.designsystem.generated.resources.ic_translate
@@ -310,6 +320,17 @@ enum class SeeroIcons(
     /** The guide profile (MG-M1): copy the invite code, add or change the photo. */
     ContentCopy(Res.drawable.ic_content_copy, Res.drawable.ic_content_copy_filled),
     AddAPhoto(Res.drawable.ic_add_a_photo, Res.drawable.ic_add_a_photo_filled),
+
+    /**
+     * The bottom bar's tabs: Solar's linear set, with its bold set when selected (iOS's tab bar uses the same images, from its
+     * asset catalog). Thinner and softer than the Material Symbols the rest of the app uses, as the bar is the screen's
+     * quietest chrome (Dec 2026).
+     */
+    TabHome(Res.drawable.ic_tab_home, Res.drawable.ic_tab_home_filled),
+    TabMap(Res.drawable.ic_tab_map, Res.drawable.ic_tab_map_filled),
+    TabHosts(Res.drawable.ic_tab_hosts, Res.drawable.ic_tab_hosts_filled),
+    TabMyTrips(Res.drawable.ic_tab_my_trips, Res.drawable.ic_tab_my_trips_filled),
+    TabProfile(Res.drawable.ic_tab_profile, Res.drawable.ic_tab_profile_filled),
     ;
 
     /** FILL 0, the prototype's default (`class="ms"`). */

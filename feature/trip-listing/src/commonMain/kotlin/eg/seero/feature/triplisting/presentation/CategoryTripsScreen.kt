@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import eg.seero.core.catalog.model.FacetDto
@@ -30,6 +31,7 @@ import eg.seero.core.catalog.presentation.components.ListHeading
 import eg.seero.core.catalog.presentation.components.ListTopBar
 import eg.seero.core.catalog.presentation.components.PagedListStatus
 import eg.seero.core.catalog.presentation.components.RefreshBarBelow
+import eg.seero.core.catalog.presentation.components.headerCollapse
 import eg.seero.core.catalog.presentation.components.listBody
 import eg.seero.core.catalog.presentation.components.rememberListMotion
 import eg.seero.core.catalog.presentation.components.rememberQueryStatus
@@ -85,11 +87,27 @@ internal fun CategoryTripsScreen(
         rememberListMotion(status, switchKey = state.category to state.filter, order = selectedOrder(chips, state::isSelected))
     val appendRetry = rememberThrottled(trips::retry)
 
+    val label =
+        when {
+            state.category == null -> stringResource(Res.string.trips_all_title)
+            else -> state.categoryFacet?.label ?: state.fallbackTitle
+        }
+    val facet = state.categoryFacet
+    // Collapsing header (user, 2026-12-18), as the host page's: the tile and label rise into the pinned bar as the header
+    // scrolls up under it. "All trips" has no tile: the label alone.
+    val collapse = remember(listState) { { listState.headerCollapse() } }
+
     Column(modifier = modifier.fillMaxSize()) {
-        ListTopBar(onBack = onBack)
+        ListTopBar(
+            onBack = onBack,
+            scrolled = { listState.canScrollBackward },
+            title = label,
+            collapse = collapse,
+            leading = facet?.let { { CategoryTile(icon = it.icon, tone = it.tone, compact = true) } },
+        )
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag(CATEGORY_LIST_TAG),
             contentPadding = PaddingValues(bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(LIST_GAP),
         ) {
@@ -98,12 +116,8 @@ internal fun CategoryTripsScreen(
                 // The bar goes under the chips; with none yet, under the header.
                 RefreshBarBelow(visible = refreshing && chips.isEmpty(), gap = LIST_GAP) {
                     CategoryHeader(
-                        facet = state.categoryFacet,
-                        label =
-                            when {
-                                state.category == null -> stringResource(Res.string.trips_all_title)
-                                else -> state.categoryFacet?.label ?: state.fallbackTitle
-                            },
+                        facet = facet,
+                        label = label,
                         totalItems = state.totalItems,
                         stale = status == PagedListStatus.Refreshing,
                         modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).seeroSharedBounds(sharedKey),
@@ -182,6 +196,9 @@ private fun CategoryTitleRow(
         ListHeading(label = label, totalItems = totalItems, stale = stale)
     }
 }
+
+/** For tests: the category page's list. */
+internal const val CATEGORY_LIST_TAG = "category_list"
 
 /** The gap between the page's items; the refresh bar is drawn in the middle of the one under the chips. */
 private val LIST_GAP = SeeroSpacing.lg

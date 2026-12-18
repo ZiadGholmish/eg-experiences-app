@@ -14,19 +14,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import eg.seero.core.catalog.model.TripCardDto
 import eg.seero.core.catalog.presentation.components.ListHeading
-import eg.seero.core.catalog.presentation.components.ListTopBar
 import eg.seero.core.catalog.presentation.components.RatingSummary
 import eg.seero.core.catalog.presentation.components.ReviewCard
 import eg.seero.core.catalog.presentation.components.SeeAllReviewsLink
@@ -40,6 +42,9 @@ import eg.seero.core.designsystem.components.SeeroEmptyView
 import eg.seero.core.designsystem.components.SeeroErrorView
 import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
+import eg.seero.core.designsystem.components.SeeroTopBar
+import eg.seero.core.designsystem.components.animateTopBarSurface
+import eg.seero.core.designsystem.theme.SeeroSize
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.seeroTween
 import eg.seero.core.localization.generated.resources.Res
@@ -52,6 +57,7 @@ import eg.seero.core.localization.generated.resources.trips_title
 import eg.seero.core.localization.isOffline
 import eg.seero.core.localization.isRetryable
 import eg.seero.core.localization.localizedMessage
+import eg.seero.feature.host.presentation.components.HostBarAvatar
 import eg.seero.feature.host.presentation.components.HostHeader
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -69,6 +75,9 @@ import org.koin.core.parameter.parametersOf
  * Text first: the name and photo the card showed are drawn at once; the facts and the rating shimmer
  * until `getHost` answers, and the trips load beside it. The back button stays in every state, the
  * error and "not available" included: the tab bar is hidden here, and iOS has no system Back.
+ *
+ * Collapsing header (user, 2026-12-18): the bar is pinned, and as the header scrolls up under it the host's small photo
+ * and name rise into the bar while the header's photo fades out; the bar's surface eases in once the list has moved.
  */
 @Composable
 internal fun HostProfileScreen(
@@ -95,8 +104,26 @@ internal fun HostProfileScreen(
             else -> HostPage.Shown
         }
 
+    // Here, not in the list, so the bar can follow it: the list is one of the crossfading states below.
+    val listState = rememberLazyListState()
+    val collapseRange = with(LocalDensity.current) { SeeroSize.avatarLarge.toPx() }
+    // How far the header's photo row has gone up under the bar: 0 at rest, 1 once it is gone.
+    val collapse =
+        remember(listState, collapseRange) {
+            {
+                if (listState.firstVisibleItemIndex > 0) 1f else (listState.firstVisibleItemScrollOffset / collapseRange).coerceIn(0f, 1f)
+            }
+        }
+    val raised by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+
     Column(modifier = modifier.fillMaxSize()) {
-        ListTopBar(onBack = onBack)
+        val name = state.name
+        SeeroTopBar(
+            props = SeeroTopBar.Props(onBack = onBack, title = name.takeIf { page == HostPage.Shown }),
+            surface = animateTopBarSurface(raised && page == HostPage.Shown),
+            reveal = collapse,
+            leading = { HostBarAvatar(name, state.avatar) },
+        )
         // The states crossfade, so a 404 landing after the card's name was drawn does not jump.
         val fade = seeroTween<Float>()
         AnimatedContent(
@@ -125,7 +152,18 @@ internal fun HostProfileScreen(
                     }
 
                 HostPage.Shown ->
-                    HostPageList(slug, state, trips, onTripClick, viewModel::retryTrips, onSeeAllReviews, onLike, onTravellerClick)
+                    HostPageList(
+                        slug,
+                        state,
+                        trips,
+                        listState,
+                        collapse,
+                        onTripClick,
+                        viewModel::retryTrips,
+                        onSeeAllReviews,
+                        onLike,
+                        onTravellerClick,
+                    )
             }
         }
     }
@@ -139,13 +177,14 @@ private fun HostPageList(
     slug: String,
     state: HostProfileUiState,
     trips: LazyPagingItems<TripCardDto>,
+    listState: LazyListState,
+    collapse: () -> Float,
     onTripClick: (slug: String) -> Unit,
     onRetryTrips: () -> Unit,
     onSeeAllReviews: ((name: String) -> Unit)?,
     onLike: (TripCardDto) -> Unit,
     onTravellerClick: ((publicId: String?) -> Unit)?,
 ) {
-    val listState = rememberLazyListState()
     val perPersonLabel = stringResource(Res.string.trip_per_person)
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + SeeroSpacing.xl
     val status = trips.rememberQueryStatus()
@@ -161,7 +200,7 @@ private fun HostPageList(
         contentPadding = PaddingValues(bottom = bottom),
         verticalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
     ) {
-        item(key = KEY_HEADER, contentType = KEY_HEADER) { HostHeader(slug, state.name, state.avatar, profile, padded) }
+        item(key = KEY_HEADER, contentType = KEY_HEADER) { HostHeader(slug, state.name, state.avatar, profile, padded, collapse) }
         if (profile != null) {
             item(key = KEY_RATING, contentType = KEY_RATING) { RatingSummary(profile.rating, padded.padding(top = SeeroSpacing.sm)) }
             // Keyed by position: a review has no id in the contract (see ReviewsScreen). itemsIndexed

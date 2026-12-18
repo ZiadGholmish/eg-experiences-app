@@ -209,15 +209,21 @@ internal fun HoldScreen(
 
     // The payer's fields (M3-M1) sit above the sticky pay bar: the keyboard must push both up (edge-to-edge, as
     // BookingScreen does), or it covers the field being typed into.
+    val scroll = rememberScrollState()
     Column(modifier = modifier.fillMaxSize().imePadding()) {
-        BookingTopBar(title = stringResource(Res.string.booking_pay_step_title), step = 2, onBack = viewModel::requestLeave)
+        BookingTopBar(
+            title = stringResource(Res.string.booking_pay_step_title),
+            step = 2,
+            onBack = viewModel::requestLeave,
+            scrolled = { scroll.value > 0 },
+        )
         Column(
             modifier =
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .testTag(HOLD_CONTENT_TAG)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = SeeroSpacing.gutter, vertical = SeeroSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
         ) {

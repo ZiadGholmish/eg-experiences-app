@@ -5,7 +5,7 @@ import UIKit
 /// The bottom bar's tabs (M4-M8; since M3-M6a Home · Map · My trips · Profile: Alerts moved to a bell in Home's top bar,
 /// which is Compose; since MV-M1 Home · Map · Hosts · My trips · Profile), as Swift names them. The cases must stay in
 /// `AppTab.entries` order: the shared code sends the titles by index. A selection stored by an older build as "alerts" restores as Home. The order, and everything about what a tab
-/// shows, is the shared code's (`AppTab` in composeApp); this only maps each one to an SF Symbol and a
+/// shows, is the shared code's (`AppTab` in composeApp); this only maps each one to its bar icon and a
 /// stable string for the stored selection.
 enum SeeroTab: String, CaseIterable {
     case home, map, hosts, mytrips, profile
@@ -30,20 +30,21 @@ enum SeeroTab: String, CaseIterable {
         }
     }
 
-    /// SF Symbols, the iOS counterpart of the Android bar's Material Symbols (the handoff's `home`, `map`,
-    /// `confirmation_number`, `person`; MV-M1's `groups`).
+    /// The bar's icons: Solar's linear set, bold when selected, the same images as the Android bar (`ic_tab_*` in
+    /// core:designsystem; Dec 2026, replacing SF Symbols so both bars match). Template images in Assets.xcassets, kept as
+    /// vectors, so the bar tints them as it did the symbols. Solar by 480 Design, CC BY 4.0.
     var symbol: String {
         switch self {
-        case .home: return "house"
-        case .map: return "map"
-        case .hosts: return "person.2"
-        case .mytrips: return "ticket"
-        case .profile: return "person"
+        case .home: return "tab_home"
+        case .map: return "tab_map"
+        case .hosts: return "tab_hosts"
+        case .mytrips: return "tab_my_trips"
+        case .profile: return "tab_profile"
         }
     }
 
-    /// Selected: the filled form, as on Android.
-    var selectedSymbol: String { symbol + ".fill" }
+    /// Selected: the bold form, as on Android.
+    var selectedSymbol: String { symbol + "_filled" }
 
     /// The order the shared code sends titles in (`AppTab.entries`).
     var index: Int { SeeroTab.allCases.firstIndex(of: self) ?? 0 }
@@ -94,11 +95,11 @@ final class TabBarModel: NSObject, ObservableObject, AppTabBar {
     /// `unselectedItemTintColor` or the item appearance's `iconColor` say (M4-M8 review #10); the
     /// label does take the appearance's colour.
     func icon(_ tab: SeeroTab) -> Image {
-        if tab == selected { return Image(systemName: tab.selectedSymbol) }
+        if tab == selected { return Image(tab.selectedSymbol).renderingMode(.template) }
         guard let muted = unselectedTint,
-              let symbol = UIImage(systemName: tab.symbol)?.withTintColor(muted, renderingMode: .alwaysOriginal)
-        else { return Image(systemName: tab.symbol) }
-        return Image(uiImage: symbol)
+              let image = UIImage(named: tab.symbol)?.withTintColor(muted, renderingMode: .alwaysOriginal)
+        else { return Image(tab.symbol).renderingMode(.template) }
+        return Image(uiImage: image)
     }
 
     /// The bar's accent for the selected item (one colour for every tab since M3-M0b, as on Android).

@@ -4,12 +4,9 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -17,19 +14,25 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import eg.seero.core.catalog.data.LikeState
 import eg.seero.core.catalog.presentation.media.ViewerMedia
 import eg.seero.core.designsystem.components.SeeroErrorView
+import eg.seero.core.designsystem.components.SeeroLikeButton
 import eg.seero.core.designsystem.components.SeeroLottie
 import eg.seero.core.designsystem.components.SeeroNoConnectionView
-import eg.seero.core.designsystem.components.SeeroStatusBarScrim
+import eg.seero.core.designsystem.components.SeeroTopBar
+import eg.seero.core.designsystem.components.animateTopBarSurface
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.action_retry
@@ -75,8 +78,9 @@ import org.koin.core.parameter.parametersOf
  * frame, and those that may turn out empty (host, reviews) reserve nothing and appear far below the fold. The list is
  * keyed by section, so what the reader is looking at stays put when a section above it changes.
  *
- * The page is edge-to-edge: the hero runs under the status bar and carries its own inset for the
- * back button; the sticky bar takes the navigation-bar inset.
+ * The page is edge-to-edge: the hero runs under the status bar, the sticky bar takes the navigation-bar inset. The back
+ * button and the heart are a pinned top bar over the page (user, 2026-12-18): floating over the photos at first, then,
+ * once the hero has scrolled up under it, on the bar's surface with the trip's title, so the way back never scrolls away.
  */
 @Suppress(
     // MultipleEmitters counts the push pre-prompt next to the page, but the prompt is a bottom sheet in its own window: the
@@ -106,21 +110,24 @@ internal fun TripDetailScreen(
     }
     val error = state.error
     if (error != null && state.trip == null && error.isOffline) {
-        // M6-M4: the trip could not be read for want of a network.
-        SeeroNoConnectionView(
-            onRetry = viewModel::load,
-            modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
-            ground = SeeroLottie.Ground.Background,
-        )
+        // M6-M4: the trip could not be read for want of a network. The bar stays, so the page is never a dead end (iOS
+        // has no system Back).
+        Column(modifier.fillMaxSize()) {
+            SeeroTopBar(props = SeeroTopBar.Props(onBack = onBack))
+            SeeroNoConnectionView(onRetry = viewModel::load, modifier = Modifier.weight(1f), ground = SeeroLottie.Ground.Background)
+        }
         return
     }
     if (error != null && state.trip == null) {
-        SeeroErrorView(
-            message = error.localizedMessage(),
-            retryLabel = stringResource(Res.string.action_retry),
-            onRetry = if (error.isRetryable) viewModel::load else null,
-            modifier = modifier.windowInsetsPadding(WindowInsets.statusBars),
-        )
+        Column(modifier.fillMaxSize()) {
+            SeeroTopBar(props = SeeroTopBar.Props(onBack = onBack))
+            SeeroErrorView(
+                message = error.localizedMessage(),
+                retryLabel = stringResource(Res.string.action_retry),
+                onRetry = if (error.isRetryable) viewModel::load else null,
+                modifier = Modifier.weight(1f),
+            )
+        }
         return
     }
     val form = state.openWaitlist
@@ -185,6 +192,9 @@ private fun TripPage(
         }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    // The pinned bar's height, status bar included: what the hero must clear before the bar turns solid, and how far a
+    // scroll to a section stops short of the top so the section's heading is not under the bar.
+    val barHeight = remember { mutableIntStateOf(0) }
 
     // Whether the reader has moved the page themselves. Read only inside the effect below, so it never recomposes.
     val touched = remember { mutableStateOf(false) }
@@ -201,10 +211,14 @@ private fun TripPage(
     val datesRevealed by rememberUpdatedState(onDatesRevealed)
     LaunchedEffect(reveal) {
         if (reveal) {
-            if (!touched.value) listState.scrollTo(sections, TripSection.Availability)
+            if (!touched.value) listState.scrollTo(sections, TripSection.Availability, barHeight.intValue)
             datesRevealed()
         }
     }
+
+    // How far the hero has scrolled off the top, for its parallax; read only in its draw phase.
+    val heroScrolled = remember(listState) { { if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset else 0 } }
+    val heroGone = remember(listState) { { heroUnderBar(listState, barHeight.intValue) } }
 
     // imePadding: the waiting-list email field sits low on the page; the list shrinks above the
     // keyboard (and the sticky bar rides on it) so the focused field can be scrolled into view.
@@ -224,16 +238,22 @@ private fun TripPage(
                         trip,
                         heroItems,
                         waitlist,
-                        onBack,
+                        heroScrolled,
                         onSelectDeparture,
                         onHostClick,
                         onSeeAllReviews,
                         onTravellerClick,
-                        onLike,
                     )
                 }
             }
-            SeeroStatusBarScrim(props = SeeroStatusBarScrim.Props(visible = { listState.firstVisibleItemIndex > 0 }))
+            TripTopBar(
+                title = header?.title,
+                like = state.like,
+                onLike = onLike,
+                onBack = onBack,
+                heroGone = heroGone,
+                modifier = Modifier.onSizeChanged { barHeight.intValue = it.height },
+            )
         }
         TripStickyBar(
             price = header?.price,
@@ -249,7 +269,7 @@ private fun TripPage(
                     // "Choose a date" takes the user to the dates rather than doing nothing; while the trip loads it waits,
                     // as the reveal does (the trip's sections would push the band away again).
                     state.cta == TripCta.ChooseDate && trip != null ->
-                        scope.launch { listState.scrollTo(sections, TripSection.Availability) }
+                        scope.launch { listState.scrollTo(sections, TripSection.Availability, barHeight.intValue) }
                 }
             },
             modifier = Modifier.testTag(TRIP_STICKY_BAR_TAG),
@@ -257,12 +277,60 @@ private fun TripPage(
     }
 }
 
+/**
+ * The page's pinned bar: the floating back button and heart over the photos; once the hero has gone up under it
+ * ([heroGone]), the bar's surface and the trip's title ease in. It replaces the status-bar strip that used to fade in
+ * over the list (M1-M1 review #2): the bar's surface covers the status bar too.
+ */
+@Composable
+private fun TripTopBar(
+    title: String?,
+    like: LikeState?,
+    onLike: () -> Unit,
+    onBack: () -> Unit,
+    heroGone: () -> Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val gone by remember(heroGone) { derivedStateOf(heroGone) }
+    SeeroTopBar(
+        modifier = modifier,
+        props = SeeroTopBar.Props(onBack = onBack, title = title, style = SeeroTopBar.Style.OverImage),
+        surface = animateTopBarSurface(gone),
+        // The heart (MP-M1): null until something is known about the trip (a cold open, before it loads).
+        actions =
+            like?.let {
+                {
+                    SeeroLikeButton(
+                        props =
+                            SeeroLikeButton.Props(
+                                liked = it.liked,
+                                count = it.count,
+                                size = SeeroLikeButton.Size.Hero,
+                                onToggle = onLike,
+                            ),
+                    )
+                }
+            },
+    )
+}
+
+/** Whether the hero has scrolled up under the pinned bar (of [barHeight] pixels), or off the page. */
+private fun heroUnderBar(
+    listState: LazyListState,
+    barHeight: Int,
+): Boolean {
+    val first = listState.layoutInfo.visibleItemsInfo.firstOrNull() ?: return false
+    return first.index > 0 || first.size - listState.firstVisibleItemScrollOffset <= barHeight
+}
+
 private suspend fun LazyListState.scrollTo(
     sections: List<TripSection>,
     section: TripSection,
+    barHeight: Int,
 ) {
     val index = sections.indexOf(section)
-    if (index >= 0) animateScrollToItem(index)
+    // Stopped short by the pinned bar's height, so the section starts under the bar, not behind it.
+    if (index >= 0) animateScrollToItem(index, -barHeight)
 }
 
 /**
@@ -299,16 +367,15 @@ private fun Section(
     trip: TripDetailDto?,
     heroItems: List<ViewerMedia>,
     waitlist: WaitlistPanelState,
-    onBack: () -> Unit,
+    heroScrolled: () -> Int,
     onSelectDeparture: (String) -> Unit,
     onHostClick: ((HostDto) -> Unit)?,
     onSeeAllReviews: ((title: String) -> Unit)?,
     onTravellerClick: ((publicId: String?) -> Unit)?,
-    onLike: () -> Unit,
 ) {
     val padded = Modifier.padding(start = SeeroSpacing.gutter, end = SeeroSpacing.gutter, top = SeeroSpacing.xl)
     when (section) {
-        TripSection.Hero -> TripHero(items = heroItems, loading = trip == null, onBack = onBack, like = state.like, onLike = onLike)
+        TripSection.Hero -> TripHero(items = heroItems, loading = trip == null, scrolled = heroScrolled)
 
         TripSection.Title -> {
             // A card from an MV-B3 server carries the deck (MV-M13): drawn as text from the first frame, nothing reserved.

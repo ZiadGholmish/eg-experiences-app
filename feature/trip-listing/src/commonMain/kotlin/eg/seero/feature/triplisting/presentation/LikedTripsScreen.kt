@@ -106,7 +106,7 @@ internal fun LikedTripsContent(
     val signedIn = state.session is SessionState.SignedIn
 
     Column(modifier = modifier.fillMaxSize()) {
-        ListTopBar(onBack = onBack)
+        ListTopBar(onBack = onBack, scrolled = { listState.canScrollBackward })
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).testTag(LIKED_TRIPS_LIST_TAG),

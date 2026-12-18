@@ -1,5 +1,6 @@
 package eg.seero.feature.booking.presentation
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,14 +128,28 @@ internal fun BookingScreen(
                 onPlaceHold = viewModel::placeHold,
             )
         }
+    // Here, not in the form, so the pinned bar can tell when the form has moved under it.
+    val formScroll = rememberScrollState()
     Column(modifier = modifier.fillMaxSize().imePadding()) {
-        BookingTopBar(title = stringResource(Res.string.booking_step_title), step = 1, onBack = onBack)
+        BookingTopBar(
+            title = stringResource(Res.string.booking_step_title),
+            step = 1,
+            onBack = onBack,
+            scrolled = { formScroll.value > 0 },
+        )
         val trip = state.trip
         val loadError = state.loadError
         Box(modifier = Modifier.weight(1f)) {
             when {
                 trip != null ->
-                    BookingForm(state, trip, formActions, onNoteChange = viewModel::setNote, onSelectPickup = viewModel::selectPickup)
+                    BookingForm(
+                        state,
+                        trip,
+                        formActions,
+                        formScroll,
+                        onNoteChange = viewModel::setNote,
+                        onSelectPickup = viewModel::selectPickup,
+                    )
                 // M6-M4: the trip could not be read for want of a network.
                 loadError?.isOffline == true -> SeeroNoConnectionView(onRetry = viewModel::load, ground = SeeroLottie.Ground.Background)
                 loadError != null ->
@@ -165,6 +180,7 @@ private fun BookingForm(
     state: BookingUiState,
     trip: BookingTripDto,
     actions: BookingFormActions,
+    scroll: ScrollState,
     onNoteChange: (String) -> Unit,
     onSelectPickup: (pickupId: String) -> Unit,
 ) {
@@ -173,7 +189,7 @@ private fun BookingForm(
             Modifier
                 .fillMaxSize()
                 .testTag(BOOKING_FORM_TAG)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = SeeroSpacing.gutter, vertical = SeeroSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xl),
     ) {

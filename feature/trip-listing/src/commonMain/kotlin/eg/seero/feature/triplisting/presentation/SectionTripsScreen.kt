@@ -14,10 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import eg.seero.core.catalog.presentation.components.ListHeading
 import eg.seero.core.catalog.presentation.components.ListTopBar
+import eg.seero.core.catalog.presentation.components.headerCollapse
 import eg.seero.core.catalog.presentation.components.listBody
 import eg.seero.core.catalog.presentation.components.rememberListMotion
 import eg.seero.core.catalog.presentation.components.rememberQueryStatus
@@ -61,17 +63,24 @@ internal fun SectionTripsScreen(
     val motion = rememberListMotion(status, switchKey = sectionId, order = 0)
     val appendRetry = rememberThrottled(trips::retry)
 
+    val heading = state.title?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.trips_title)
     Column(modifier = modifier.fillMaxSize()) {
-        ListTopBar(onBack = onBack)
+        // Collapsing header (2026-12-18): the list's title rises into the pinned bar as its heading scrolls up under it.
+        ListTopBar(
+            onBack = onBack,
+            scrolled = { listState.canScrollBackward },
+            title = heading,
+            collapse = { listState.headerCollapse() },
+        )
         LazyColumn(
             state = listState,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag(SECTION_LIST_TAG),
             contentPadding = PaddingValues(bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(SeeroSpacing.lg),
         ) {
             item(key = KEY_HEADER, contentType = KEY_HEADER) {
                 ListHeading(
-                    label = state.title?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.trips_title),
+                    label = heading,
                     totalItems = state.totalItems,
                     modifier = Modifier.padding(horizontal = SeeroSpacing.gutter).seeroSharedBounds(sharedKey),
                 )
@@ -95,3 +104,6 @@ internal fun SectionTripsScreen(
 
 // Keys of the single items, each also its item's content type (one drawing each, M3-M11).
 private const val KEY_HEADER = "header"
+
+/** For tests: the section page's list. */
+internal const val SECTION_LIST_TAG = "section_list"

@@ -4,20 +4,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,8 +23,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
-import eg.seero.core.designsystem.components.SeeroBackButton
 import eg.seero.core.designsystem.components.SeeroSkeletonLine
+import eg.seero.core.designsystem.components.SeeroTopBar
+import eg.seero.core.designsystem.components.animateTopBarSurface
 import eg.seero.core.designsystem.theme.SeeroSpacing
 import eg.seero.core.designsystem.theme.SeeroTheme
 
@@ -39,7 +38,11 @@ import eg.seero.core.designsystem.theme.SeeroTheme
 /**
  * The app bar of a list opened from Home: a round back button, and [actions] at the end when given (MC-M1). The
  * list's title sits in the larger heading under it. Carries the status-bar inset itself (edge-to-edge; each screen handles its own
- * top inset).
+ * top inset). Since 2026-12-18 it is the design system's pinned [SeeroTopBar]: put above the list, it stays while the list
+ * scrolls, and once [scrolled] says the list has moved under it, its surface and hairline divider ease in.
+ *
+ * Collapsing header: given a [title] (and a [leading] tile or photo), the bar shows it as the page's own header goes up
+ * under the bar, [collapse] being how far it has gone (see [headerCollapse]), so the header reads as moving into the bar.
  */
 @Composable
 fun ListTopBar(
@@ -47,20 +50,33 @@ fun ListTopBar(
     modifier: Modifier = Modifier,
     // MC-M1: buttons at the end side (a campaign's Share); none by default, so every other list's bar is unchanged.
     actions: (@Composable RowScope.() -> Unit)? = null,
+    // Read here, not by the caller, so only the bar recomposes when the list starts or stops being scrolled.
+    scrolled: () -> Boolean = { false },
+    title: String? = null,
+    collapse: () -> Float = { 0f },
+    leading: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = SeeroSpacing.lg, vertical = SeeroSpacing.md),
-    ) {
-        SeeroBackButton(props = SeeroBackButton.Props(onClick = onBack))
-        if (actions != null) {
-            Spacer(Modifier.weight(1f))
-            actions()
-        }
-    }
+    val currentScrolled by rememberUpdatedState(scrolled)
+    val raised by remember { derivedStateOf { currentScrolled() } }
+    SeeroTopBar(
+        modifier = modifier,
+        props = SeeroTopBar.Props(onBack = onBack, title = title?.takeIf { it.isNotBlank() }),
+        surface = animateTopBarSurface(raised),
+        reveal = collapse,
+        leading = leading,
+        actions = actions,
+    )
+}
+
+/**
+ * How far the list's first item, its header, has scrolled up under a pinned bar: 0 at rest, 1 once it has gone. A
+ * plain read of the scroll position and layout: call it where the bar reads its progress (the draw phase), not in
+ * composition, so scrolling never recomposes the page.
+ */
+fun LazyListState.headerCollapse(): Float {
+    if (firstVisibleItemIndex > 0) return 1f
+    val header = layoutInfo.visibleItemsInfo.firstOrNull()?.size ?: return 0f
+    return if (header > 0) (firstVisibleItemScrollOffset.toFloat() / header).coerceIn(0f, 1f) else 0f
 }
 
 /** Skeleton text lines, for the deck and the itinerary while they load. */
