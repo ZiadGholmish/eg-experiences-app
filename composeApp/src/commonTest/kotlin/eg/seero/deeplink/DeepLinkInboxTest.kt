@@ -97,6 +97,47 @@ class DeepLinkInboxTest {
     }
 
     @Test
+    fun `host - search and booking links open their pages - MDL-M2`() {
+        listOf(
+            "https://seero.eg/h/burullus-travels",
+            "https://seero.eg/s?q=lake+birds&category=on_the_boat",
+            "seero://s?category=on_the_boat",
+            "https://seero.eg/b/brl-7k4m2x9p",
+            "seero://b/BRL-7K4M2X9P",
+        ).forEach {
+            inbox.offer(it)
+            inbox.dispatch(parser, opened)
+        }
+
+        assertEquals(
+            listOf(
+                "host:burullus-travels",
+                "search:lake birds/on_the_boat",
+                "search:null/on_the_boat",
+                "booking:BRL-7K4M2X9P@https://seero.eg/b/BRL-7K4M2X9P",
+                "booking:BRL-7K4M2X9P@https://seero.eg/b/BRL-7K4M2X9P",
+            ),
+            opened.calls,
+        )
+    }
+
+    @Test
+    fun `a host or search link in the other language switches it first - MDL-M2`() {
+        inbox.offer("https://seero.eg/h/burullus-travels?lang=en")
+        inbox.dispatch(parser, opened)
+        opened.language = AppLanguage.ENGLISH
+        inbox.dispatch(parser, opened)
+
+        opened.language = AppLanguage.ARABIC
+        inbox.offer("seero://s?q=felucca&lang=en")
+        inbox.dispatch(parser, opened)
+        opened.language = AppLanguage.ENGLISH
+        inbox.dispatch(parser, opened)
+
+        assertEquals(listOf("language:en", "host:burullus-travels", "language:en", "search:felucca/null"), opened.calls)
+    }
+
+    @Test
     fun `a link waits in the inbox until it is dispatched as on a cold start behind splash`() {
         inbox.offer("https://seero.eg/t/burullus-dawn")
 
@@ -106,7 +147,7 @@ class DeepLinkInboxTest {
 
     @Test
     fun `an unknown link opens the list`() {
-        inbox.offer("https://seero.eg/b/BHR-7K2Q")
+        inbox.offer("https://seero.eg/x/BHR-7K2Q")
 
         inbox.dispatch(parser, opened)
 
@@ -316,6 +357,24 @@ class DeepLinkInboxTest {
             promoCode: String?,
         ) {
             calls += "collection:$slug" + (promoCode?.let { "#$it" } ?: "")
+        }
+
+        override fun openHost(slug: String) {
+            calls += "host:$slug"
+        }
+
+        override fun openSearch(
+            query: String?,
+            category: String?,
+        ) {
+            calls += "search:$query/$category"
+        }
+
+        override fun openBooking(
+            ref: String,
+            webUrl: String,
+        ) {
+            calls += "booking:$ref@$webUrl"
         }
 
         override fun openList() {

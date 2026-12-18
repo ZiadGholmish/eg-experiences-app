@@ -39,6 +39,27 @@ internal interface DeepLinkDestinations {
         promoCode: String? = null,
     )
 
+    /** A host's page (MDL-M2), placed as [openTrip] places a trip. */
+    fun openHost(slug: String)
+
+    /**
+     * Search (MDL-M2) with [query] in its field and searched; a [category] alone is that category's page. Placed as
+     * [openTrip] places a trip.
+     */
+    fun openSearch(
+        query: String?,
+        category: String?,
+    )
+
+    /**
+     * A booking's page (MDL-M2): its ticket when this phone keeps booking [ref] (the signed-in account's, in My trips) or
+     * holds its seats, otherwise [webUrl] in the browser. Deciding reads the phone's store, so it finishes later.
+     */
+    fun openBooking(
+        ref: String,
+        webUrl: String,
+    )
+
     fun openList()
 }
 
@@ -91,8 +112,8 @@ internal class DeepLinkInbox {
 
     /**
      * The reference of a booking whose push was tapped (M6-M1: cancelled, changed, a host's message), until the Home
-     * tab's NavHost opens its details ([takeBooking]). By reference rather than the push's `link`: that is the web
-     * ticket (`/b/{ref}`), which the app does not open as a link.
+     * tab's NavHost opens its details ([takeBooking]). By reference rather than the push's `link` (the web
+     * ticket, `/b/{ref}`): a push names a booking of the account's, so it skips the phone-store check a link has (MDL-M2).
      */
     val pendingBooking: StateFlow<String?> = _pendingBooking.asStateFlow()
 
@@ -168,7 +189,7 @@ internal class DeepLinkInbox {
     /**
      * Opens the pending link, if any, exactly once.
      *
-     * A trip link in another language than the app's (`?lang=`, M4-M8) first switches the language and
+     * A trip, host or search link in another language than the app's (`?lang=`, M4-M8; MDL-M2) first switches the language and
      * stays pending: the switch rebuilds the NavHost, so a trip opened now would be thrown away with it.
      * The rebuilt NavHost dispatches again and opens it. That second pass opens the link whatever the
      * language then is, so a write that failed (or never arrived) cannot hold the link forever.
@@ -184,7 +205,7 @@ internal class DeepLinkInbox {
     ) {
         val url = _pending.value ?: return
         val link = parser.parse(url)
-        val wanted = (link as? DeepLink.Trip)?.language
+        val wanted = link.language
         val asksAnotherLanguage = wanted != null && wanted != destinations.language && languageAskedFor != url
         if (asksAnotherLanguage && !destinations.bookingInProgress) {
             languageAskedFor = url
@@ -200,6 +221,9 @@ internal class DeepLinkInbox {
             is DeepLink.Trip ->
                 destinations.openTrip(link.slug, link.date, placeOpened = placeOpened && link.date != null, promoCode = link.promoCode)
             is DeepLink.Collection -> destinations.openCollection(link.slug, link.promoCode)
+            is DeepLink.Host -> destinations.openHost(link.slug)
+            is DeepLink.Search -> destinations.openSearch(link.query, link.category)
+            is DeepLink.Booking -> destinations.openBooking(link.ref, link.webUrl)
             DeepLink.Unknown -> destinations.openList()
         }
     }

@@ -14,5 +14,6 @@ val searchModule =
     module {
         // One last search for the run of the app (M3-M0b): reopening search shows it again.
         single { LastSearch() }
-        viewModel { SearchTripsViewModel(get(), get(), get(), get(), get(), hearts = get()) }
+        // A search link's text (MDL-M2), or none.
+        viewModel { params -> SearchTripsViewModel(get(), get(), get(), get(), get(), hearts = get(), linkQuery = params.getOrNull()) }
     }

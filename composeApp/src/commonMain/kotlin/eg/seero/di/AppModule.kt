@@ -7,7 +7,9 @@ import eg.seero.core.catalog.di.catalogModule
 import eg.seero.core.common.error.AppErrorController
 import eg.seero.core.common.locale.AppLanguage
 import eg.seero.core.common.push.PushChannel
+import eg.seero.core.database.BookingStore
 import eg.seero.core.database.di.databaseModule
+import eg.seero.core.datastore.ActiveHoldStore
 import eg.seero.core.datastore.AppSettingsStore
 import eg.seero.core.datastore.createPreferencesDataStore
 import eg.seero.core.datastore.di.dataStoreModule
@@ -16,7 +18,9 @@ import eg.seero.core.network.LanguageTagProvider
 import eg.seero.core.network.auth.AccountLocaleSync
 import eg.seero.core.network.di.networkModule
 import eg.seero.core.network.install.InstallRegistrar
+import eg.seero.deeplink.BookingLinkResolver
 import eg.seero.deeplink.DeepLinkParser
+import eg.seero.deeplink.platformWebPageOpener
 import eg.seero.feature.auth.di.AuthConfig
 import eg.seero.feature.auth.di.authModule
 import eg.seero.feature.booking.di.BookingSessionCleanup
@@ -52,11 +56,13 @@ import org.koin.dsl.module
 
 /**
  * Where share links point, per environment: the host, and whether plain http is accepted (the local
- * flavor only, whose api serves its share page over http).
+ * flavor only, whose api serves its share page over http). [webPort] (MDL-M2) is the port the web pages are served on
+ * when it is not the scheme's default (the local api's 8084), for the pages the app hands to the browser.
  */
 data class AppLinkConfig(
     val host: String,
     val allowsHttp: Boolean,
+    val webPort: Int? = null,
 )
 
 /**
@@ -74,7 +80,17 @@ fun appModule(
     single { api }
     // Sign-in client ids and whether fake sign-in is allowed (M3-M0), from the build config.
     single { auth }
-    single { DeepLinkParser(host = appLinks.host, allowsHttp = appLinks.allowsHttp) }
+    single { DeepLinkParser(host = appLinks.host, allowsHttp = appLinks.allowsHttp, webPort = appLinks.webPort) }
+    // Where a booking link opens (MDL-M2): the phone's kept bookings (My trips) and its own hold, never the network.
+    single {
+        val bookings: BookingStore = get()
+        val holds: ActiveHoldStore = get()
+        BookingLinkResolver(
+            isKept = { ref -> bookings.detail(ref) != null || bookings.summary(ref) != null },
+            heldRef = { holds.hold.first()?.ref },
+        )
+    }
+    single { platformWebPageOpener() }
     single<DataStore<Preferences>> { createPreferencesDataStore(preferencesPath) }
 
     // Every photo in the app (MO-M3): one Coil loader with a disk cache that keeps the booked trips' covers offline. The

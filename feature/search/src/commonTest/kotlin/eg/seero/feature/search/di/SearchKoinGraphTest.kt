@@ -18,6 +18,7 @@ import eg.seero.feature.search.data.LastSearch
 import eg.seero.feature.search.presentation.SearchTripsViewModel
 import io.ktor.client.HttpClient
 import org.koin.core.Koin
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertSame
@@ -54,6 +55,9 @@ class SearchKoinGraphTest {
     fun `every search binding resolves - and the last search is one for the app`() =
         withGraph { koin ->
             koin.get<SearchTripsViewModel>()
+            // A search link's text (MDL-M2), and none, as the screen asks for them.
+            koin.get<SearchTripsViewModel> { parametersOf("lake birds") }
+            koin.get<SearchTripsViewModel> { parametersOf(null) }
             assertSame(koin.get<LastSearch>(), koin.get<LastSearch>())
         }
 }

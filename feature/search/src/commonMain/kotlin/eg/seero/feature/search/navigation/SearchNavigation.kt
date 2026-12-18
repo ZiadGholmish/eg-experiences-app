@@ -4,6 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptionsBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import eg.seero.core.designsystem.theme.SeeroDestination
 import eg.seero.feature.search.presentation.SearchTripsScreen
 import kotlinx.serialization.Serializable
@@ -14,9 +15,14 @@ import kotlinx.serialization.Serializable
  * so are a matching host and "See all hosts" (MV-M1).
  */
 
-/** Search (M4-M3), opened from Home's search entry. */
+/**
+ * Search (M4-M3), opened from Home's search entry. [q] (MDL-M2) is a search link's text: it replaces the last search
+ * and is searched at once, without the keyboard; null (Home's field, the Map header) reopens the last search.
+ */
 @Serializable
-data object SearchTripsRoute
+data class SearchTripsRoute(
+    val q: String? = null,
+)
 
 /**
  * Search (M4-M3). Back is [onBack]; the search and its results are kept while a trip opened from
@@ -37,14 +43,18 @@ fun NavGraphBuilder.searchTripsScreen(
     onSeeAllHosts: (q: String) -> Unit = {},
     onSignIn: () -> Unit,
 ) {
-    composable<SearchTripsRoute> {
+    composable<SearchTripsRoute> { entry ->
+        val route = entry.toRoute<SearchTripsRoute>()
         SeeroDestination(this) {
             SearchTripsScreen(
+                query = route.q,
                 onBack = onBack,
                 onTripClick = onTripClick,
                 onHostClick = { host -> onHostClick(SearchHost(host.slug, host.name, host.avatar?.url)) },
                 onSeeAllHosts = onSeeAllHosts,
                 onSignIn = onSignIn,
+                // A link's search shows its results, not the keyboard over them.
+                focusOnEntry = route.q == null,
             )
         }
     }
@@ -62,4 +72,13 @@ data class SearchHost(
 
 /** Single-top: a quick double tap on Home's field or the Map button opens one search. */
 fun NavController.navigateToSearchTrips(builder: NavOptionsBuilder.() -> Unit = { launchSingleTop = true }) =
-    navigate(SearchTripsRoute, builder)
+    navigate(SearchTripsRoute(), builder)
+
+/**
+ * A search link's search (MDL-M2): [query] in the field, searched. Not single-top: that would hand the search on top
+ * (another text, its view model) to this one, since single-top matches the destination and not its text.
+ */
+fun NavController.navigateToSearchTrips(
+    query: String,
+    builder: NavOptionsBuilder.() -> Unit = {},
+) = navigate(SearchTripsRoute(query), builder)

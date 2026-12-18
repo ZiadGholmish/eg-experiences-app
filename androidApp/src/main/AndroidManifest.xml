@@ -19,6 +19,16 @@
         android:name="android.hardware.camera.any"
         android:required="false" />
 
+    <!-- Android 11+ package visibility (MDL-M2): the browsers, so a booking link the phone does not know opens in one by
+         package (WebPageOpener) instead of coming back to this app, which claims /b/. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <!-- enableOnBackInvokedCallback (M3-M12): predictive back on Android 13-15 too (16 has it by default at
          targetSdk 36), so a back swipe scrubs the NavHost's pop transition and shows the screen underneath.
          tools:ignore="UnusedAttribute" (M3-M17, a Lint suppression): Android reads that attribute only from API 33
@@ -95,12 +105,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Android App Links: the trip share link https://<host>/t/{slug} (PLAN §6) and, since MC-M1, a campaign's
-                 https://<host>/c/{slug} (assetlinks.json lists no paths: this filter is what claims them). The host is
-                 per flavor (androidApp/build.gradle.kts → appLinks); the backend proves this app owns
+            <!-- Android App Links: the trip share link https://<host>/t/{slug} (PLAN §6), since MC-M1 a campaign's
+                 https://<host>/c/{slug}, and since MDL-M2 a host's /h/{slug}, a booking's /b/{ref} and the search page
+                 /s?q=&category= (assetlinks.json lists no paths: this filter is what claims them; the same paths as the
+                 AASA's, seero-be WellKnownController.APP_PATHS, which the site serves exactly: no /s/). /s is an exact
+                 path, not a prefix, so /search and the like stay the browser's. A /b/ link the phone does not know goes on to the browser (WebPageOpener).
+                 The host is per flavor (androidApp/build.gradle.kts → appLinks); the backend proves this app owns
                  it with /.well-known/assetlinks.json. No android:port, so any port matches (the local
-                 api is on 8084). appLinkLocalScheme is http for the local flavor only, https otherwise.
-                 /b/{ref} is not claimed until the confirmation screen opens from a link. -->
+                 api is on 8084). appLinkLocalScheme is http for the local flavor only, https otherwise. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -114,6 +126,20 @@
                     tools:ignore="AppLinkUrlError" />
                 <data android:pathPrefix="/t/" />
                 <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/h/" />
+                <data android:pathPrefix="/b/" />
+                <data android:path="/s" />
+            </intent-filter>
+
+            <!-- The app's own scheme (MDL-M2): seero://t/{slug}, seero://c/{slug}, seero://h/{slug}, seero://b/{ref} and
+                 seero://s?q=, the web paths with the page's letter as the host (DeepLinkParser). One scheme in every
+                 flavor, so a phone with two flavors installed asks which app opens it. Not autoVerify: a scheme has
+                 no site to prove. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="seero" />
             </intent-filter>
 
             <!-- The hosted checkout's return link (M3-M1): <application id>://checkout/{ref}, the flavor's

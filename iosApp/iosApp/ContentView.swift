@@ -80,9 +80,10 @@ struct ContentView: View {
         .onAppear { TabBarModel.applyWindowStyle(tabs.colorScheme) }
         .environment(\.layoutDirection, tabs.rightToLeft ? .rightToLeft : .leftToRight)
         .environment(\.locale, Locale(identifier: tabs.languageTag))
-        // Universal Links (https://<APP_LINK_HOST>/t/{slug}, and /c/{slug} for a campaign since MC-M1: the AASA
-        // lists the paths). SwiftUI may deliver one through either callback; the shared code parses it and opens
-        // the page in the Home tab, so both hand it over.
+        // Universal Links (https://<APP_LINK_HOST>/t/{slug}, /c/{slug} for a campaign since MC-M1, and since MDL-M2
+        // /h/{slug}, /b/{ref} and /s: the AASA lists the paths) and the seero:// scheme (MDL-M2, Info.plist). SwiftUI
+        // may deliver one through either callback; the shared code parses it and opens the page in the Home tab, so
+        // both hand it over.
         .onOpenURL { url in
             // Google Sign-In's return to the app (its URL scheme) is not a deep link.
             if NativeSignInBridge.handle(url) { return }

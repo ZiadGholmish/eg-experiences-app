@@ -6,10 +6,12 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.navigation.NavGraph
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.testing.TestNavHostController
+import androidx.navigation.toRoute
 import eg.seero.core.catalog.model.ImageDto
 import eg.seero.core.catalog.presentation.media.LocalMediaViewer
 import eg.seero.core.catalog.presentation.media.MediaViewerController
@@ -19,8 +21,10 @@ import eg.seero.core.common.locale.AppLanguage
 import eg.seero.core.designsystem.theme.SeeroLocale
 import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.ProvideAppLanguage
+import eg.seero.deeplink.BookingLinkResolver
 import eg.seero.di.AppLanguageState
 import eg.seero.feature.booking.navigation.BookingConfirmedRoute
+import eg.seero.feature.booking.navigation.OpenHoldRoute
 import eg.seero.feature.booking.navigation.navigateToBookingByRef
 import eg.seero.feature.booking.navigation.navigateToBookingDetails
 import eg.seero.feature.home.navigation.TripListRoute
@@ -58,6 +62,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -226,6 +231,65 @@ class TabBarPathsTest {
         assertFalse(nav.isShowingCollection(COLLECTION), "only the top entry counts")
     }
 
+    /**
+     * MDL-M2: a host link opens the host's page over Home, once; a search link opens search with its text (a second
+     * text is a second search), a category alone that category's page; Back from each is Home.
+     */
+    @Test
+    fun `host and search links open their pages over Home - bar hidden - Back shows it`() {
+        show(AppTab.Home)
+        onUi { nav.navigateToTripDetail(SLUG) }
+
+        onUi { destinations().openHost(HOST) }
+        onUi { destinations().openHost(HOST) }
+        assertBar(visible = false, "linked host")
+        assertTrue(nav.isShowingHost(HOST))
+        assertEquals(listOf(TripListRoute::class.simpleName, HostProfileRoute::class.simpleName), screens())
+
+        onUi { destinations().openSearch(query = "lake birds", category = null) }
+        onUi { destinations().openSearch(query = "lake birds", category = CATEGORY) }
+        assertTrue(nav.isShowingSearch("lake birds"))
+        assertEquals("lake birds", nav.currentBackStackEntry?.toRoute<SearchTripsRoute>()?.q)
+        assertEquals(listOf(TripListRoute::class.simpleName, SearchTripsRoute::class.simpleName), screens(), "one search, Home under it")
+
+        onUi { destinations().openSearch(query = null, category = CATEGORY) }
+        assertEquals(CATEGORY, nav.currentBackStackEntry?.toRoute<CategoryTripsRoute>()?.category)
+        assertEquals(listOf(TripListRoute::class.simpleName, CategoryTripsRoute::class.simpleName), screens())
+        onUi { nav.popBackStack() }
+        assertBar(visible = true, "one Back from a linked category is Home")
+
+        onUi { destinations().openSearch(query = null, category = null) }
+        assertEquals(null, nav.currentBackStackEntry?.toRoute<SearchTripsRoute>()?.q, "a bare search link reopens the last search")
+    }
+
+    /** MDL-M2: a booking link opens the ticket of a booking the phone keeps, on top; any other goes to the browser. */
+    @Test
+    fun `a booking link opens a kept booking's ticket - another goes to the browser`() {
+        show(AppTab.Home)
+        val browser = mutableListOf<String>()
+
+        onUi { destinations(kept = setOf(REF), browser = browser).openBooking(REF, "https://seero.eg/b/$REF") }
+        assertEquals(REF, nav.currentBackStackEntry?.toRoute<BookingConfirmedRoute>()?.ref)
+        assertEquals(emptyList(), browser)
+
+        onUi { destinations(kept = setOf(REF), browser = browser).openBooking("BRL-OTHER001", "https://seero.eg/b/BRL-OTHER001") }
+        assertEquals(listOf("https://seero.eg/b/BRL-OTHER001"), browser)
+        assertEquals(REF, nav.currentBackStackEntry?.toRoute<BookingConfirmedRoute>()?.ref, "nothing pushed for the browser's")
+    }
+
+    /** MDL-M2 review #4: a booking link for the hold this phone placed opens its held seats (reading the hold again). */
+    @Test
+    fun `a booking link for the phone's own hold opens its held seats`() {
+        show(AppTab.Home)
+        val browser = mutableListOf<String>()
+
+        onUi { destinations(held = REF, browser = browser).openBooking(REF, "https://seero.eg/b/$REF") }
+
+        assertEquals(REF, nav.currentBackStackEntry?.toRoute<OpenHoldRoute>()?.ref)
+        assertEquals(listOf(TripListRoute::class.simpleName, OpenHoldRoute::class.simpleName), screens())
+        assertEquals(emptyList(), browser)
+    }
+
     /** MV-M3's viewer over the trip page: open hides the bar (it already is), close leaves it hidden; Back shows it. */
     @Test
     fun `the viewer opened and closed on a trip page leaves the bar hidden`() {
@@ -341,6 +405,7 @@ class TabBarPathsTest {
                                     composable<SectionTripsRoute> {}
                                     composable<CollectionRoute> {}
                                     composable<BookingConfirmedRoute> {}
+                                    composable<OpenHoldRoute> {}
                                     composable<ReviewsRoute> { viewer = LocalMediaViewer.current }
                                     composable<TripDetailRoute> { viewer = LocalMediaViewer.current }
                                 }
@@ -364,19 +429,41 @@ class TabBarPathsTest {
 
     private var host: MutableState<Shown>? = null
 
-    /** The deep-link destinations AppNavHost gives the inbox, over the current controller. */
-    private fun destinations() =
-        NavControllerDeepLinkDestinations(
-            nav,
-            AppLanguageState(stored = MutableStateFlow(AppLanguage.ARABIC), store = {}, scope = languageScope),
-        )
+    /**
+     * The deep-link destinations AppNavHost gives the inbox, over the current controller. [kept]: the bookings the phone
+     * keeps (MDL-M2); [browser] records the pages handed to the browser.
+     */
+    private fun destinations(
+        kept: Set<String> = emptySet(),
+        held: String? = null,
+        browser: MutableList<String> = mutableListOf(),
+    ) = NavControllerDeepLinkDestinations(
+        nav,
+        AppLanguageState(stored = MutableStateFlow(AppLanguage.ARABIC), store = {}, scope = languageScope),
+        languageScope,
+        BookingLinkResolver(isKept = { it in kept }, heldRef = { held }),
+        { browser += it },
+    )
 
     private fun onUi(block: () -> Unit) {
         compose.runOnUiThread(block)
         compose.waitForIdle()
     }
 
+    /** The screens on the back stack, bottom first, by route class (the graph's own entry left out). */
+    private fun screens(): List<String?> =
+        nav.currentBackStack.value
+            .map { it.destination }
+            .filter { it !is NavGraph }
+            .map {
+                it.route
+                    ?.substringBefore('/')
+                    ?.substringBefore('?')
+                    ?.substringAfterLast('.')
+            }
+
     private companion object {
+        const val HOST = "burullus-travels"
         const val SLUG = "lake-burullus-birds"
         const val SECTION = "leaving-soon"
         const val CATEGORY = "birds"

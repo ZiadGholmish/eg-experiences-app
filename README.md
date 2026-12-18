@@ -277,15 +277,20 @@ app while the test scrolls it:
 
 `https://<host>/t/{slug}` opens the trip page, with the trip list under it so back goes to the list.
 `https://<host>/c/{slug}` (MC-M1) opens a campaign's page (a collection of trips) the same way.
-Android claims both with an App Links intent filter (`autoVerify="true"`), iOS with the Associated
+Since MDL-M2: `https://<host>/h/{slug}` opens a host's page; `https://<host>/s?q=&category=` opens search
+with `q` in the field and searched (`+` is a space, as the server writes it), or with a `category` alone that
+category's page (a `category` beside a `q` is not applied: search draws no category chips); `https://<host>/b/{ref}`
+opens the booking's ticket when the phone keeps it, otherwise the browser. Each has a `seero://` form, the page's
+letter as the host: `seero://t/{slug}`, `seero://c/{slug}`, `seero://h/{slug}`, `seero://s?q=…`, `seero://b/{ref}`
+(one scheme in every flavor: with two flavors installed, Android asks which app opens it, iOS picks one arbitrarily). Android claims the https forms with an App Links intent filter (`autoVerify="true"`), iOS with the Associated
 Domains entitlement (`applinks:<host>`). The backend proves the app owns the host by serving
 `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` (seero-be M1-B5).
 
 - **One parser for both platforms**: `composeApp/.../deeplink/DeepLink.kt`. It accepts only the
-  flavor's host (any port), https (plus http in `local`), `/t/{slug}` or `/c/{slug}` with an optional
-  trailing slash, and a slug that passes the backend's `chk_trip_slug` rule (`^[a-z0-9]+(-[a-z0-9]+)*$`,
-  at most 160 characters for a trip, 80 for a campaign). It reads `?lang=` (`ar`/`en`) but does not switch the app's language. Anything else
-  opens the trip list.
+  flavor's host (any port), https (plus http in `local`), `/t/{slug}`, `/c/{slug}`, `/h/{slug}` or `/b/{ref}`
+  with an optional trailing slash, or `/s`, and a slug that passes the backend's `chk_trip_slug` rule
+  (`^[a-z0-9]+(-[a-z0-9]+)*$`, at most 160 characters for a trip, 80 for a campaign or a host). It reads `?lang=`
+  (`ar`/`en`) on a trip, host or search link and switches the app to it first. Anything else opens the trip list.
 - **Host per environment**: the `appLinks(...)` call per flavor in `androidApp/build.gradle.kts`
   fills both the manifest placeholder and `BuildConfig.APP_LINK_HOST`. On iOS it is `APP_LINK_HOST`
   in `Configuration/*.xcconfig`, which fills both `Info.plist` and `iosApp/iosApp.entitlements`.
@@ -308,8 +313,14 @@ adb shell am start -W -a android.intent.action.VIEW \
 
 The trip page opens over the list; back goes to the list. Run it again while the app is open and it
 navigates there (`am start` reports the intent was delivered to the running instance). A bad slug
-(`/t/Bad_Slug`) opens the list. `/b/…` is not claimed by the filter at all, so `am start` fails to
-resolve it.
+(`/t/Bad_Slug`) opens the list. The other kinds (MDL-M2), in the scheme form, which needs no verification. Quote
+the whole command for `adb shell`, which runs it through the phone's shell, where a bare `&` would end it:
+
+```bash
+adb shell "am start -W -a android.intent.action.VIEW -d 'seero://h/burullus-travels' eg.seero.app.local"
+adb shell "am start -W -a android.intent.action.VIEW -d 'seero://s?q=lake+birds&lang=en' eg.seero.app.local"
+adb shell "am start -W -a android.intent.action.VIEW -d 'seero://b/BRL-7K4M2X9P' eg.seero.app.local"
+```
 
 ### Verifying App Links (`autoVerify`) locally
 
@@ -512,11 +523,12 @@ install there: afterwards "Seero Local" points at the (removed) stack until you 
 - **Neither app is signable for a store.** The Android release build (`:androidApp`) uses the
   debug keystore, and the iOS target has an empty `AppIcon` asset.
 - **No install referrer.** The Play Store link carries `referrer=slug%3D<slug>` (a campaign page's
-  `referrer=collection%3D<slug>`), but the app does not read it yet, so a first launch after installing
-  from a share link opens the list, not the trip or the campaign.
-- **`/b/{ref}` opens the app on iOS.** The AASA claims `/t/*`, `/b/*` and `/c/*`; the app has no
-  confirmation-from-link yet, so a `/b/` link opens the trip list instead of the web page. Android
-  claims only `/t/` and `/c/`.
+  `referrer=collection%3D<slug>`, a host page's `referrer=host%3D<slug>`), and `DeepLinkParser.parseInstallReferrer`
+  reads all three (MDL-M2), but nothing calls it yet: the Play Install Referrer client is M7-M1's. A first launch after
+  installing from a share link opens the list, not the trip, campaign or host.
+- **A `/b/{ref}` link** (MDL-M2) opens the booking's ticket only when the phone keeps that booking (the signed-in
+  account's, once My trips or its details have read it) or holds its seats; otherwise it goes on to the browser
+  (Android: a browser by package; iOS: Safari's sheet), where the page asks for the phone number.
 - **Design tokens are provisional** until the claude.ai/design system is synced
   — see `docs/design-language.md`.
 

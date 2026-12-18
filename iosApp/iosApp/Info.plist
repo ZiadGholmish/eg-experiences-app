@@ -39,6 +39,17 @@
 				<string>$(GOOGLE_IOS_REVERSED_CLIENT_ID)</string>
 			</array>
 		</dict>
+		<!-- The app's own scheme (MDL-M2): seero://t/{slug}, seero://c/{slug}, seero://h/{slug},
+		     seero://b/{ref}, seero://s?q=, parsed by the shared DeepLinkParser. Every configuration, Local
+		     included (it has no Associated Domains, so this is how a Local build opens a link). -->
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>eg.seero.deeplink</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>seero</string>
+			</array>
+		</dict>
 	</array>
 	<key>FAKE_SIGN_IN</key>
 	<string>$(FAKE_SIGN_IN)</string>

@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.net.toUri
 import eg.seero.core.common.network.Connectivity
 import eg.seero.core.common.push.PushChannel
 import eg.seero.core.common.theme.AppAppearance
@@ -77,7 +78,21 @@ fun Application.startApp(
     val holdReminders = AndroidHoldReminders(this, holdReminderReceiver).also { holdRemindersInUse = it }
     initKoin(
         api = ApiConfig(baseUrl = baseUrl, isDebug = isDebug, appVersion = appVersion),
-        appLinks = AppLinkConfig(host = appLinkHost, allowsHttp = appLinkAllowsHttp),
+        // The local flavor's web pages are the local api's own (its port, e.g. 8084), MDL-M2; every other flavor's are on 443.
+        appLinks =
+            AppLinkConfig(
+                host = appLinkHost,
+                allowsHttp = appLinkAllowsHttp,
+                webPort =
+                    if (appLinkAllowsHttp) {
+                        baseUrl.toUri().port.takeIf {
+                            it >
+                                0
+                        }
+                    } else {
+                        null
+                    },
+            ),
         auth = AuthConfig(googleServerClientId = googleServerClientId, allowFakeSignIn = allowFakeSignIn),
         // filesDir is app-private and survives updates; DataStore appends
         // its own file name.
