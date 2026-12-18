@@ -81,7 +81,7 @@ internal interface AuthRepository {
     /** Asks for the name and phone over the current screen ([profilePrompt]). */
     fun askForProfile(prompt: ProfilePrompt)
 
-    /** The sheet is done: saved, or left for later (checkout asks again). */
+    /** The sheet is done: saved, or left for later (checkout's pay button asks again, GAP-M4). */
     fun closeProfilePrompt()
 
     /**
@@ -110,6 +110,8 @@ internal interface AuthRepository {
      * The sign-in screen opened already signed in with an incomplete profile: asks for what the account lacks, read from
      * the server (`getMe`), as [missingProfilePrompt] decides. Runs on the repository's app-lifetime scope, not the
      * caller's: that screen finishes and is popped on its first frame, which would cancel a read of its own (GAP-M1 R2-1).
+     * Also checkout's pay tap with the profile incomplete (GAP-M4, through [eg.seero.feature.auth.navigation.MissingProfileAsk]).
+     * A read that says the profile is complete updates the session instead of asking.
      */
     fun askForMissingProfile(hint: ContactHint?)
 
@@ -176,8 +178,22 @@ internal class DefaultAuthRepository(
         }
 
     override fun askForMissingProfile(hint: ContactHint?) {
-        scope.launch { missingProfilePrompt(session, hint, api::me)?.let(::askForProfile) }
+        scope.launch { missingProfilePrompt(session, hint, ::readMe)?.let(::askForProfile) }
     }
+
+    /**
+     * `getMe`, keeping the session in step when it says the profile is complete (GAP-M1 R3-2): finished on another
+     * device, or a session stored before it was. Checkout waits for the session's `profileComplete` to pay (GAP-M4), so
+     * left stale, each pay tap would ask, find nothing to ask, and pay nothing.
+     */
+    private suspend fun readMe(): AppResult<AccountDto> =
+        api.me().also { result ->
+            val account = (result as? AppResult.Success)?.data ?: return@also
+            val stale = (session.value as? SessionState.SignedIn)?.profileComplete == false
+            if (account.profileComplete && stale) {
+                authSession.updateAccount(account.name, account.profileComplete, account.providers, account.locale)
+            }
+        }
 
     override suspend fun updateProfile(
         name: String?,

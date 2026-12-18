@@ -95,7 +95,7 @@ interface SeeroBottomSheet {
          * review R4-2: Material hides the sheet before it asks [onDismiss], so a veto there came too late).
          */
         val dismissible: Boolean = true,
-        /** A quiet line under the actions (the first-sign-in sheet's "We'll ask again at checkout"). */
+        /** A quiet line under the actions (the first-sign-in sheet's "We'll ask again when you pay"). */
         val footnote: String? = null,
     )
 }

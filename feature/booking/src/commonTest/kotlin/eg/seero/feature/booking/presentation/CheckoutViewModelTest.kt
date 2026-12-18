@@ -306,6 +306,157 @@ class CheckoutViewModelTest {
             vm.onStop()
         }
 
+    private fun TestScope.incompleteRepository() =
+        repository().apply { session.value = FakeBookingRepository.SIGNED_IN.copy(profileComplete = false) }
+
+    @Test
+    fun `GAP-M4 - signed in without a name or phone - the pay tap asks for them first and charges nothing`() =
+        runViewModelTest {
+            val repo = incompleteRepository()
+            val vm = started(repo)
+
+            vm.pay()
+            runCurrent()
+
+            val state = vm.uiState.value
+            assertTrue(state.profileRequested)
+            assertFalse(state.signInRequested, "already signed in: no sign-in sheet")
+            assertEquals(PaymentStep.Choosing, state.payment)
+            assertTrue(state.canPay, "back to the form under the sheet")
+            assertTrue(repo.payments.isEmpty())
+            vm.onProfileAskShown()
+            assertFalse(vm.uiState.value.profileRequested)
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M4 - Save on the sheet goes on to pay - once - with no second tap`() =
+        runViewModelTest {
+            val repo = incompleteRepository()
+            val vm = started(repo)
+            vm.pay()
+            runCurrent()
+            vm.onProfileAskShown()
+
+            // The sheet is an overlay: the checkout keeps showing (no onStop). Save completes the profile.
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+            assertEquals(1, repo.payments.size)
+            assertEquals(PaymentStep.AwaitingCheckout, vm.uiState.value.payment)
+
+            // The same session read again (another emission, a return to the screen) starts nothing more.
+            repo.session.value = FakeBookingRepository.SIGNED_IN.copy(accountName = "Nada H.")
+            vm.onStop()
+            vm.onStart()
+            runCurrent()
+            assertEquals(1, repo.payments.size)
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M4 - Later pays nothing - and the next pay tap asks again`() =
+        runViewModelTest {
+            val repo = incompleteRepository()
+            val vm = started(repo)
+            vm.pay()
+            runCurrent()
+            vm.onProfileAskShown()
+
+            // "Later": the sheet closes, the profile stays incomplete.
+            runCurrent()
+            assertTrue(repo.payments.isEmpty())
+
+            vm.pay()
+            runCurrent()
+            assertTrue(vm.uiState.value.profileRequested)
+            assertTrue(repo.payments.isEmpty())
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M4 - Later then leaving the checkout - completing the profile elsewhere starts nothing on return`() =
+        runViewModelTest {
+            val repo = incompleteRepository()
+            val vm = started(repo)
+            vm.pay()
+            runCurrent()
+            vm.onProfileAskShown()
+
+            vm.onStop()
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+            vm.onStart()
+            runCurrent()
+
+            assertTrue(repo.payments.isEmpty())
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M4 - signed out while asked - nothing is paid - and the next tap asks for a sign-in`() =
+        runViewModelTest {
+            val repo = incompleteRepository()
+            val vm = started(repo)
+            vm.pay()
+            runCurrent()
+            vm.onProfileAskShown()
+
+            // A refused refresh drops the tokens (the sheet closes with them); a later sign-in by another way pays nothing.
+            repo.session.value = SessionState.SignedOut
+            runCurrent()
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+            assertTrue(repo.payments.isEmpty())
+
+            repo.session.value = SessionState.SignedOut
+            runCurrent()
+            vm.pay()
+            runCurrent()
+            assertTrue(vm.uiState.value.signInRequested)
+            assertFalse(vm.uiState.value.profileRequested)
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M4 - after a first sign-in and Later - the pay tap asks for the profile - and Save pays once`() =
+        runViewModelTest {
+            val repo = repository(signedIn = false)
+            val vm = started(repo)
+            vm.pay()
+            runCurrent()
+            vm.onSignInShown()
+            vm.onStop()
+            // Signed in without a phone; "One more step" shows; Later.
+            repo.session.value = FakeBookingRepository.SIGNED_IN.copy(profileComplete = false)
+            vm.onStart()
+            runCurrent()
+            assertTrue(repo.payments.isEmpty())
+
+            vm.pay()
+            runCurrent()
+            assertTrue(vm.uiState.value.profileRequested)
+            vm.onProfileAskShown()
+            repo.session.value = FakeBookingRepository.SIGNED_IN
+            runCurrent()
+
+            assertEquals(1, repo.payments.size)
+            vm.onStop()
+        }
+
+    @Test
+    fun `GAP-M4 - a complete profile pays at once - with no ask`() =
+        runViewModelTest {
+            val repo = repository()
+            val vm = started(repo)
+
+            vm.pay()
+            runCurrent()
+
+            assertFalse(vm.uiState.value.profileRequested)
+            assertEquals(1, repo.payments.size)
+            vm.onStop()
+        }
+
     @Test
     fun `GAP-M1 - the booking's name and phone are the payer's from the start`() =
         runViewModelTest {

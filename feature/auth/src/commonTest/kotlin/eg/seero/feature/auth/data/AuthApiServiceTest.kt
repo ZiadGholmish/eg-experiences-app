@@ -167,6 +167,35 @@ class AuthApiServiceTest {
             assertFalse(prompt.askPhone, "the account's phone is kept, not asked")
         }
 
+    /**
+     * GAP-M1 R3-2, needed by GAP-M4: the session says incomplete, but `getMe` says the profile is complete (finished on
+     * another device). Nothing is asked, and the session is brought up to date, so checkout's pay goes on instead of
+     * asking again on every tap.
+     */
+    @Test
+    fun `the missing-profile ask updates a stale session when me says complete - and asks nothing`() =
+        runTest {
+            val (repository, sessionAndStore) =
+                setUp { request ->
+                    if (request.url.encodedPath.endsWith("/auth/google")) SIGN_IN else ACCOUNT
+                }
+            val (session, _) = sessionAndStore
+            repository.signIn(AuthProvider.Google, "google.jwt", RAW_NONCE, appleName = null)
+            repository.closeProfilePrompt()
+
+            repository.askForMissingProfile(ContactHint.of(name = "Sara Ali", phone = "01012345678"))
+
+            val updated =
+                withContext(Dispatchers.Default) {
+                    withTimeout(PROMPT_TIMEOUT_MS) {
+                        session.state.first { (it as? SessionState.SignedIn)?.profileComplete == true }
+                    }
+                }
+            assertEquals(SessionState.SignedIn("Sara Ali", profileComplete = true, providers = setOf("google")), updated)
+            assertEquals(HttpMethod.Get, requests.last().method)
+            assertNull(repository.profilePrompt.value, "nothing to ask a complete account")
+        }
+
     @Test
     fun `deleting the account sends Apple's code and forgets the session`() =
         runTest {

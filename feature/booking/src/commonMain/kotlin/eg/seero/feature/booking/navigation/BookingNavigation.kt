@@ -51,12 +51,15 @@ fun NavGraphBuilder.bookingScreen(
  * true when it ran out and false when the user released it (or left while a payment was under way); wire it to
  * [returnToDateSelection]. [onPaid] once the booking reads paid: wire it to [navigateToPaidBooking]. [onSignIn] when
  * paying needs a sign-in: open the sign-in sheet over this screen (feature:auth), which comes back to it. It gets the
- * booking's contact as the payer typed it (GAP-M1), for a first sign-in's "One more step" to start with.
+ * booking's contact as the payer typed it (GAP-M1), for a first sign-in's "One more step" to start with. [onAskProfile]
+ * when paying finds the signed-in account without a name or phone (GAP-M4): open "One more step" over this screen
+ * (feature:auth's `MissingProfileAsk`), with the same contact; the payment goes on once the profile is complete.
  */
 fun NavGraphBuilder.holdScreen(
     onEnded: (holdExpired: Boolean) -> Unit,
     onPaid: (ref: String) -> Unit,
     onSignIn: (contactName: String?, contactPhone: String?) -> Unit,
+    onAskProfile: (contactName: String?, contactPhone: String?) -> Unit,
     reminderPrompt: (@Composable (onDone: () -> Unit) -> Unit)? = null,
 ) {
     composable<HoldRoute> { entry ->
@@ -73,6 +76,7 @@ fun NavGraphBuilder.holdScreen(
                 onEnded = onEnded,
                 onPaid = onPaid,
                 onSignIn = onSignIn,
+                onAskProfile = onAskProfile,
                 alreadyHeldNotice = alreadyHeld,
                 onAlreadyHeldNoticeSeen = { entry.savedStateHandle[ALREADY_HELD_KEY] = false },
                 offeredPromoCode = offeredPromo,

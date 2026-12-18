@@ -33,6 +33,7 @@ import eg.seero.deeplink.WebPageOpener
 import eg.seero.deeplink.tripLinkPlacement
 import eg.seero.di.AppLanguageState
 import eg.seero.feature.auth.navigation.DeleteAccountSheetSlot
+import eg.seero.feature.auth.navigation.MissingProfileAsk
 import eg.seero.feature.auth.navigation.SignInButtonsSlot
 import eg.seero.feature.auth.navigation.navigateToSignIn
 import eg.seero.feature.auth.navigation.signInScreen
@@ -172,6 +173,8 @@ internal fun AppNavHost(
     val unreadAlerts: UnreadAlerts = koinInject()
     // My trips' badge (MV-M15): read again once a booking is paid.
     val upcomingTrips: UpcomingTrips = koinInject()
+    // Checkout's ask for a signed-in account's missing name or phone (GAP-M4): feature:auth's sheet over feature:booking.
+    val missingProfile: MissingProfileAsk = koinInject()
 
     // Splash runs once per process; a NavHost rebuilt later (a language switch) starts on Home itself.
     val start: Any = remember(tab) { tab.startRoute(splashDone = tabs.splashDone) }
@@ -515,6 +518,8 @@ internal fun AppNavHost(
                     },
                     // GAP-M1: the booking's contact goes with it, so a first sign-in's profile sheet does not ask again.
                     onSignIn = { name, phone -> navController.navigateToSignIn(contactName = name, contactPhone = phone) },
+                    // GAP-M4: signed in without a name or phone, "One more step" over checkout, prefilled the same way.
+                    onAskProfile = missingProfile::ask,
                     reminderPrompt = { onDone -> PushPromptSlot(onDone = onDone, reason = PushPromptReason.HoldReminder) },
                 )
 

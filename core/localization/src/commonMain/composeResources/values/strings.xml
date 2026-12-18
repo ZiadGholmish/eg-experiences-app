@@ -559,7 +559,7 @@
     <string name="account_name_invalid">Enter your name, 2 to 60 characters.</string>
     <!-- %1$s is the sign-in provider, Google or Apple. -->
     <string name="auth_profile_name_from">From your %1$s account</string>
-    <string name="auth_profile_later_note">We’ll ask again at checkout.</string>
+    <string name="auth_profile_later_note">We’ll ask again when you pay.</string>
     <!-- After "Complete your profile" saves (M3-M8b): the snackbar beside the drawn-in check. -->
     <string name="auth_profile_saved">Your profile is saved</string>
     <string name="auth_delete_gone">We’ll delete your name, mobile number and sign-in email.</string>

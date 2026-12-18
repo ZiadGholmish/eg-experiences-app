@@ -113,7 +113,9 @@ import org.koin.core.parameter.parametersOf
  * confirms at once and hands over with [onPaid] without any checkout. Paying opens the provider's hosted checkout ([browser]);
  * the screen then waits for the booking to read CONFIRMED and hands over with [onPaid]. Paying needs
  * a sign-in: [onSignIn] opens the sign-in sheet with the payer's name and phone (GAP-M1: a first sign-in's profile sheet
- * starts with them), and the screen is back under it afterwards, where the payment goes on by itself.
+ * starts with them), and the screen is back under it afterwards, where the payment goes on by itself. Signed in without a
+ * name or phone, [onAskProfile] opens "One more step" over this screen with the payer's fields (GAP-M4), and its Save
+ * goes on to pay the same way.
  *
  * Text first: the countdown and the total come with the route and draw at once; the summary (title,
  * date, party, where the bus leaves) arrives with `GET /bookings/{ref}`, its thumbnail size reserved.
@@ -131,6 +133,7 @@ internal fun HoldScreen(
     modifier: Modifier = Modifier,
     onPaid: (ref: String) -> Unit = {},
     onSignIn: (contactName: String?, contactPhone: String?) -> Unit = { _, _ -> },
+    onAskProfile: (contactName: String?, contactPhone: String?) -> Unit = { _, _ -> },
     alreadyHeldNotice: Boolean = false,
     onAlreadyHeldNoticeSeen: () -> Unit = {},
     offeredPromoCode: String? = null,
@@ -144,7 +147,6 @@ internal fun HoldScreen(
     // The effects below outlive recompositions: they call the latest callbacks, not the ones they started with.
     val ended by rememberUpdatedState(onEnded)
     val paid by rememberUpdatedState(onPaid)
-    val signIn by rememberUpdatedState(onSignIn)
     val alreadyHeldNoticeSeen by rememberUpdatedState(onAlreadyHeldNoticeSeen)
     val offeredPromoTaken by rememberUpdatedState(onOfferedPromoTaken)
     val promoActions =
@@ -194,13 +196,13 @@ internal fun HoldScreen(
         viewModel.onCheckoutClosed()
     }
 
-    // Paying needs a sign-in: the sheet opens over this screen, which reads the session again under it.
-    LaunchedEffect(state.signInRequested) {
-        if (!state.signInRequested) return@LaunchedEffect
-        viewModel.onSignInShown()
-        // GAP-M1: the payer's fields, already checked by the pay button, so the profile sheet does not ask for them again.
-        signIn(state.payer.cleanName, state.payer.cleanPhone)
-    }
+    AccountAsks(
+        state = state,
+        onSignInShown = viewModel::onSignInShown,
+        onProfileAskShown = viewModel::onProfileAskShown,
+        onSignIn = onSignIn,
+        onAskProfile = onAskProfile,
+    )
 
     // System back and the iOS back gesture ask first too, like the top bar's arrow.
     NavigationBackHandler(
@@ -851,3 +853,37 @@ internal const val ALREADY_HELD_TAG = "hold_already_held"
 
 private const val TITLE_SKELETON = .8f
 private const val META_SKELETON = .5f
+
+/**
+ * What paying asks of the account, as one-shot effects: a sign-in (GAP-M1) or, signed in, the account's missing name or
+ * phone (GAP-M4). Both get the payer's fields, already checked by the pay button, so the sheets do not ask for them again.
+ * [onSignInShown] / [onProfileAskShown] mark each one-shot as taken before it opens.
+ */
+@Composable
+private fun AccountAsks(
+    state: HoldUiState,
+    onSignInShown: () -> Unit,
+    onProfileAskShown: () -> Unit,
+    onSignIn: (contactName: String?, contactPhone: String?) -> Unit,
+    onAskProfile: (contactName: String?, contactPhone: String?) -> Unit,
+) {
+    val signInShown by rememberUpdatedState(onSignInShown)
+    val profileAskShown by rememberUpdatedState(onProfileAskShown)
+    val signIn by rememberUpdatedState(onSignIn)
+    val askProfile by rememberUpdatedState(onAskProfile)
+
+    // Paying needs a sign-in: the sheet opens over this screen, which reads the session again under it.
+    LaunchedEffect(state.signInRequested) {
+        if (!state.signInRequested) return@LaunchedEffect
+        signInShown()
+        signIn(state.payer.cleanName, state.payer.cleanPhone)
+    }
+
+    // GAP-M4: signed in without a name or phone, "One more step" opens over this screen. The screen stays shown under
+    // it, and its Save goes on to pay.
+    LaunchedEffect(state.profileRequested) {
+        if (!state.profileRequested) return@LaunchedEffect
+        profileAskShown()
+        askProfile(state.payer.cleanName, state.payer.cleanPhone)
+    }
+}
