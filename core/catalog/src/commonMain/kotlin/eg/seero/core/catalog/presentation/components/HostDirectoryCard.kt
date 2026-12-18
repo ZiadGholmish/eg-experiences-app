@@ -34,8 +34,8 @@ import eg.seero.core.localization.generated.resources.host_kind_company
 import eg.seero.core.localization.generated.resources.host_kind_person
 import eg.seero.core.localization.generated.resources.host_rating_average
 import eg.seero.core.localization.generated.resources.host_reviews_count
+import eg.seero.core.localization.generated.resources.trip_host_trips_run
 import eg.seero.core.localization.generated.resources.trip_host_verified
-import eg.seero.core.localization.generated.resources.trips_count
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -121,15 +121,18 @@ private fun HostName(host: HostCardDto) {
     }
 }
 
-/** "Host · ★ 4.8 (12) · 5 trips". The mean and the count are the server's, formatted only. */
+/**
+ * "Host · ★ 4.8 (12) · 11 trips run". The mean and the count are the server's, formatted only. The trips figure is
+ * [HostCardDto.tripsRun], the same one the host page and the trip page show (GAP-B1), hidden at 0 as there.
+ */
 @Composable
 private fun HostFacts(host: HostCardDto) {
     val kind = stringResource(if (HostKindKey.isCompany(host.kind)) Res.string.host_kind_company else Res.string.host_kind_person)
-    val trips = pluralStringResource(Res.plurals.trips_count, host.publishedTrips, host.publishedTrips)
+    val tripsRun = host.tripsRun.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.trip_host_trips_run, it, it) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.sm)) {
         Secondary(kind)
         host.rating?.let { HostRating(it) }
-        if (host.publishedTrips > 0) Secondary(trips)
+        tripsRun?.let { Secondary(it) }
     }
 }
 

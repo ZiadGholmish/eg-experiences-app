@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -868,6 +869,26 @@ class TripDetailScreenshotTest {
         }
 
     /**
+     * GAP-M3: a host with no track record entered (`tripsRun` 0, as Burullus Travels on the seed) shows only the
+     * role, never "0 trips run": the same rule as the host page and the hosts directory.
+     */
+    @Test
+    fun hostCardNoTripsRunArabic() = hostCardNoTripsRun(AppLanguage.ARABIC, TRIPS_RUN_ARABIC)
+
+    @Test
+    fun hostCardNoTripsRunEnglish() = hostCardNoTripsRun(AppLanguage.ENGLISH, TRIPS_RUN_ENGLISH)
+
+    private fun hostCardNoTripsRun(
+        language: AppLanguage,
+        tripsRunWord: String,
+    ) {
+        snap("trip_detail_host_card_no_trips_run", language, onHostClick = {}, scrollTo = TripSection.Host) {
+            serve(payload(language), departures(language), detail = { it.copy(host = it.host?.copy(tripsRun = 0)) })
+        }
+        compose.onAllNodesWithText(tripsRunWord, substring = true).assertCountEquals(0)
+    }
+
+    /**
      * M4-M11: the reviews with their stars, and "See all reviews" under them. M4-M15: the seed's derived
      * numbers (M4-B10): burullus-dawn counts 5 review rows and previews the server's full 3, so there is
      * more to see. The link carries no number. Taller than the class default: three review cards and the
@@ -1175,3 +1196,7 @@ private const val DERIVED_AVERAGE = "4.8"
 
 /** The seed's Arabic name for the Burullus host (M4-B10), served on an English page when the English one is blank. */
 private const val ARABIC_HOST_NAME = "أشرف البحر"
+
+// What trip_host_trips_run would read at 0 (en "0 trips run", ar "نظّم 0 رحلة"): must be absent.
+private const val TRIPS_RUN_ENGLISH = "trips run"
+private const val TRIPS_RUN_ARABIC = "نظّم"

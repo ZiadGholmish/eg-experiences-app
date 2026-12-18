@@ -29,7 +29,9 @@ data class HostPageDto(
 /**
  * openapi `HostCard`: one host, opening `getHost` with [slug]. [kind] stays a string (`person` / `company`, see
  * [HostKindKey]) so a value this build does not know reads as a person instead of failing the page. [publishedTrips]
- * is how many trips the host has listed now (not the host page's `tripsRun`). [governorates] are where they go.
+ * is how many trips the host has listed now: a listing count that orders the directory, never shown as a track record.
+ * [tripsRun] (since GAP-B1) is the host page's and trip page's "N trips run", the one figure the card shows.
+ * [governorates] are where they go.
  */
 @Serializable
 data class HostCardDto(
@@ -40,6 +42,7 @@ data class HostCardDto(
     val verified: Boolean = false,
     val rating: HostCardRatingDto? = null,
     val publishedTrips: Int = 0,
+    val tripsRun: Int = 0,
     val governorates: List<GovernorateDto> = emptyList(),
 )
 

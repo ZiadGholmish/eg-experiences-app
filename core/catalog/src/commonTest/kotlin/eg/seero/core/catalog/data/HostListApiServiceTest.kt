@@ -89,11 +89,14 @@ class HostListApiServiceTest {
             assertEquals(4.5, redSea.rating?.value)
             assertEquals(12, redSea.rating?.count)
             assertEquals(3, redSea.publishedTrips)
+            assertEquals(12, redSea.tripsRun)
             assertEquals(listOf("red-sea" to "البحر الأحمر"), redSea.governorates.map { it.key to it.label })
             val hoda = page.items[1]
             assertNull(hoda.rating)
             assertNull(hoda.avatar)
             assertFalse(HostKindKey.isCompany(hoda.kind))
+            // A server before GAP-B1 sends no tripsRun: it reads as 0, which the card hides.
+            assertEquals(0, hoda.tripsRun)
 
             assertEquals(listOf("kafr-el-sheikh", "red-sea"), page.governorates.map { it.key })
             assertEquals(0, page.governorates[1].count)
@@ -132,7 +135,7 @@ class HostListApiServiceTest {
             {"success":true,"data":{
               "items":[
                 {"slug":"red-sea-days","kind":"company","name":"ريد سي دايز","verified":true,
-                 "rating":{"value":4.5,"count":12},"publishedTrips":3,
+                 "rating":{"value":4.5,"count":12},"publishedTrips":3,"tripsRun":12,
                  "governorates":[{"key":"red-sea","label":"البحر الأحمر"}]},
                 {"slug":"hoda-eissa","kind":"person","name":"هدى عيسى","verified":false,"publishedTrips":1,
                  "governorates":[{"key":"kafr-el-sheikh","label":"كفر الشيخ"}]}
