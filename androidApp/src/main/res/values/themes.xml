@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch theme (LOGO-M1, androidx core-splashscreen): the brand teal with the Route mark, the same on every
+         API level (the system splash from Android 12, the library's own window before). MainActivity's
+         installSplashScreen() swaps in postSplashScreenTheme, the app's theme until now, before the first frame. -->
+    <style name="Theme.Seero.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/seero_brand_teal</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.AppCompat.DayNight.NoActionBar</item>
+    </style>
+</resources>

@@ -151,6 +151,12 @@ data class SeeroExtendedColors(
      */
     val qrInk: Color = Color(QR_INK),
     val qrGround: Color = Color(QR_GROUND),
+    /**
+     * The ground under the Seero mark (LOGO-M1): the brand teal in every theme and mode, as the launcher icon and the
+     * launch screens (androidApp `seero_brand_teal`, iOS `LaunchBackground`) draw it, so the splash route continues
+     * the system's splash without a change of colour. `ref.palette` teal-40.
+     */
+    val logoGround: Color = SeeroPalette.Teal40,
 )
 
 private const val MEDIA_GROUND = 0xFF000000

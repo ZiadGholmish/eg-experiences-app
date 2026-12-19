@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Seero mark, "The Route" (LOGO-M1): off-white route, amber stop, for the brand teal ground. The design's SVG
+     (viewBox 0 0 100 100) as is; the launcher icons and launch screens are drawn from the same path. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group android:translateX="7">
+        <path
+            android:pathData="M72,22H42a14,14 0,0 0,0 28h16a14,14 0,0 1,0 28H36"
+            android:strokeWidth="12"
+            android:strokeColor="#FFF8F7F5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFF2B33D"
+            android:pathData="M21,69.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z" />
+    </group>
+</vector>

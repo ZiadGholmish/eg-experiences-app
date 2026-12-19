@@ -103,6 +103,18 @@
 	     only (TARGETED_DEVICE_FAMILY = 1, "we don't need the iPad"), INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone
 	     = portrait, so the app launches portrait. While the full-screen photo and video viewer is open the app delegate
 	     answers more (ViewerRotation in AppTabs.swift), which takes the place of this list at run time. -->
+	<!-- Launch screen (LOGO-M1): the brand teal with the Route mark centred, the same ground and mark size (128 pt) as the
+	     shared Compose splash that follows, so the hand-over does not jump. Both assets in Assets.xcassets. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+		<key>UIImageName</key>
+		<string>LaunchLogo</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
+
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 </dict>

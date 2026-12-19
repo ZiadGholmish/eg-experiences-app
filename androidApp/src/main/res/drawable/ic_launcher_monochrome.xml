@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed (monochrome) launcher icon layer, Android 13+ (LOGO-M1): the launcher tints it, so one colour only. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The Route mark (SVG viewBox 0 0 100 100) at 48 of 108 units: two thirds of the 72dp a launcher shows, inside the
+         66dp safe zone, and inside the splash screen's 2/3 icon circle. -->
+    <group
+        android:scaleX="0.48"
+        android:scaleY="0.48"
+        android:translateX="30"
+        android:translateY="30">
+        <group android:translateX="7">
+            <path
+                android:pathData="M72,22H42a14,14 0,0 0,0 28h16a14,14 0,0 1,0 28H36"
+                android:strokeWidth="12"
+                android:strokeColor="#FFFFFFFF"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M21,69.5a8.5,8.5 0,1 0,0 17a8.5,8.5 0,1 0,0 -17z" />
+        </group>
+    </group>
+</vector>

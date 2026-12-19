@@ -77,6 +77,8 @@ dependencies {
 
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
+    // The launch screen (LOGO-M1): Theme.Seero.Starting and installSplashScreen() in MainActivity.
+    implementation(libs.androidx.core.splashscreen)
     // PushService (M3-M5): FCM's service shell; the push logic is :composeApp's.
     implementation(libs.firebase.messaging)
 }

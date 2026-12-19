@@ -40,7 +40,8 @@
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
         tools:ignore="UnusedAttribute"
-        android:icon="@android:drawable/sym_def_app_icon"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
@@ -96,6 +97,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
+            android:theme="@style/Theme.Seero.Starting"
             android:windowSoftInputMode="adjustResize"
             tools:ignore="LockedOrientationActivity,DiscouragedApi">
             <!-- singleTask: a link tapped while the app runs reaches this instance through onNewIntent,

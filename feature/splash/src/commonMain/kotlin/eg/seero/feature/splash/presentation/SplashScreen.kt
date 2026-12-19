@@ -1,17 +1,16 @@
 package eg.seero.feature.splash.presentation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eg.seero.core.designsystem.components.SeeroLogoMark
+import eg.seero.core.designsystem.theme.SeeroTheme
 import eg.seero.core.localization.generated.resources.Res
 import eg.seero.core.localization.generated.resources.app_name
 import kotlinx.coroutines.delay
@@ -21,6 +20,9 @@ import org.jetbrains.compose.resources.stringResource
  * Held only long enough for the stored language to load, so the first real
  * screen is already in the right script and direction. It is not a brand
  * animation with a fixed duration.
+ *
+ * Since LOGO-M1 it continues the system's launch screen: the same mark, size and ground (the brand teal in every
+ * theme), centred in the whole window as the launch screen centres it. Read out as the app's name.
  */
 @Composable
 internal fun SplashScreen(
@@ -33,16 +35,11 @@ internal fun SplashScreen(
         ready()
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Box(
+        modifier = modifier.fillMaxSize().background(SeeroTheme.colors.logoGround),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
-        )
+        SeeroLogoMark(contentDescription = stringResource(Res.string.app_name))
     }
 }
 

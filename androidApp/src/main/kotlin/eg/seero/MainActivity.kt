@@ -5,9 +5,13 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before super.onCreate (LOGO-M1): swaps the launch theme (Theme.Seero.Starting) for the app's. No keep-on-screen
+        // condition: the shared splash route draws the same mark on the same ground until the language has loaded.
+        installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // A recreated activity (savedInstanceState != null) gets its original intent again; that link

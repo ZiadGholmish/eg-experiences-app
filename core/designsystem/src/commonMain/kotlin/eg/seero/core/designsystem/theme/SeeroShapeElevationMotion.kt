@@ -296,6 +296,13 @@ object SeeroSize {
     val navBar = 80.dp
     val topBar = 64.dp
 
+    /**
+     * The mark's 100-unit box on the splash route (LOGO-M1): the size the launch screens draw it at, so the hand-over
+     * from the system's splash to the app's does not jump. Android 12+ draws the splash icon at 288dp, the mark at 48 of
+     * its 108 units (androidApp ic_launcher_foreground): 128dp. iOS's LaunchLogo image is 128pt.
+     */
+    val logoSplash = 128.dp
+
     /** The selected tab's pill in the bottom bar (M3-M0b handoff §1: 64x32). */
     val navIndicatorWidth = 64.dp
     val navIndicatorHeight = 32.dp

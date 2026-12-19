@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand teal (tokens.json ref.palette teal-40): the launcher icon's background and the splash ground (LOGO-M1). -->
+    <color name="seero_brand_teal">#FF0E7C86</color>
+</resources>
