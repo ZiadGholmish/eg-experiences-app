@@ -6,6 +6,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import eg.seero.core.designsystem.theme.SeeroDestination
 import eg.seero.feature.hostworkspace.presentation.HostDepartureScreen
+import eg.seero.feature.hostworkspace.presentation.HostGuidesScreen
 import eg.seero.feature.hostworkspace.presentation.HostModeScreen
 import eg.seero.feature.hostworkspace.presentation.HostScanScreen
 import kotlinx.serialization.Serializable
@@ -29,6 +30,12 @@ data class HostScanRoute(
     val departureId: String,
 )
 
+/** The guides of one of the host's dates (HG-M1): who was asked and what each answered, ask, remove, rate and report. */
+@Serializable
+data class HostGuidesRoute(
+    val departureId: String,
+)
+
 /** [onExit] goes back to the traveller app (usually a pop); [onOpenDeparture] opens a date ([navigateToHostDeparture]). */
 fun NavGraphBuilder.hostModeScreen(
     onExit: () -> Unit,
@@ -42,11 +49,13 @@ fun NavGraphBuilder.hostModeScreen(
 /**
  * [onSignedOut]: host mode's sign-in ended while the date was open; usually [popToHostMode], which then shows the sign-in.
  * [onScan]: "Scan tickets" on the date ([navigateToHostScan]); the manifest is read again on the way back.
+ * [onGuides] (HG-M1): the date's guides ([navigateToHostGuides]).
  */
 fun NavGraphBuilder.hostDepartureScreen(
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
     onScan: (departureId: String) -> Unit,
+    onGuides: (departureId: String) -> Unit,
 ) {
     composable<HostDepartureRoute> { entry ->
         val route = entry.toRoute<HostDepartureRoute>()
@@ -56,6 +65,7 @@ fun NavGraphBuilder.hostDepartureScreen(
                 onBack = onBack,
                 onSignedOut = onSignedOut,
                 onScan = { onScan(route.departureId) },
+                onGuides = { onGuides(route.departureId) },
             )
         }
     }
@@ -72,11 +82,24 @@ fun NavGraphBuilder.hostScanScreen(
     }
 }
 
+/** The guides of one date (HG-M1). [onSignedOut] as for [hostDepartureScreen]. */
+fun NavGraphBuilder.hostGuidesScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+) {
+    composable<HostGuidesRoute> { entry ->
+        val route = entry.toRoute<HostGuidesRoute>()
+        SeeroDestination(this) { HostGuidesScreen(departureId = route.departureId, onBack = onBack, onSignedOut = onSignedOut) }
+    }
+}
+
 fun NavController.navigateToHostMode() = navigate(HostModeRoute) { launchSingleTop = true }
 
 fun NavController.navigateToHostDeparture(departureId: String) = navigate(HostDepartureRoute(departureId)) { launchSingleTop = true }
 
 fun NavController.navigateToHostScan(departureId: String) = navigate(HostScanRoute(departureId)) { launchSingleTop = true }
+
+fun NavController.navigateToHostGuides(departureId: String) = navigate(HostGuidesRoute(departureId)) { launchSingleTop = true }
 
 /** Back to host mode's shell (its sign-in when signed out); a stack without it just goes back once. */
 fun NavController.popToHostMode() {

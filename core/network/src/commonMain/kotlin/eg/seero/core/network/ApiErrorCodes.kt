@@ -215,6 +215,32 @@ object ApiErrorReasons {
     /**
      * CONFLICT (since MPC-B1, `startPayment`): the booking's price changed between the check before payment and its
      * start (the code was edited or used up meanwhile). Nothing was charged; read the booking and start again.
+     * Also (since MGP-B1, `assignDepartureGuide` with `kind: SEERO`): the Seero guide's day rate is not the one the host
+     * was shown; nothing was asked. Read the Seero guides again.
      */
     const val PRICE_CHANGED = "PRICE_CHANGED"
+
+    /** CONFLICT (since MG-B2, `assignDepartureGuide`): the guide is already pending or accepted on this date. */
+    const val GUIDE_ALREADY_ASSIGNED = "GUIDE_ALREADY_ASSIGNED"
+
+    /**
+     * CONFLICT (since MGP-B1, `assignDepartureGuide` OWN): an approved Seero guide this host never had as their own, and
+     * no current invite code of theirs was sent. Ask them as a Seero guide, or with the code they give.
+     */
+    const val GUIDE_SEERO_ONLY = "GUIDE_SEERO_ONLY"
+
+    /** CONFLICT (since MGP-B1, `assignDepartureGuide` SEERO): the guide is not (any more) an approved Seero guide with a rate. */
+    const val GUIDE_NOT_SEERO = "GUIDE_NOT_SEERO"
+
+    /** CONFLICT (since MGP-B1, `rateGuideAssignment`): the date has not ended yet. */
+    const val RATING_TOO_EARLY = "RATING_TOO_EARLY"
+
+    /** CONFLICT (since MGP-B1, `rateGuideAssignment`): past the rating's `editableUntil`; it stays as it is. */
+    const val RATING_LOCKED = "RATING_LOCKED"
+
+    /** CONFLICT (since MGV-B1, `reportGuideAssignment`): before the date ends (or, for a guide who left late, starts). */
+    const val GUIDE_REPORT_TOO_EARLY = "GUIDE_REPORT_TOO_EARLY"
+
+    /** CONFLICT (since MGV-B1, `reportGuideAssignment`): this host's earlier report on it is still open with staff. */
+    const val GUIDE_REPORT_OPEN = "GUIDE_REPORT_OPEN"
 }

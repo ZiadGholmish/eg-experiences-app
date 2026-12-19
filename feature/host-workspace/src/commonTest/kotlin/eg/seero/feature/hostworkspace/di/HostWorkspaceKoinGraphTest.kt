@@ -11,6 +11,7 @@ import eg.seero.core.testing.TEST_BASE_URL
 import eg.seero.core.testing.runKoinGraphTest
 import eg.seero.feature.hostworkspace.presentation.HostDepartureViewModel
 import eg.seero.feature.hostworkspace.presentation.HostEarningsViewModel
+import eg.seero.feature.hostworkspace.presentation.HostGuidesViewModel
 import eg.seero.feature.hostworkspace.presentation.HostHomeViewModel
 import eg.seero.feature.hostworkspace.presentation.HostScanViewModel
 import eg.seero.feature.hostworkspace.presentation.HostSignInViewModel
@@ -48,6 +49,7 @@ class HostWorkspaceKoinGraphTest {
             koin.get<HostEarningsViewModel>()
             koin.get<HostDepartureViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
             koin.get<HostScanViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
+            koin.get<HostGuidesViewModel> { parametersOf("3c1e5a7b-9d2f-4b6a-8c0e-2f4a6b8c0d1e") }
         }
 }
 

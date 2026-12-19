@@ -1,6 +1,7 @@
 package eg.seero.feature.hostworkspace.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +75,8 @@ import eg.seero.core.localization.generated.resources.host_group_removed_notice
 import eg.seero.core.localization.generated.resources.host_group_replaced_notice
 import eg.seero.core.localization.generated.resources.host_group_saved_notice
 import eg.seero.core.localization.generated.resources.host_group_sent_notice
+import eg.seero.core.localization.generated.resources.host_guides_entry_body
+import eg.seero.core.localization.generated.resources.host_guides_entry_title
 import eg.seero.core.localization.generated.resources.host_legend
 import eg.seero.core.localization.generated.resources.host_legend_held
 import eg.seero.core.localization.generated.resources.host_list_empty
@@ -137,6 +141,7 @@ internal fun HostDepartureScreen(
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
     onScan: () -> Unit,
+    onGuides: () -> Unit = {},
     viewModel: HostDepartureViewModel = koinViewModel { parametersOf(departureId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -155,6 +160,7 @@ internal fun HostDepartureScreen(
                 onBack = onBack,
                 onRetry = viewModel::reload,
                 onScan = onScan,
+                onGuides = onGuides,
                 onCall = { call(it) },
                 onBroadcast = viewModel::openBroadcast,
                 onManual = { viewModel.openManualBooking(language.tag) },
@@ -247,6 +253,8 @@ internal class HostDepartureActions(
     val onBroadcast: () -> Unit = {},
     val onManual: () -> Unit = {},
     val onScan: () -> Unit = {},
+    /** HG-M1: the date's guides. */
+    val onGuides: () -> Unit = {},
     val onMarkPaid: (HostTravellerDto) -> Unit = {},
     val onDismissNotice: () -> Unit = {},
     /** MW2-M1: the WhatsApp group card's buttons. */
@@ -364,6 +372,8 @@ private fun Manifest(
         if (departure.status == HostDepartureStatus.OPEN || departure.groupLink != null) {
             item(key = KEY_GROUP, contentType = KEY_GROUP) { GroupLinkCard(departure, state.groupLink, actions.group) }
         }
+        // HG-M1: the date's guides, on their own screen (asked, answered, rated after the date), on any date.
+        item(key = KEY_GUIDES, contentType = KEY_GUIDES) { GuidesEntry(actions.onGuides) }
         item(key = KEY_LIST_HEADER, contentType = KEY_LIST_HEADER) {
             Column(Modifier.padding(top = SeeroSpacing.sm), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -697,6 +707,48 @@ private fun BoardedCount(departure: HostDepartureDto) {
     }
 }
 
+/** HG-M1: the way to the date's guides, a row like a list item with its chevron (mirrors in RTL). */
+@Composable
+private fun GuidesEntry(onClick: () -> Unit) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(SeeroTheme.shapes.large)
+                .background(SeeroTheme.colors.surfaceLow)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(SeeroSpacing.lg)
+                .testTag(GUIDES_ENTRY_TAG),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.md),
+    ) {
+        Icon(
+            SeeroIcons.Badge.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(SeeroSize.iconLarge),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
+            Text(
+                stringResource(Res.string.host_guides_entry_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                stringResource(Res.string.host_guides_entry_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            SeeroIcons.ChevronForward.outlined(),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(SeeroSize.iconMedium),
+        )
+    }
+}
+
 /** Not available, or suspended: a title and a line, the top bar's back the way out. */
 @Composable
 private fun Message(
@@ -730,6 +782,7 @@ internal const val BROADCAST_CTA_TAG = "host_broadcast_cta"
 internal const val MANUAL_OPEN_TAG = "host_manual_open"
 internal const val NOTICE_TAG = "host_notice"
 internal const val SCAN_OPEN_TAG = "host_scan_open"
+internal const val GUIDES_ENTRY_TAG = "host_guides_entry"
 internal const val BOARDED_COUNT_TAG = "host_boarded_count"
 internal const val MONEY_ROW_TAG = "host_money_row"
 internal const val MONEY_NEGATIVE_TAG = "host_money_negative"
@@ -740,6 +793,7 @@ private const val KEY_MONEY = "money"
 private const val KEY_SEATS = "seats"
 private const val KEY_LIST_HEADER = "list_header"
 private const val KEY_GROUP = "group_link"
+private const val KEY_GUIDES = "guides"
 private const val KEY_EMPTY = "empty"
 private const val KEY_TRAVELLER = "traveller"
 private const val KEY_PICKUP = "pickup"

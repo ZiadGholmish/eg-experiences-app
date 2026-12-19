@@ -76,9 +76,11 @@ import eg.seero.feature.host.navigation.hostsScreen
 import eg.seero.feature.host.navigation.navigateToHostProfile
 import eg.seero.feature.host.navigation.navigateToHosts
 import eg.seero.feature.hostworkspace.navigation.hostDepartureScreen
+import eg.seero.feature.hostworkspace.navigation.hostGuidesScreen
 import eg.seero.feature.hostworkspace.navigation.hostModeScreen
 import eg.seero.feature.hostworkspace.navigation.hostScanScreen
 import eg.seero.feature.hostworkspace.navigation.navigateToHostDeparture
+import eg.seero.feature.hostworkspace.navigation.navigateToHostGuides
 import eg.seero.feature.hostworkspace.navigation.navigateToHostMode
 import eg.seero.feature.hostworkspace.navigation.navigateToHostScan
 import eg.seero.feature.hostworkspace.navigation.popToHostMode
@@ -376,9 +378,15 @@ internal fun AppNavHost(
                     onBack = { navController.popBackStack() },
                     onSignedOut = navController::popToHostMode,
                     onScan = navController::navigateToHostScan,
+                    onGuides = navController::navigateToHostGuides,
                 )
                 // M5-M5: scanning tickets on that date, over its manifest (read again on the way back).
                 hostScanScreen(
+                    onBack = { navController.popBackStack() },
+                    onSignedOut = navController::popToHostMode,
+                )
+                // HG-M1: the date's guides, over its manifest.
+                hostGuidesScreen(
                     onBack = { navController.popBackStack() },
                     onSignedOut = navController::popToHostMode,
                 )
