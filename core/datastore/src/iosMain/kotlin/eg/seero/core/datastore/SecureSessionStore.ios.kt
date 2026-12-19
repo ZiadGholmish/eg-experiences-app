@@ -7,15 +7,22 @@ import eg.seero.core.common.auth.InstallSecretStore
 import eg.seero.core.common.auth.SessionStore
 import eg.seero.core.common.auth.StoredSession
 import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
+import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFDictionaryRef
-import platform.CoreFoundation.CFRetain
+import platform.CoreFoundation.CFMutableDictionaryRef
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFStringRef
 import platform.CoreFoundation.CFTypeRefVar
 import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
+import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
@@ -144,7 +151,7 @@ private class KeychainItem(
                 )
             val result = alloc<CFTypeRefVar>()
             val status = SecItemCopyMatching(query, result.ptr)
-            CFBridgingRelease(query)
+            CFRelease(query)
             when (status) {
                 errSecSuccess -> Unit
                 errSecItemNotFound -> return@memScoped null
@@ -168,41 +175,55 @@ private class KeychainItem(
                 kSecAttrAccessible to kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
             )
         val status = SecItemAdd(add, null)
-        CFBridgingRelease(add)
+        CFRelease(add)
         check(status == errSecSuccess) { "Keychain write failed: OSStatus $status" }
     }
 
     private fun delete() {
         val match = query()
         val status = SecItemDelete(match)
-        CFBridgingRelease(match)
+        CFRelease(match)
         check(status == errSecSuccess || status == errSecItemNotFound) { "Keychain delete failed: OSStatus $status" }
     }
 
-    /**
-     * The item's identity plus [extra], as a retained CFDictionary the caller releases. Keys and values
-     * that are CF constants are retained before bridging, so releasing the dictionary never
-     * over-releases a system constant.
-     */
-    private fun query(vararg extra: Pair<Any?, Any?>): CFDictionaryRef? {
-        val entries =
-            listOf(
-                kSecClass to kSecClassGenericPassword,
-                kSecAttrService to service,
-                kSecAttrAccount to ACCOUNT,
-            ) + extra
-        val dictionary = entries.associate { (key, value) -> bridged(key) to bridged(value) }
-        @Suppress("UNCHECKED_CAST")
-        return CFBridgingRetain(dictionary) as CFDictionaryRef?
-    }
-
-    private fun bridged(value: Any?): Any? =
-        when (value) {
-            is kotlinx.cinterop.CPointer<*> -> CFBridgingRelease(CFRetain(value))
-            else -> value
-        }
+    private fun query(vararg extra: Pair<CFStringRef?, Any?>): CFDictionaryRef? = keychainQuery(service, ACCOUNT, *extra)
 
     companion object {
         const val ACCOUNT = "default"
     }
+}
+
+/**
+ * A Keychain query for the generic-password item ([service], [account]) plus [extra], as a CFDictionary the caller
+ * releases with `CFRelease`.
+ *
+ * Built with CoreFoundation, not by bridging a Kotlin map: a CF constant that passes through a Kotlin `Any` comes back
+ * as a Kotlin object (`kCFBooleanTrue` turns into a `kotlin.Boolean`, then a boxed number, not a CFBoolean), and on a
+ * phone the Keychain refuses a read whose `kSecReturnData` is not a CFBoolean with errSecParam (-50): every relaunch
+ * read the sign-in as unreadable and started signed out (FIX-SIGNOUT). So CF values ([CPointer]) go in as they are;
+ * only a Kotlin [String] or an [NSData] is bridged, once, into a CF object of its own.
+ */
+@OptIn(ExperimentalForeignApi::class)
+internal fun keychainQuery(
+    service: String,
+    account: String,
+    vararg extra: Pair<CFStringRef?, Any?>,
+): CFMutableDictionaryRef? {
+    val query = CFDictionaryCreateMutable(null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr)
+    val entries =
+        listOf<Pair<CFStringRef?, Any?>>(kSecClass to kSecClassGenericPassword, kSecAttrService to service, kSecAttrAccount to account) +
+            extra
+    for ((key, value) in entries) {
+        when (value) {
+            is CPointer<*> -> CFDictionaryAddValue(query, key, value)
+            is String, is NSData -> {
+                // A +1 CF object of our own; the dictionary retains it, so ours is released at once.
+                val bridged = CFBridgingRetain(value)
+                CFDictionaryAddValue(query, key, bridged)
+                CFRelease(bridged)
+            }
+            else -> error("Keychain query value of an unexpected type: ${value?.let { it::class }}")
+        }
+    }
+    return query
 }
