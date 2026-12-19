@@ -141,7 +141,7 @@ internal fun HostDepartureScreen(
     onBack: () -> Unit,
     onSignedOut: () -> Unit,
     onScan: () -> Unit,
-    onGuides: () -> Unit = {},
+    onGuides: () -> Unit,
     viewModel: HostDepartureViewModel = koinViewModel { parametersOf(departureId) },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()

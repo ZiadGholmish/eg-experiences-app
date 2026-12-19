@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -71,6 +72,7 @@ import eg.seero.core.localization.generated.resources.host_dismiss
 import eg.seero.core.localization.generated.resources.host_guide_accepted_at
 import eg.seero.core.localization.generated.resources.host_guide_answer_by
 import eg.seero.core.localization.generated.resources.host_guide_ask_again
+import eg.seero.core.localization.generated.resources.host_guide_ask_again_for
 import eg.seero.core.localization.generated.resources.host_guide_asked_at
 import eg.seero.core.localization.generated.resources.host_guide_call
 import eg.seero.core.localization.generated.resources.host_guide_declined_at
@@ -86,9 +88,13 @@ import eg.seero.core.localization.generated.resources.host_guide_overlap
 import eg.seero.core.localization.generated.resources.host_guide_phone_later
 import eg.seero.core.localization.generated.resources.host_guide_rate
 import eg.seero.core.localization.generated.resources.host_guide_rate_change
+import eg.seero.core.localization.generated.resources.host_guide_rate_change_for
+import eg.seero.core.localization.generated.resources.host_guide_rate_for
 import eg.seero.core.localization.generated.resources.host_guide_remove
+import eg.seero.core.localization.generated.resources.host_guide_remove_for
 import eg.seero.core.localization.generated.resources.host_guide_removed_at
 import eg.seero.core.localization.generated.resources.host_guide_report
+import eg.seero.core.localization.generated.resources.host_guide_report_for
 import eg.seero.core.localization.generated.resources.host_guide_status_accepted
 import eg.seero.core.localization.generated.resources.host_guide_status_declined
 import eg.seero.core.localization.generated.resources.host_guide_status_expired
@@ -121,6 +127,7 @@ import eg.seero.core.localization.generated.resources.host_guides_report_open
 import eg.seero.core.localization.generated.resources.host_guides_report_too_early
 import eg.seero.core.localization.generated.resources.host_guides_reported
 import eg.seero.core.localization.generated.resources.host_guides_seero_only
+import eg.seero.core.localization.generated.resources.host_guides_started
 import eg.seero.core.localization.generated.resources.host_guides_title
 import eg.seero.core.localization.generated.resources.host_guides_too_soon
 import eg.seero.core.localization.generated.resources.host_guides_too_soon_unknown
@@ -146,7 +153,7 @@ import org.koin.core.parameter.parametersOf
  * The guides of one of the host's dates (HG-M1): who was asked and what each answered, the ones holding the date first,
  * with each one's kind, fee and how it is paid; a call link only when the server gives the guide's number (a Seero guide
  * once they accept); Remove on a pending or accepted one, "Ask again" on an own guide who said no or let it lapse, and
- * after the date Rate and Report. The coral "Ask a guide" opens [AskGuideSheet] while the date is open.
+ * after the date Rate and Report. The coral "Ask a guide" opens [AskGuideSheet] while the date is open and the bus has not left.
  */
 @Composable
 internal fun HostGuidesScreen(
@@ -284,7 +291,7 @@ internal fun HostGuidesContent(
                 )
             is GuidesLoad.Loaded -> {
                 GuideList(load, state, actions, Modifier.weight(1f))
-                if (load.facts.open) AskBar(actions.onAsk)
+                if (load.facts.canAsk) AskBar(actions.onAsk)
             }
         }
     }
@@ -327,10 +334,10 @@ private fun GuideList(
                 Banner(guideProblemText(problem), warning = true, onDismiss = actions.onDismissNotice)
             }
         }
-        if (!load.facts.open) {
+        if (!load.facts.canAsk) {
             item(key = KEY_CLOSED, contentType = KEY_CLOSED) {
                 Text(
-                    stringResource(Res.string.host_guides_closed),
+                    stringResource(if (load.facts.open) Res.string.host_guides_started else Res.string.host_guides_closed),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag(GUIDES_CLOSED_TAG),
@@ -454,7 +461,10 @@ private fun GuideRowCard(
     }
 }
 
-/** What the row offers: call (only with a number), rate, report, ask again, remove. */
+/**
+ * What the row offers: call (only with a number), rate, report, ask again, remove. Each action is read out with the guide's
+ * name (the web's `aria-label`s): with several cards on screen, "Remove" alone doesn't say whom.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RowActions(
@@ -463,34 +473,61 @@ private fun RowActions(
     actions: HostGuidesActions,
 ) {
     val a = row.assignment
+    val name = a.guide.name
     FlowRow(horizontalArrangement = Arrangement.spacedBy(SeeroSpacing.xs)) {
         if (phone != null) {
             RowAction(stringResource(Res.string.host_guide_call, SeeroFormat.ltr(phone)), callTag(a.id)) { actions.onCall(phone) }
         }
         if (row.canRate) {
-            val label = if (a.rating != null) Res.string.host_guide_rate_change else Res.string.host_guide_rate
-            RowAction(stringResource(label), rateTag(a.id)) { actions.onRate(a) }
+            val changing = a.rating != null
+            RowAction(
+                text = stringResource(if (changing) Res.string.host_guide_rate_change else Res.string.host_guide_rate),
+                tag = rateTag(a.id),
+                description = stringResource(if (changing) Res.string.host_guide_rate_change_for else Res.string.host_guide_rate_for, name),
+            ) { actions.onRate(a) }
         }
         if (row.reportReasons.isNotEmpty()) {
-            RowAction(stringResource(Res.string.host_guide_report), reportTag(a.id)) { actions.onReport(row) }
+            RowAction(
+                text = stringResource(Res.string.host_guide_report),
+                tag = reportTag(a.id),
+                description = stringResource(Res.string.host_guide_report_for, name),
+            ) { actions.onReport(row) }
         }
         if (row.canAskAgain) {
-            RowAction(stringResource(Res.string.host_guide_ask_again), askAgainTag(a.id)) { actions.onAskAgain(a) }
+            RowAction(
+                text = stringResource(Res.string.host_guide_ask_again),
+                tag = askAgainTag(a.id),
+                description = stringResource(Res.string.host_guide_ask_again_for, name),
+            ) { actions.onAskAgain(a) }
         }
         if (row.canRemove) {
-            RowAction(stringResource(Res.string.host_guide_remove), removeTag(a.id), danger = true) { actions.onRemove(a) }
+            RowAction(
+                text = stringResource(Res.string.host_guide_remove),
+                tag = removeTag(a.id),
+                description = stringResource(Res.string.host_guide_remove_for, name),
+                danger = true,
+            ) { actions.onRemove(a) }
         }
     }
 }
 
+/** [description]: what a screen reader says instead of [text]; null reads [text]. */
 @Composable
 private fun RowAction(
     text: String,
     tag: String,
+    description: String? = null,
     danger: Boolean = false,
     onClick: () -> Unit,
 ) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = SeeroSize.touchTarget).testTag(tag)) {
+    TextButton(
+        onClick = onClick,
+        modifier =
+            Modifier
+                .heightIn(min = SeeroSize.touchTarget)
+                .testTag(tag)
+                .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
+    ) {
         Text(
             text,
             style = MaterialTheme.typography.labelLarge,

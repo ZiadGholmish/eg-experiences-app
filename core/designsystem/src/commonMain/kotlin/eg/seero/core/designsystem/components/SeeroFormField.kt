@@ -82,8 +82,9 @@ interface SeeroFormField {
      * [Email] and [Password] since M5-M1 (host sign-in): no autocorrect or capitals, and the platform's keyboards.
      * [Code] since M5-M5 (a booking reference typed by the host): Latin letters and digits in capitals, no autocorrect.
      * [Url] since MW2-M1 (a WhatsApp group invite link): the platform's URL keyboard, no autocorrect or capitals.
+     * [Decimal] since HG-M2 (a guide's fee in pounds): digits with a decimal mark; the phone pad on iOS has none.
      */
-    enum class Keyboard { Name, Phone, Text, Email, Password, Code, Url }
+    enum class Keyboard { Name, Phone, Text, Email, Password, Code, Url, Decimal }
 
     @Immutable
     data class Props(
@@ -272,6 +273,7 @@ private fun SeeroFormField.Keyboard.options(ime: ImeAction): KeyboardOptions =
         SeeroFormField.Keyboard.Name -> KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ime)
         SeeroFormField.Keyboard.Phone -> KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ime)
         SeeroFormField.Keyboard.Text -> KeyboardOptions(imeAction = ime)
+        SeeroFormField.Keyboard.Decimal -> KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ime)
         SeeroFormField.Keyboard.Email ->
             KeyboardOptions(
                 keyboardType = KeyboardType.Email,

@@ -309,7 +309,7 @@ internal class HostGuidesViewModel(
     fun openAsk() {
         if (_uiState.value.loaded
                 ?.facts
-                ?.open != true
+                ?.canAsk != true
         ) {
             return
         }
@@ -321,7 +321,7 @@ internal class HostGuidesViewModel(
     fun askAgain(assignment: HostGuideAssignmentDto) {
         if (_uiState.value.loaded
                 ?.facts
-                ?.open != true
+                ?.canAsk != true
         ) {
             return
         }
@@ -623,6 +623,8 @@ internal class HostGuidesViewModel(
                 is AppResult.Success -> _uiState.update { it.copy(report = null, notice = GuidesNotice.Reported(form.name)) }
                 is AppResult.Failure -> updateReport { it.copy(sending = false, problem = afterDateProblem(result.error)) }
             }
+            // Like every other change: the server's list is the truth (a report may close what the row offers).
+            reload()
         }
     }
 

@@ -1308,6 +1308,8 @@
     <string name="host_guides_ask">Ask a guide</string>
     <string name="host_guides_none">No guide has been asked for this date yet.</string>
     <string name="host_guides_closed">This date is not open, so no guide can be asked for it.</string>
+    <!-- HG-M2: the date is still open but the bus has left; the server refuses an ask from then on. -->
+    <string name="host_guides_started">The trip has started, so no guide can be asked for it any more.</string>
     <string name="host_guide_status_pending">Waiting for an answer</string>
     <string name="host_guide_status_accepted">Accepted</string>
     <string name="host_guide_status_declined">Declined</string>
@@ -1321,7 +1323,7 @@
     <string name="host_guide_declined_at">Declined %1$s</string>
     <string name="host_guide_withdrew_at">Withdrew %1$s</string>
     <string name="host_guide_removed_at">Removed %1$s</string>
-    <string name="host_guide_expired_at">Didn’t answer by %1$s. You can ask again.</string>
+    <string name="host_guide_expired_at">Didn’t answer by %1$s.</string>
     <string name="host_guide_kind_own">Your guide</string>
     <string name="host_guide_kind_seero">Seero guide</string>
     <string name="host_guide_fee_through">Fee %1$s · paid through Seero</string>
@@ -1337,6 +1339,12 @@
     <string name="host_guide_rate">Rate</string>
     <string name="host_guide_rate_change">Change rating</string>
     <string name="host_guide_report">Report</string>
+    <!-- HG-M2: what TalkBack / VoiceOver read for a row's actions, with the guide's name (several cards on one screen). -->
+    <string name="host_guide_remove_for">Remove %1$s</string>
+    <string name="host_guide_ask_again_for">Ask %1$s again</string>
+    <string name="host_guide_rate_for">Rate %1$s</string>
+    <string name="host_guide_rate_change_for">Change your rating of %1$s</string>
+    <string name="host_guide_report_for">Report %1$s</string>
     <string name="host_guide_your_rating">Your rating: %1$d of 5</string>
     <string name="host_guides_asked">%1$s has been asked. Seero lets them know by WhatsApp (or SMS); they must accept in the Seero app, and the request lapses if they don’t answer in time.</string>
     <string name="host_guides_asked_seero">%1$s has been asked at the price shown. If they accept, Seero takes it from this date’s payout and pays them.</string>

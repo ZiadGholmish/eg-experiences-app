@@ -1,6 +1,7 @@
 package eg.seero.feature.hostworkspace.presentation
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -13,7 +14,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import eg.seero.core.catalog.presentation.components.InitialAvatar
@@ -308,8 +307,8 @@ private fun ColumnScope.OwnDetails(
                 supportIsHelp = true,
                 error = if (sheet.feeInvalid && sheet.problem == null) stringResource(Res.string.host_guides_fee_invalid) else null,
                 leftToRight = true,
-                // Digits and a decimal mark; the phone pad is the design system's numeric keyboard.
-                keyboard = SeeroFormField.Keyboard.Phone,
+                // Pounds with up to two decimals ("450.50"): a keyboard with a decimal mark on both platforms.
+                keyboard = SeeroFormField.Keyboard.Decimal,
                 imeAction = ImeAction.Done,
                 testTag = ASK_FEE_TAG,
             ),
@@ -429,7 +428,7 @@ private fun OfferIdentity(
                 offer.rating.average?.let {
                     stringResource(
                         Res.string.host_guide_rating_summary,
-                        SeeroFormat.ltr(it.toString()),
+                        SeeroFormat.ltr(SeeroFormat.rating(it)),
                         offer.rating.count,
                     )
                 }
@@ -568,16 +567,19 @@ internal fun RateGuideSheet(
         Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.Center) {
             for (n in 1..RatingForm.MAX_STARS) {
                 val label = stringResource(Res.string.host_guides_star, n)
-                IconButton(
-                    onClick = { actions.onStars(n) },
-                    enabled = !form.sending,
+                // One choice of five: read as radio buttons ("4 stars, selected"), like the report's reasons.
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier =
                         Modifier
                             .size(SeeroSize.touchTarget)
-                            .semantics {
-                                contentDescription = label
-                                selected = form.stars == n
-                            }.testTag(starTag(n)),
+                            .selectable(
+                                selected = form.stars == n,
+                                enabled = !form.sending,
+                                role = Role.RadioButton,
+                                onClick = { actions.onStars(n) },
+                            ).semantics { contentDescription = label }
+                            .testTag(starTag(n)),
                 ) {
                     Icon(
                         if (n <= form.stars) SeeroIcons.Star.filled() else SeeroIcons.Star.outlined(),

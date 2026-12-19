@@ -65,7 +65,13 @@ internal class DateFacts(
     val start: Instant?,
     /** The bus has left: the server refuses a removal from then on (DEPARTURE_NOT_OPEN), so none is offered. */
     val started: Boolean = false,
-)
+) {
+    /**
+     * A guide may be asked (or asked again, or picked from the Seero list): the date is open and the bus has not left.
+     * The server refuses an ask on a started date with DEPARTURE_NOT_OPEN, so none is offered from then on.
+     */
+    val canAsk: Boolean get() = open && !started
+}
 
 internal fun HostDepartureDto.facts(now: Instant): DateFacts {
     val day = runCatching { LocalDate.parse(date) }.getOrNull()
@@ -100,7 +106,7 @@ internal fun guideRows(
                 assignment = a,
                 shownStatus = shown,
                 canRemove = live && !facts.started,
-                canAskAgain = facts.open && !live && a.id in latest && a.kind == GuideAssignmentKind.OWN,
+                canAskAgain = facts.canAsk && !live && a.id in latest && a.kind == GuideAssignmentKind.OWN,
                 canRate = shown == GuideAssignmentStatus.ACCEPTED && facts.ended && !facts.cancelled && a.ratingEditable(now),
                 reportReasons = reportReasons(a, shown, facts, now),
             )

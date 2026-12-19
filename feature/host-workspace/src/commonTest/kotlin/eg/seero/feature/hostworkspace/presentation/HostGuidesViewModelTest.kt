@@ -121,6 +121,37 @@ class HostGuidesViewModelTest {
         }
 
     @Test
+    fun `once the bus has left an open date offers no ask - no ask again and no seero list`() =
+        runViewModelTest {
+            // 06:00 Cairo on the day: an hour after the bus left; the date is still OPEN on the server.
+            val started = Instant.parse("2026-11-21T04:00:00Z")
+            val declined = sampleAssignment(status = GuideAssignmentStatus.DECLINED)
+            val guides = FakeHostGuidesRepository(departureGuides = { AppResult.Success(listOf(declined)) })
+            val vm = viewModel(guides, now = started)
+            val facts = assertNotNull(vm.uiState.value.loaded).facts
+            assertTrue(facts.open && facts.started)
+            assertFalse(facts.canAsk)
+            assertFalse(vm.rows().single().canAskAgain)
+            vm.openAsk()
+            assertNull(vm.uiState.value.ask)
+            vm.askAgain(declined)
+            assertNull(vm.uiState.value.ask)
+            // The Seero tab lives in the ask sheet: with no sheet, the Seero list is never read.
+            vm.onAskTab(AskTab.Seero)
+            runCurrent()
+            assertEquals(0, guides.offerReads)
+        }
+
+    @Test
+    fun `just before the bus leaves an open date can still be asked`() =
+        runViewModelTest {
+            val vm = viewModel(now = Instant.parse("2026-11-21T02:59:00Z"))
+            assertTrue(assertNotNull(vm.uiState.value.loaded).facts.canAsk)
+            vm.openAsk()
+            assertNotNull(vm.uiState.value.ask)
+        }
+
+    @Test
     fun `another hosts date reads not available and a suspended host is told so`() =
         runViewModelTest {
             val forbidden = viewModel(FakeHostGuidesRepository(departureGuides = { apiError(ApiErrorCodes.FORBIDDEN, 403) }))
@@ -385,6 +416,19 @@ class HostGuidesViewModelTest {
             runCurrent()
             assertEquals(listOf<Triple<String, String, String?>>(Triple("a1", GuideReportReason.LATE, null)), guides.reports)
             assertEquals(GuidesNotice.Reported("سلمى عادل"), vm.uiState.value.notice)
+        }
+
+    @Test
+    fun `a report reads the list again like every other change`() =
+        runViewModelTest {
+            val guides = FakeHostGuidesRepository()
+            val vm = viewModel(guides, now = afterDate)
+            vm.openReport(vm.rows().first())
+            vm.onReportReason(GuideReportReason.LATE)
+            val reads = guides.listReads
+            vm.sendReport()
+            runCurrent()
+            assertEquals(reads + 1, guides.listReads)
         }
 
     @Test

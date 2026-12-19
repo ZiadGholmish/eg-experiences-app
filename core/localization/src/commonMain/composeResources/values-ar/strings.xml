@@ -1365,6 +1365,7 @@
     <string name="host_guides_ask">اطلب مرشد</string>
     <string name="host_guides_none">لسه مفيش مرشد اتطلب للميعاد ده.</string>
     <string name="host_guides_closed">الميعاد ده مش مفتوح، فمينفعش تطلب له مرشد.</string>
+    <string name="host_guides_started">الرحلة بدأت، فمينفعش تطلب لها مرشد خلاص.</string>
     <string name="host_guide_status_pending">مستني الرد</string>
     <string name="host_guide_status_accepted">وافق</string>
     <string name="host_guide_status_declined">اعتذر</string>
@@ -1378,7 +1379,7 @@
     <string name="host_guide_declined_at">اعتذر %1$s</string>
     <string name="host_guide_withdrew_at">انسحب %1$s</string>
     <string name="host_guide_removed_at">اتشال %1$s</string>
-    <string name="host_guide_expired_at">مردّش قبل %1$s. تقدر تطلبه تاني.</string>
+    <string name="host_guide_expired_at">مردّش قبل %1$s.</string>
     <string name="host_guide_kind_own">مرشدك</string>
     <string name="host_guide_kind_seero">مرشد سيرو</string>
     <string name="host_guide_fee_through">الأجر %1$s · بيتدفع عن طريق سيرو</string>
@@ -1394,6 +1395,11 @@
     <string name="host_guide_rate">قيّمه</string>
     <string name="host_guide_rate_change">غيّر التقييم</string>
     <string name="host_guide_report">بلّغ</string>
+    <string name="host_guide_remove_for">شيل %1$s</string>
+    <string name="host_guide_ask_again_for">اطلب %1$s تاني</string>
+    <string name="host_guide_rate_for">قيّم %1$s</string>
+    <string name="host_guide_rate_change_for">غيّر تقييمك لـ%1$s</string>
+    <string name="host_guide_report_for">بلّغ عن %1$s</string>
     <string name="host_guide_your_rating">تقييمك: %1$d من 5</string>
     <string name="host_guides_asked">اتطلب %1$s. سيرو هيبلّغه على واتساب (أو SMS)، ولازم يوافق من تطبيق سيرو، والطلب بيخلص لو مردّش في الوقت.</string>
     <string name="host_guides_asked_seero">اتطلب %1$s بالسعر اللي ظاهر. لو وافق، سيرو هياخده من مستحقات الميعاد ده ويدفعله.</string>
