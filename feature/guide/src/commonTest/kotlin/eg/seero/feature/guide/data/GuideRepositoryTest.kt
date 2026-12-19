@@ -24,6 +24,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
@@ -192,6 +193,8 @@ class GuideRepositoryTest {
             assertEquals(HttpMethod.Put, request.method)
             assertEquals("me/guide/photo", request.path)
             assertTrue(assertNotNull(request.body.contentType).match(ContentType.MultiPart.FormData))
+            // In memory, not streamed: Darwin's stream pump froze the app on iOS (core:network's inMemory).
+            assertIs<OutgoingContent.ByteArrayContent>(request.body)
             val part =
                 bodies
                     .single()

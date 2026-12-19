@@ -148,6 +148,13 @@ class GuideViewModelTest {
             advanceUntilIdle()
             assertEquals(GuideMessage.PhotoTooBig, vm.uiState.value.message)
 
+            // A proxy's 413 (dev nginx, 2026-12-19) is an HTML page, not the envelope: the same words, and not busy after.
+            repository.answer = { api(ApiErrorCodes.NON_JSON_RESPONSE, 413) }
+            vm.photoPicked(listOf(byteArrayOf(1)), failed = 0)
+            advanceUntilIdle()
+            assertEquals(GuideMessage.PhotoTooBig, vm.uiState.value.message)
+            assertFalse(vm.uiState.value.photoBusy)
+
             repository.answer = { api(ApiErrorCodes.UNSUPPORTED_MEDIA_TYPE, 415) }
             vm.photoPicked(listOf(byteArrayOf(1)), failed = 0)
             advanceUntilIdle()
@@ -155,7 +162,7 @@ class GuideViewModelTest {
 
             vm.photoPicked(emptyList(), failed = 1)
             assertEquals(GuideMessage.PhotoUnreadable, vm.uiState.value.message)
-            assertEquals(3, repository.calls.size, "an unreadable pick sends nothing")
+            assertEquals(4, repository.calls.size, "an unreadable pick sends nothing")
         }
 
     @Test

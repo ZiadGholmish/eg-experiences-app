@@ -2,6 +2,7 @@ package eg.seero.feature.guide.data
 
 import eg.seero.core.common.result.AppResult
 import eg.seero.core.network.callApi
+import eg.seero.core.network.inMemory
 import eg.seero.feature.guide.model.AccountPhoneDto
 import eg.seero.feature.guide.model.CreateGuideProfileRequest
 import eg.seero.feature.guide.model.GuideAssignmentDto
@@ -48,27 +49,27 @@ internal class GuideApiService(
 
     /**
      * `setMyGuidePhoto`: one `photo` part, a JPEG compressed on the device. The file name is what makes the server read
-     * the part as a file rather than a text field.
+     * the part as a file rather than a text field. Sent [inMemory]: a streamed form froze iOS (see there).
      */
     suspend fun setPhoto(jpeg: ByteArray): AppResult<GuideProfileDto> =
         callApi {
+            val form =
+                MultiPartFormDataContent(
+                    formData {
+                        append(
+                            PHOTO_PART,
+                            jpeg,
+                            Headers.build {
+                                append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
+                                append(HttpHeaders.ContentDisposition, "filename=\"$PHOTO_FILE\"")
+                            },
+                        )
+                    },
+                ).inMemory()
             client.put("$PATH/photo") {
                 // A photo on a slow mobile link takes longer than a JSON call's limit.
                 timeout { requestTimeoutMillis = UPLOAD_TIMEOUT_MILLIS }
-                setBody(
-                    MultiPartFormDataContent(
-                        formData {
-                            append(
-                                PHOTO_PART,
-                                jpeg,
-                                Headers.build {
-                                    append(HttpHeaders.ContentType, ContentType.Image.JPEG.toString())
-                                    append(HttpHeaders.ContentDisposition, "filename=\"$PHOTO_FILE\"")
-                                },
-                            )
-                        },
-                    ),
-                )
+                setBody(form)
             }
         }
 

@@ -14,6 +14,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -53,6 +54,8 @@ class WriteReviewApiServiceTest {
             val type = assertNotNull(request.body.contentType)
             assertTrue(type.match(ContentType.MultiPart.FormData), "content type was $type")
             assertTrue(type.parameter("boundary") != null, "no boundary in $type")
+            // In memory, not streamed: Darwin's stream pump froze the app on iOS (core:network's inMemory).
+            assertIs<OutgoingContent.ByteArrayContent>(request.body)
         }
 
     @Test
